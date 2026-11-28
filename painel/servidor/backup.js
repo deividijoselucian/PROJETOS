@@ -8,9 +8,11 @@
 const fs = require('fs');
 const zlib = require('zlib');
 const { pipeline, Readable } = require('stream');
+const deflateRaw = require('util').promisify(zlib.deflateRaw);
 
 // é o nome que o "Carregar uma cópia" de cada página confere; sistema novo usa o próprio id
 const APP = { frota: 'sistema-carlise', operacao: 'controle-operacao' };
+const FATIA = 3 * 256 * 1024;
 const DE_SENHA = k => /senha|hash|token/i.test(k) || /^sal$|Sal$/.test(k);
 const FUSO = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 const agora = () => Object.fromEntries(FUSO.formatToParts(new Date()).map(x => [x.type, x.value])); // textos: { year: '2026', month: '11', … }
@@ -36,7 +38,10 @@ async function* partes({ sis, banco, arquivos }, conta = {}) {
     if (!a) continue;
     let buf;
     try { buf = await fs.promises.readFile(a.caminho); } catch (e) { continue; } // sumiu nesse meio tempo: segue sem ele
-    yield (conta.arquivos++ ? ',' : '') + JSON.stringify(id) + ':' + JSON.stringify({ tipo: a.tipo, nome: a.nome, dados: buf.toString('base64') });
+    yield (conta.arquivos++ ? ',' : '') + JSON.stringify(id) + ':' + JSON.stringify({ tipo: a.tipo, nome: a.nome }).slice(0, -1) + ',"dados":"';
+    // base64 em fatias (múltiplo de 3 bytes, para as fatias emendarem): o arquivo não vira uma cópia inteira em texto
+    for (let i = 0; i < buf.length; i += FATIA) yield buf.subarray(i, i + FATIA).toString('base64');
+    yield '"}';
   }
   yield '}}';
 }
@@ -61,7 +66,7 @@ function crc32(buf, crc = 0) { // o Node 18 não tem zlib.crc32
 const LIMITE_ZIP = 0xFFFFFFFF;
 const FIM_DEFLATE = Buffer.from([0x03, 0x00]); // bloco final vazio
 /* Zip com uma entrada por { nome, pedacos }, sem saber o tamanho antes: cada pedaço vira blocos deflate
-   (deflateRawSync terminado em Z_SYNC_FLUSH, que juntos formam um deflate só), e o CRC32 e os tamanhos
+   (deflateRaw terminado em Z_SYNC_FLUSH, que juntos formam um deflate só), e o CRC32 e os tamanhos
    vão depois dos dados (bit 3) e no diretório central.
    shortcut: sem zip64, um backup geral de mais de 4 GB é cortado com erro; se chegar perto disso, passar para zip64. */
 async function* zip(entradas) {
@@ -80,7 +85,7 @@ async function* zip(entradas) {
       const b = Buffer.from(pedaco);
       crc = crc32(b, crc);
       tam += b.length;
-      const c = zlib.deflateRawSync(b, { finishFlush: zlib.constants.Z_SYNC_FLUSH });
+      const c = await deflateRaw(b, { finishFlush: zlib.constants.Z_SYNC_FLUSH }); // fora da linha principal: os outros pedidos seguem
       tamC += c.length;
       yield c;
     }

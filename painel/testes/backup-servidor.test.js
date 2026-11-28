@@ -179,6 +179,44 @@ function lerZip(buf) {
   return out;
 }
 
+// ---------- direto no backup.js, com uma resposta falsa ----------
+const backup = require('../servidor/backup');
+const { PassThrough } = require('node:stream');
+const GRANDE = crypto.randomBytes(12 * 1024 * 1024);
+const ARQ_GRANDE = path.join(tmp, 'grande.pdf');
+fs.writeFileSync(ARQ_GRANDE, GRANDE);
+const fonteGrande = (id, n) => ({
+  sis: { id, nome: id },
+  banco: { todos: () => ({ documentos: Array.from({ length: n }, (_, i) => ({ id: 'd' + i, arquivo: { id: 'arq-' + i } })) }) },
+  arquivos: { abrir: x => ({ caminho: ARQ_GRANDE, tipo: 'application/pdf', nome: x + '.pdf' }) },
+});
+// junta o que sai na resposta; maior = o maior pedaço escrito de uma vez
+function respostaFalsa() {
+  const res = new PassThrough(), partes = [];
+  res.writeHead = () => {};
+  const fim = new Promise(ok => { res.on('data', c => partes.push(c)); res.on('end', () => ok({ corpo: Buffer.concat(partes), maior: Math.max(...partes.map(c => c.length)) })); });
+  return { res, fim };
+}
+
+test('um arquivo grande sai em pedaços pequenos, sem a cópia dele inteiro em base64 na memória', async () => {
+  const { res, fim } = respostaFalsa();
+  backup.mandar(res, {}, fonteGrande('frota', 1));
+  const { corpo, maior } = await fim;
+  assert.ok(maior < 2 * 1024 * 1024, 'maior pedaço: ' + maior);
+  assert.ok(Buffer.from(JSON.parse(corpo).arquivos['arq-0'].dados, 'base64').equals(GRANDE), 'o arquivo inteiro, com os mesmos bytes');
+});
+
+test('o backup geral não trava o servidor enquanto compacta', async () => {
+  const { res, fim } = respostaFalsa();
+  let antes = Date.now(), pior = 0;
+  const relogio = setInterval(() => { const t = Date.now(); pior = Math.max(pior, t - antes); antes = t; }, 5);
+  backup.mandarGeral(res, {}, [fonteGrande('frota', 3)]);
+  const { corpo } = await fim;
+  clearInterval(relogio);
+  assert.ok(pior < 250, `o servidor ficou ${pior} ms sem responder`);
+  assert.ok(Buffer.from(JSON.parse(lerZip(corpo)['frota.json']).arquivos['arq-2'].dados, 'base64').equals(GRANDE), 'o arquivo dentro do zip');
+});
+
 test('backup geral: sem login dá 401 e quem não é admin recebe 403', async () => {
   assert.strictEqual((await pedir('/api/backup-geral', null)).status, 401);
   assert.strictEqual((await pedir('/api/backup-geral', 'joao')).status, 403);
