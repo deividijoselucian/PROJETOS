@@ -12,9 +12,10 @@ SAIDA="$(cd "$SAIDA" && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 DEST="$TMP/painel-deconto"
-mkdir -p "$DEST/publico"
+mkdir -p "$DEST/publico" "$DEST/icones"
 cp "$AQUI/servidor.js" "$AQUI/sistemas.js" "$AQUI/banco.js" "$AQUI/paginas.js" "$AQUI/backup.js" \
    "$AQUI/instalar-no-servidor.sh" "$AQUI/.env.example" "$AQUI/LEIA-ME.md" "$DEST/"
+cp "$AQUI/icones/icone-192.png" "$AQUI/icones/icone-512.png" "$DEST/icones/"
 # Estoque: o cálculo do saldo e a página
 cp "$AQUI/estoque.js" "$DEST/"
 cp "$RAIZ/estoque/estoque.html" "$DEST/publico/estoque.html"

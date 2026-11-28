@@ -89,6 +89,8 @@ dialog::backdrop { background: rgba(10, 13, 18, 0.5); }
 dialog form { display: flex; flex-direction: column; gap: 12px; }
 .msg { min-height: 1.4em; font-weight: 600; font-size: 0.92rem; }
 .msg.erro { color: var(--bad); }
+.senha { font: 700 2rem/1.2 ui-monospace, "Cascadia Mono", Menlo, monospace; letter-spacing: 0.08em; }
+.endereco { overflow-wrap: anywhere; }
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: calc(100vw - 32px); background: var(--barra); color: var(--barra-ink); padding: 10px 16px; border-radius: 10px; font-weight: 600; opacity: 0; visibility: hidden; transition: opacity 0.2s; z-index: 10; }
 .toast.show { opacity: 1; visibility: visible; } .toast.erro { background: var(--bad); color: #fff; }
 .so-impressao { display: none; }
@@ -141,6 +143,7 @@ dialog form { display: flex; flex-direction: column; gap: 12px; }
       </div>
       <div class="botoes"><button class="btn" type="submit">Salvar</button><button class="btn sec" type="button" data-acao="cancelar-func" id="fu-cancelar" hidden>Cancelar</button></div>
     </form>
+    <p class="hint">App do ponto: <strong id="endereco-app" class="endereco"></strong> · o funcionário entra com o CPF e a senha que você passar (e troca no primeiro acesso).</p>
     <div class="rolar"><table class="tabela" id="t-func"></table></div>
   </section>
 
@@ -169,14 +172,26 @@ dialog form { display: flex; flex-direction: column; gap: 12px; }
     <div class="botoes"><button class="btn" type="submit">Gravar</button><button class="btn sec" type="button" data-acao="fechar-cor">Cancelar</button></div>
   </form>
 </dialog>
+<dialog id="d-senha" aria-labelledby="se-titulo">
+  <form method="dialog">
+    <h2 id="se-titulo">Senha inicial do app do ponto</h2>
+    <p><strong id="se-nome"></strong> · CPF <span id="se-cpf"></span></p>
+    <p class="senha" id="se-senha"></p>
+    <p>Endereço do app: <strong id="se-endereco" class="endereco"></strong></p>
+    <p class="hint">Mande a senha e o endereço para o funcionário. Ele entra com o CPF e essa senha, e o app pede para trocar no primeiro acesso. Esta senha não aparece de novo: se ele perder, use "Trocar senha".</p>
+    <p class="msg" id="se-msg" role="status"></p>
+    <div class="botoes"><button class="btn" type="button" data-acao="copiar-senha">Copiar mensagem</button><button class="btn sec" type="button" data-acao="fechar-senha">Fechar</button></div>
+  </form>
+</dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const COLS = ['funcionarios', 'pontos', 'links'];
-const D = { funcionarios: new Map(), pontos: new Map(), links: new Map() };
+// acessos: quem já tem senha do app do ponto ({ id, trocar }; a senha fica só no servidor, embaralhada)
+const COLS = ['funcionarios', 'pontos', 'acessos'];
+const D = { funcionarios: new Map(), pontos: new Map(), acessos: new Map() };
 const todos = c => [...D[c].values()];
 const FUSO = 'America/Sao_Paulo'; // o dia do ponto é o de Xanxerê, como no servidor
 const hojeISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -404,55 +419,65 @@ function editarFunc(id) {
   $('#fu-cancelar').hidden = false;
   $('#fu-nome').focus();
 }
-// um pedido de link por vez para cada funcionário: copiar logo depois de cadastrar não gera um segundo link
-const linkPedido = new Map();
-function gerarLink(fid) {
-  if (!linkPedido.has(fid)) {
-    linkPedido.set(fid, api('POST', 'api/link/' + encodeURIComponent(fid), {})
-      .then(d => { D.links.set(fid, { id: fid, token: d.token }); return d.token; })
-      .finally(() => linkPedido.delete(fid)));
-  }
-  return linkPedido.get(fid);
+/* Senha do app do ponto: o servidor gera e ela aparece aqui uma vez só, com o endereço do app. */
+const enderecoApp = () => location.origin + '/ponto/';
+async function gerarSenha(fid) {
+  const d = await api('POST', 'api/senha/' + encodeURIComponent(fid), {}), f = D.funcionarios.get(fid);
+  D.acessos.set(fid, { id: fid, trocar: true });
+  $('#se-nome').textContent = f ? f.nome : '';
+  $('#se-cpf').textContent = fmtCPF(f && f.cpf);
+  $('#se-senha').textContent = d.senha;
+  $('#se-endereco').textContent = enderecoApp();
+  $('#se-msg').textContent = '';
+  $('#d-senha').showModal();
 }
+async function senhaApp(fid) {
+  const f = D.funcionarios.get(fid);
+  if (!f || (D.acessos.has(fid) && !confirm('Gerar uma senha nova para ' + f.nome + '? A senha atual para de valer e ele sai do app em todos os celulares.'))) return;
+  try { await gerarSenha(fid); render(); } catch (e) { toast(e.message, true); }
+}
+async function sairCelulares(fid) {
+  const f = D.funcionarios.get(fid);
+  if (!f || !confirm('Tirar ' + f.nome + ' do app em todos os celulares? Ele entra de novo com o CPF e a senha.')) return;
+  try {
+    const d = await api('POST', 'api/sair-celulares/' + encodeURIComponent(fid), {});
+    toast(d.n ? 'Saiu do app em ' + d.n + (d.n === 1 ? ' celular.' : ' celulares.') : 'Ele não estava no app em nenhum celular.');
+  } catch (e) { toast(e.message, true); }
+}
+async function copiarSenha() {
+  const t = 'Ponto Deconto: instale o app em ' + $('#se-endereco').textContent + ' e entre com o seu CPF (' + $('#se-cpf').textContent + ') e a senha ' + $('#se-senha').textContent + '. No primeiro acesso, o app pede para trocar a senha.';
+  try { await navigator.clipboard.writeText(t); $('#se-msg').textContent = 'Mensagem copiada. Mande para o funcionário pelo WhatsApp.'; }
+  catch (e) { window.prompt('Copie a mensagem:', t); }
+}
+$('#d-senha').addEventListener('close', () => { $('#se-senha').textContent = ''; }); // a senha não fica na página
 $('#f-func').addEventListener('submit', e => { e.preventDefault(); umEnvio(e.target, salvarFunc); });
 async function salvarFunc() {
   const nome = $('#fu-nome').value.trim(), cpf = $('#fu-cpf').value.replace(/\D/g, ''), jornadaMin = lerJornada($('#fu-jornada').value);
   if (!nome) return toast('Escreva o nome do funcionário.', true);
-  if (cpf && cpf.length !== 11) return toast('O CPF tem 11 números.', true);
+  // o CPF é o login do app; ex-funcionário da fase 1 sem CPF continua editável
+  if (cpf.length !== 11 && (cpf || $('#fu-sit').value === 'ativo')) return toast('Escreva o CPF (11 números): é com ele que o funcionário entra no app do ponto.', true);
   if (!jornadaMin) return toast('Escreva a jornada do dia em horas, como 8:48.', true);
   const id = editando || novoId('fu-'), antes = D.funcionarios.get(id), agora = new Date().toISOString();
   const obj = Object.assign({ criadoEm: agora }, antes, { id, nome, cpf, cargo: $('#fu-cargo').value.trim(), jornadaMin, situacao: $('#fu-sit').value, alteradoEm: agora });
   try {
     await api('PUT', 'api/dados/funcionarios/' + encodeURIComponent(id), obj);
     D.funcionarios.set(id, obj);
-    editando = id; // se o link falhar, o próximo Salvar mexe neste mesmo funcionário
-    if (!D.links.has(id)) await gerarLink(id);
-    toast(antes ? 'Funcionário salvo.' : 'Funcionário cadastrado. Copie o link do ponto e mande para ele.');
+    editando = id; // se a senha falhar, o próximo Salvar mexe neste mesmo funcionário
+    if (!D.acessos.has(id) && obj.situacao !== 'desligado') await gerarSenha(id);
+    toast(antes ? 'Funcionário salvo.' : 'Funcionário cadastrado. Mande a senha inicial e o endereço do app para ele.');
     limparFunc();
     render();
   } catch (er) { toast(er.message, true); }
 }
-async function copiarLink(fid) {
-  let tok;
-  try { tok = linkPedido.has(fid) ? await linkPedido.get(fid) : (D.links.get(fid) || {}).token || await gerarLink(fid); } catch (e) { toast(e.message, true); return; }
-  const url = location.origin + '/ponto/' + tok;
-  try { await navigator.clipboard.writeText(url); toast('Link do ponto copiado. Mande para o funcionário pelo WhatsApp.'); }
-  catch (e) { window.prompt('Copie o link do ponto:', url); }
-}
-async function novoLink(fid) {
-  const f = D.funcionarios.get(fid);
-  if (!f || !confirm('Gerar um link novo para ' + f.nome + '? O link antigo para de funcionar na hora.')) return;
-  try { await gerarLink(fid); toast('Link novo gerado. O antigo não vale mais: copie e mande o novo.'); render(); }
-  catch (e) { toast(e.message, true); }
-}
 function renderFuncionarios() {
   const fs = todos('funcionarios').sort(porNome);
   $('#t-func').innerHTML = fs.length
-    ? '<thead><tr><th>Nome</th><th>Cargo</th><th class="num">Jornada</th><th>Situação</th><th>Link do ponto</th></tr></thead><tbody>' + fs.map(f => {
-      const ativo = f.situacao !== 'desligado', id = esc(f.id);
+    ? '<thead><tr><th>Nome</th><th>Cargo</th><th class="num">Jornada</th><th>Situação</th><th>App do ponto</th></tr></thead><tbody>' + fs.map(f => {
+      const ativo = f.situacao !== 'desligado', id = esc(f.id), tem = D.acessos.has(f.id);
       return `<tr><td><strong>${esc(f.nome)}</strong><br><span class="hint">${esc(fmtCPF(f.cpf))}</span></td><td>${esc(f.cargo)}</td><td class="num">${f.jornadaMin ? fmtHoras(f.jornadaMin) : ''}</td>`
         + `<td>${ativo ? '<span class="pill ok">Ativo</span>' : '<span class="pill">Desligado</span>'}</td><td><div class="acoes">`
-        + (ativo ? `<button type="button" class="btn mini" data-acao="copiar-link" data-id="${id}">Copiar link do ponto</button><button type="button" class="btn sec mini" data-acao="novo-link" data-id="${id}">Gerar link novo</button>` : '')
+        + (ativo ? `<button type="button" class="btn${tem ? ' sec' : ''} mini" data-acao="senha" data-id="${id}">${tem ? 'Trocar senha' : 'Senha inicial'}</button>`
+          + (tem ? `<button type="button" class="btn sec mini" data-acao="sair-celulares" data-id="${id}">Sair de todos os celulares</button>` : '') : '')
         + `<button type="button" class="btn sec mini" data-acao="editar" data-id="${id}">Editar</button></div></td></tr>`;
     }).join('') + '</tbody>'
     : '<tbody><tr><td class="vazio">Nenhum funcionário cadastrado.</td></tr></tbody>';
@@ -667,8 +692,10 @@ document.addEventListener('click', e => {
   else if (acao === 'incluir') abrirCorrecao({ funcionarioId: id, data: b.dataset.dia });
   else if (acao === 'fechar-cor') $('#d-cor').close();
   else if (acao === 'ver-dia') { $('#r-dia').value = b.dataset.dia; $('#r-func').value = ''; render(); }
-  else if (acao === 'copiar-link') copiarLink(id);
-  else if (acao === 'novo-link') novoLink(id);
+  else if (acao === 'senha') senhaApp(id);
+  else if (acao === 'sair-celulares') sairCelulares(id);
+  else if (acao === 'copiar-senha') copiarSenha();
+  else if (acao === 'fechar-senha') $('#d-senha').close();
   else if (acao === 'editar') editarFunc(id);
   else if (acao === 'cancelar-func') limparFunc();
   else if (acao === 'imprimir') window.print();
@@ -679,6 +706,7 @@ document.addEventListener('click', e => {
 window.addEventListener('hashchange', render);
 if (window.PAINEL) {
   $('#quem-nome').textContent = window.PAINEL.nome || window.PAINEL.usuario || '';
+  $('#endereco-app').textContent = enderecoApp();
   render();
   ouvir();
 } else {

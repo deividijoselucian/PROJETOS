@@ -16,8 +16,9 @@ para a fase 2.
 2. **Controle de Operação** (`/operacao/`): o antigo Controle Munck, com agenda de operação,
    operações (cliente, destinos, valor, pago, km e horímetro), documento e seguro de cada
    caminhão, manutenção e relatório.
-3. **RH** (`/rh/`): controle interno de ponto. Cada funcionário bate o ponto pelo celular num link
-   pessoal (`/ponto/<link>`, sem senha), com foto e local, na hora do servidor. A central mostra os
+3. **RH** (`/rh/`): controle interno de ponto. Cada funcionário bate o ponto pelo app "Ponto
+   Deconto" (`/ponto/`, instalável no celular), entrando com CPF e senha, com foto tirada na hora
+   pela câmera e localização obrigatória, na hora do servidor. A central mostra os
    registros do dia com foto e "ver no mapa", corrige ou inclui com justificativa (o original fica
    guardado) e tira o relatório do mês para a contabilidade (Excel e impressão). Não é o ponto
    oficial (REP-P, Portaria 671/2021).
@@ -43,8 +44,9 @@ para a fase 2.
   (`.github/workflows/painel-deconto.yml`). Passo a passo em
   [servidor/LEIA-ME.md](servidor/LEIA-ME.md).
 - As páginas dos sistemas não ficam aqui: o pacote leva `sistema-carlise/frota.html` (DECONTO),
-  `munck/munck.html` (Controle de Operação) e `rh/rh.html` (RH). A tela do ponto pelo celular
-  fica em `servidor/paginas.js`.
+  `munck/munck.html` (Controle de Operação) e `rh/rh.html` (RH). As telas do app do ponto
+  (entrar, trocar a senha, câmera), o manifest e o service worker ficam em `servidor/paginas.js`;
+  os ícones do app, em `servidor/icones/`.
 - `testes/servidor.test.js`: os testes do servidor.
 - Estoque: `servidor/estoque.js` (o cálculo do saldo), a página `estoque/estoque.html` e os testes
   `testes/estoque-servidor.test.js` e `testes/estoque-telas.test.js`.

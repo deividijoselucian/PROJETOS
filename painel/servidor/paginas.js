@@ -162,10 +162,15 @@ function paginaSistema(htmlSistema, u, s) {
     + ICONE + '\n' + cab.join('\n') + `\n<style>${RESET}</style>\n<script>window.PAINEL = ${painel};</script>\n</head>\n<body>\n` + corpo + '\n</body>\n</html>\n';
 }
 
-/* Ponto pelo celular (/ponto/<token>, sem login). A foto vem da câmera da frente (capture="user"),
-   reduzida aqui para ~1024 px em JPEG; o local, do GPS. A hora que vale é a do servidor. */
+/* App do ponto (/ponto/, entra com CPF e senha). A foto é tirada ao vivo pela câmera da frente
+   (sem galeria), em ~1024 px JPEG; o local, do GPS na hora. A hora que vale é a do servidor. */
 const ESTILO_PONTO = `
 .ponto-wrap { max-width: 480px; gap: 18px; }
+.btn.sec { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.btn.sec:hover { background: var(--sunk); }
+.botoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.camera video { display: block; width: 100%; max-height: 55vh; object-fit: cover; border-radius: 12px; background: #000; transform: scaleX(-1); }
+#tirar { flex: 1; min-height: 56px; font-size: 1.2rem; }
 .relogio strong { display: block; font: 700 3.4rem/1 var(--display); font-variant-numeric: tabular-nums; }
 .relogio span { color: var(--muted); }
 .bater { width: 100%; min-height: 96px; font-size: 1.45rem; border-radius: 16px; }
@@ -173,36 +178,119 @@ const ESTILO_PONTO = `
 .bater.saida { background: var(--accent); }
 .comprovante { border-color: var(--ok); border-width: 2px; }
 .comprovante strong { font: 700 1.5rem/1.2 var(--display); color: var(--ok); }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 `;
-function paginaPontoNaoVale(msg) {
-  return cabeca('Ponto') + `<body>
-<header class="barra"><div class="barra-in"><div class="marca">${MARCA}<div><strong>Ponto</strong><span>Deconto</span></div></div></div></header>
-<main class="wrap" style="max-width:480px"><p class="bloco">${esc(msg)}</p></main>
+/* App instalável (PWA): Android/Chrome oferece "Instalar app"; iPhone, "Adicionar à Tela de Início". */
+const MANIFEST_PONTO = JSON.stringify({
+  id: '/ponto/', name: 'Ponto Deconto', short_name: 'Ponto', lang: 'pt-BR', description: 'Ponto pelo celular da Deconto, com foto e local.',
+  start_url: '/ponto/', scope: '/ponto/', display: 'standalone', orientation: 'portrait', background_color: '#EEF1F5', theme_color: '#171C24',
+  icons: [192, 512].map(t => ({ src: `/ponto/icone-${t}.png`, sizes: `${t}x${t}`, type: 'image/png', purpose: 'any maskable' })),
+});
+// Service worker mínimo: não guarda nada (o ponto não registra sem internet); sem internet, a tela diz isso.
+const SW_PONTO = `self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', e => {
+  if (e.request.mode !== 'navigate') return;
+  e.respondWith(fetch(e.request).catch(() => new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ponto Deconto</title><p style="font:18px/1.5 system-ui;padding:24px">Sem internet. O ponto só é registrado com internet: ligue os dados móveis ou o Wi-Fi e abra o app de novo.</p>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
+});
+`;
+const PWA_PONTO = `<link rel="manifest" href="/ponto/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/ponto/icone-192.png">
+<meta name="theme-color" content="#171C24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ponto">
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/ponto/sw.js', { scope: '/ponto/' }).catch(function () {});</script>
+`;
+const cabecaPonto = titulo => cabeca(titulo).replace('</style>\n</head>', ESTILO_PONTO + '</style>\n' + PWA_PONTO + '</head>');
+const BARRA_PONTO = `<header class="barra"><div class="barra-in"><div class="marca">${MARCA}<div><strong>Ponto Deconto</strong><span>Controle interno de ponto</span></div></div></div></header>`;
+// o endereço /ponto/<token> da fase 1
+function paginaPontoMudou() {
+  return cabecaPonto('Ponto Deconto') + `<body>
+${BARRA_PONTO}
+<main class="wrap ponto-wrap"><section class="bloco">
+  <h2>O ponto agora é pelo app</h2>
+  <p>Este endereço do ponto não vale mais. Use o app do ponto e entre com o seu CPF e a senha que o RH passou.</p>
+  <div><a class="btn" href="/ponto/">Abrir o app do ponto</a></div>
+</section></main>
+</body>
+</html>
+`;
+}
+function paginaPontoEntrar() {
+  return cabecaPonto('Ponto Deconto · Entrar') + `<body>
+${BARRA_PONTO}
+<main class="wrap ponto-wrap">
+  <form class="bloco" id="f" novalidate>
+    <h2>Entrar</h2>
+    <label>CPF <input id="cpf" inputmode="numeric" autocomplete="username" placeholder="000.000.000-00"></label>
+    <label>Senha <input id="senha" type="password" autocomplete="current-password"></label>
+    <button class="btn" id="ir" type="submit">Entrar</button>
+    <p class="msg erro" id="msg" role="status"></p>
+    <p class="hint">A senha inicial é o RH quem passa. No primeiro acesso, o app pede para trocar.</p>
+  </form>
+  <section class="bloco" id="instalar">
+    <h2>Instale o app no celular</h2>
+    <p><strong>Android (Chrome):</strong> toque nos três pontinhos ⋮ no canto de cima e em <strong>Instalar app</strong> (ou <strong>Adicionar à tela inicial</strong>).</p>
+    <p><strong>iPhone (Safari):</strong> toque em Compartilhar (o quadrado com a seta para cima) e em <strong>Adicionar à Tela de Início</strong>.</p>
+    <p class="hint">Depois, abra pelo ícone "Ponto" na tela do celular. O ponto só registra com internet.</p>
+  </section>
+</main>
+<script>
+// aberto pelo ícone (já instalado): não precisa ensinar a instalar
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) document.getElementById('instalar').hidden = true;
+document.getElementById('f').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  var msg = document.getElementById('msg'), ir = document.getElementById('ir');
+  msg.textContent = ''; ir.disabled = true;
+  try {
+    var r = await fetch('/ponto/entrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+      body: JSON.stringify({ cpf: document.getElementById('cpf').value, senha: document.getElementById('senha').value }) });
+    var d = await r.json().catch(function () { return {}; });
+    if (r.ok) { location.replace('/ponto/'); return; }
+    msg.textContent = d.erro || 'Não consegui entrar. Tente de novo.';
+  } catch (er) { msg.textContent = 'O servidor não respondeu. Confira a internet.'; }
+  ir.disabled = false;
+});
+</script>
 </body>
 </html>
 `;
 }
 function paginaPonto(estado) {
   const dados = JSON.stringify(estado).replace(/</g, '\\u003c');
-  return cabeca('Ponto · ' + estado.nome).replace('</style>', ESTILO_PONTO + '</style>') + `<body>
-<header class="barra"><div class="barra-in"><div class="marca">${MARCA}<div><strong>Ponto</strong><span>Deconto · controle interno</span></div></div></div></header>
+  return cabecaPonto('Ponto Deconto') + `<body>
+${BARRA_PONTO}
 <main class="wrap ponto-wrap">
   <div><p class="hint">Olá,</p><h1 class="h1" id="nome">${esc(estado.nome)}</h1></div>
-  <div class="relogio" aria-live="off"><strong id="hora">--:--:--</strong><span id="dia"></span></div>
-  <p class="hint" id="ultimo"></p>
-  <section class="bloco" id="aviso" hidden>
-    <h2>Aviso de privacidade</h2>
-    <p>Ao registrar o ponto, este celular manda para o RH da Deconto uma foto sua e o local daquele momento. Nada é enviado fora do registro, e o RH usa só para conferir o ponto (LGPD).</p>
-    <div><button class="btn" type="button" id="entendi">Entendi</button></div>
-  </section>
-  <button class="btn bater entrada" type="button" id="bater" hidden>Registrar entrada</button>
-  <input id="foto" type="file" accept="image/*" capture="user" hidden>
-  <p class="msg" id="msg" role="status" aria-live="polite"></p>
-  <section class="bloco comprovante" id="comprovante" hidden aria-live="polite">
-    <strong id="comp-tipo"></strong>
-    <p id="comp-det"></p>
-  </section>
-  <p class="hint">Ao tocar no botão, o celular tira uma foto sua e pega o local. Dica: salve esta página na tela inicial do celular.</p>
+  <form class="bloco" id="f-trocar" hidden novalidate>
+    <h2>Troque a sua senha</h2>
+    <p class="hint">É o seu primeiro acesso (ou o RH gerou uma senha nova). Escolha uma senha só sua, com pelo menos 6 letras ou números.</p>
+    <label>Senha nova <input id="nova" type="password" autocomplete="new-password"></label>
+    <label>Repita a senha nova <input id="nova2" type="password" autocomplete="new-password"></label>
+    <div><button class="btn" type="submit">Trocar a senha</button></div>
+    <p class="msg erro" id="msg-trocar" role="status"></p>
+  </form>
+  <div id="app" hidden style="display:contents">
+    <div class="relogio" aria-live="off"><strong id="hora">--:--:--</strong><span id="dia"></span></div>
+    <p class="hint" id="ultimo"></p>
+    <section class="bloco" id="aviso" hidden>
+      <h2>Aviso de privacidade</h2>
+      <p>Ao registrar o ponto, este celular manda para o RH da Deconto uma foto sua e o local daquele momento. Nada é enviado fora do registro, e o RH usa só para conferir o ponto (LGPD).</p>
+      <div><button class="btn" type="button" id="entendi">Entendi</button></div>
+    </section>
+    <button class="btn bater entrada" type="button" id="bater" hidden>Registrar entrada</button>
+    <section class="bloco camera" id="camera" hidden aria-label="Câmera">
+      <video id="video" autoplay playsinline muted></video>
+      <div class="botoes"><button class="btn" type="button" id="tirar" disabled>Tirar foto</button><button class="btn sec" type="button" id="cancelar">Cancelar</button></div>
+    </section>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+    <section class="bloco comprovante" id="comprovante" hidden aria-live="polite">
+      <strong id="comp-tipo"></strong>
+      <p id="comp-det"></p>
+    </section>
+    <p class="hint">Ao tocar no botão, a câmera da frente abre para a foto e o celular pega o local na hora.</p>
+  </div>
+  <div><button class="btn sec" type="button" id="sair">Sair deste celular</button></div>
 </main>
 <script>
 var P = ${dados};
@@ -228,51 +316,73 @@ function local() {
     navigator.geolocation.getCurrentPosition(ok, falha, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   });
 }
-// ~1024 px no lado maior, em JPEG; se o navegador não conseguir ler, manda a original (JPG ou PNG)
-function reduzir(arq) {
-  return new Promise(function (ok) {
-    var url = URL.createObjectURL(arq), img = new Image();
-    var original = function () { URL.revokeObjectURL(url); ok(arq.type === 'image/jpeg' || arq.type === 'image/png' ? arq : null); };
-    img.onload = function () {
-      var k = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      c.toBlob(function (b) { if (b) { URL.revokeObjectURL(url); ok(b); } else original(); }, 'image/jpeg', 0.8);
-    };
-    img.onerror = original;
-    img.src = url;
-  });
+// como liberar a câmera ou o local, no Android (Chrome ou o app instalado) e no iPhone
+function comoLiberar(android, iphone) {
+  return ' Para liberar: no Android, toque no cadeado ao lado do endereço (no app instalado: segure o ícone › Informações do app) › Permissões › ' + android + ' › Permitir. No iPhone: Ajustes › Safari › ' + iphone + ' › Permitir. Depois tente de novo.';
+}
+var fluxo = null; // a câmera aberta
+function fecharCamera() {
+  if (fluxo) fluxo.getTracks().forEach(function (t) { t.stop(); });
+  fluxo = null;
+  $('video').srcObject = null;
+  $('camera').hidden = true;
+  $('bater').hidden = false;
 }
 var aviso = false;
 try { aviso = localStorage.getItem('ponto-aviso-lido') === '1'; } catch (e) { /* sem localStorage: mostra o aviso */ }
+$('f-trocar').hidden = !P.trocar;
+$('app').hidden = P.trocar;
 $('aviso').hidden = aviso;
 $('bater').hidden = !aviso;
 $('entendi').addEventListener('click', function () {
   try { localStorage.setItem('ponto-aviso-lido', '1'); } catch (e) { /* mostra de novo na próxima vez */ }
   $('aviso').hidden = true; $('bater').hidden = false; $('bater').focus();
 });
-$('bater').addEventListener('click', function () { msg(''); $('foto').value = ''; $('foto').click(); });
-$('foto').addEventListener('change', async function () {
-  var arq = $('foto').files[0];
-  if (!arq) { msg('Sem a foto o ponto não é registrado. Toque no botão e tire a foto.', true); return; }
-  $('bater').disabled = true;
+// a foto é sempre ao vivo, da câmera da frente: não há como escolher uma da galeria
+$('bater').addEventListener('click', async function () {
+  msg('');
   $('comprovante').hidden = true;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { msg('Este navegador não abre a câmera, e sem a foto o ponto não é registrado. Use o Chrome (Android) ou o Safari (iPhone).', true); return; }
+  $('bater').disabled = true;
   try {
+    fluxo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 } }, audio: false });
+  } catch (e) {
+    msg(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')
+      ? 'Sem a câmera o ponto não é registrado: a câmera não foi liberada para o app do ponto.' + comoLiberar('Câmera', 'Câmera')
+      : 'Sem a câmera o ponto não é registrado, e não consegui abrir a câmera deste celular. Feche outros apps que usam a câmera e tente de novo.', true);
+    return;
+  } finally { $('bater').disabled = false; }
+  $('tirar').disabled = true;
+  $('video').srcObject = fluxo;
+  $('bater').hidden = true;
+  $('camera').hidden = false;
+});
+$('video').addEventListener('loadeddata', function () { $('tirar').disabled = false; });
+$('cancelar').addEventListener('click', fecharCamera);
+$('tirar').addEventListener('click', async function () {
+  // a foto: o quadro da câmera agora, com ~1024 px no lado maior, em JPEG
+  var v = $('video'), k = Math.min(1, 1024 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
+  c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  fecharCamera();
+  $('bater').disabled = true;
+  try {
+    var foto = await new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', 0.8); });
+    if (!foto || !foto.size) { msg('Não consegui tirar a foto. Tente de novo.', true); return; }
     msg('Pegando o local…');
     var pos;
     try { pos = await local(); } catch (e) {
-      msg(e && e.code === 1 ? 'Sem a localização o ponto não é registrado. Permita a localização para este site nas configurações do navegador e tente de novo.' : 'Não consegui pegar a localização. Ligue o GPS, vá para um lugar aberto e tente de novo.', true);
+      msg(e && e.code === 1 ? 'Sem a localização o ponto não é registrado: o local não foi liberado para o app do ponto.' + comoLiberar('Local', 'Localização') : 'Sem a localização o ponto não é registrado, e não consegui pegar o local. Ligue o GPS (Localização), vá para um lugar aberto e tente de novo.', true);
       return;
     }
-    var foto = await reduzir(arq);
-    if (!foto) { msg('Não consegui ler a foto. Tente de novo.', true); return; }
     msg('Enviando…');
     var r, d;
     try {
-      r = await fetch('/ponto/' + location.pathname.split('/')[2] + '/registrar', { method: 'POST', body: foto,
-        headers: { 'Content-Type': foto.type, 'X-Lat': String(pos.coords.latitude), 'X-Lon': String(pos.coords.longitude), 'X-Precisao': String(Math.round(pos.coords.accuracy || 0)) } });
+      r = await fetch('/ponto/registrar', { method: 'POST', body: foto, credentials: 'same-origin',
+        headers: { 'Content-Type': 'image/jpeg', 'X-Lat': String(pos.coords.latitude), 'X-Lon': String(pos.coords.longitude), 'X-Precisao': String(Math.round(pos.coords.accuracy || 0)) } });
       d = await r.json().catch(function () { return {}; });
-    } catch (e) { msg('Não deu para confirmar se o ponto chegou (sem internet?). Abra esta página de novo e confira o último registro antes de tentar outra vez.', true); return; }
+    } catch (e) { msg('Não deu para confirmar se o ponto chegou (sem internet?). Abra o app de novo e confira o último registro antes de tentar outra vez.', true); return; }
+    if (r.status === 401 || r.status === 403) { location.replace('/ponto/'); return; } // saiu deste celular ou tem de trocar a senha
     if (!r.ok) {
       if (d.proximo) { P.proximo = d.proximo; P.ultimo = d.ultimo || P.ultimo; mostrar(); }
       msg(d.erro || 'O ponto não foi registrado. Tente de novo.', true);
@@ -287,6 +397,29 @@ $('foto').addEventListener('change', async function () {
     $('comprovante').hidden = false;
   } finally { $('bater').disabled = false; }
 });
+$('f-trocar').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  var nova = $('nova').value, m = $('msg-trocar'), r, d;
+  if (nova.length < 6) { m.textContent = 'A senha nova precisa ter pelo menos 6 letras ou números.'; return; }
+  if (nova !== $('nova2').value) { m.textContent = 'As duas senhas não são iguais.'; return; }
+  try {
+    r = await fetch('/ponto/senha', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ nova: nova }) });
+    d = await r.json().catch(function () { return {}; });
+  } catch (er) { m.textContent = 'O servidor não respondeu. Confira a internet.'; return; }
+  if (r.ok || r.status === 401) { location.replace('/ponto/'); return; }
+  m.textContent = d.erro || 'Não consegui trocar a senha. Tente de novo.';
+});
+$('sair').addEventListener('click', async function () {
+  if (!confirm('Sair deste celular? Para bater o ponto de novo, entre com o seu CPF e a senha.')) return;
+  var r = await fetch('/ponto/sair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: '{}' }).catch(function () { return null; });
+  // sem a resposta, o celular continua logado: avisa em vez de fingir que saiu
+  if (!r || !r.ok) {
+    var t = 'Não consegui sair deste celular (sem internet?). Tente de novo.';
+    if (P.trocar) $('msg-trocar').textContent = t; else msg(t, true);
+    return;
+  }
+  location.replace('/ponto/');
+});
 mostrar();
 tic();
 setInterval(tic, 1000);
@@ -296,4 +429,4 @@ setInterval(tic, 1000);
 `;
 }
 
-module.exports = { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoNaoVale };
+module.exports = { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, MANIFEST_PONTO, SW_PONTO };

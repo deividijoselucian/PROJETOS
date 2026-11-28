@@ -9,11 +9,16 @@ Um endereço só, com usuário e senha, onde a equipe entra e escolhe o sistema 
 - **Controle de Operação** (o antigo Controle Munck): agenda de operação, operações (cliente,
   destinos, valor, pago, km e horímetro), documento e seguro de cada caminhão, manutenção e
   relatório.
-- **RH**: controle interno de ponto. O funcionário bate o ponto pelo celular num link pessoal
-  (`/ponto/...`, sem senha; o RH copia o link na aba Funcionários e manda pelo WhatsApp), com foto
-  e local. O link só registra o ponto daquele funcionário; "Gerar link novo" faz o antigo parar de
-  valer. As fotos ficam em `data/arquivos/rh/`. Precisa do endereço com https (o celular só libera
-  o GPS e a câmera assim).
+- **RH**: controle interno de ponto. O funcionário bate o ponto pelo app **Ponto Deconto**
+  (`https://SEU-ENDEREÇO/ponto/`, que o celular instala como app): entra com o CPF e a senha
+  inicial que o RH gera na aba Funcionários (aparece uma vez só, com o endereço do app, para mandar
+  pelo WhatsApp) e troca a senha no primeiro acesso. Cada registro leva uma foto tirada na hora
+  pela câmera da frente e a localização. "Trocar senha" e "Sair de todos os celulares" ficam na
+  central; funcionário desligado sai do app na hora; 5 senhas erradas seguidas esperam 15 minutos.
+  O endereço antigo `/ponto/<link>` não vale mais. As fotos ficam em `data/arquivos/rh/`; as
+  senhas do app (só embaralhadas) em `data/ponto-senhas.json` e quem está logado em
+  `data/ponto-sessoes.json`. Precisa do endereço com https (o celular só libera o GPS e a câmera
+  assim).
 
 Cada sistema tem os seus dados, separados. O que alguém lança aparece na hora para quem está com
 o mesmo sistema aberto. Ele roda numa VM da Locaweb do mesmo jeito que a Sinistra: pasta própria,
@@ -143,7 +148,8 @@ sudo cp /opt/painel-deconto/data/copias/frota-2026-11-27.json /opt/painel-decont
 sudo pm2 restart painel-deconto
 ```
 
-O `usuarios.json` e o `sessoes.json` não têm cópia por dia; o log diz o que fazer com cada um.
+O `usuarios.json`, o `sessoes.json`, o `ponto-senhas.json` e o `ponto-sessoes.json` não têm cópia
+por dia; o log diz o que fazer com cada um.
 
 ### Trazer de volta um PDF apagado
 
