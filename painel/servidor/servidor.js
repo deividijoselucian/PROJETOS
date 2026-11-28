@@ -12,7 +12,7 @@ const path = require('path');
 const crypto = require('crypto');
 const SISTEMAS = require('./sistemas');
 const { criarBanco, criarArquivos, importarCarga, lerJSON, gravarJSON, TIPOS_ARQ, LIMITE_ARQ } = require('./banco');
-const { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoNaoVale } = require('./paginas');
+const { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou } = require('./paginas');
 
 const PASTA = __dirname;
 lerEnv(path.join(PASTA, '.env'));
@@ -42,7 +42,8 @@ function semDefeito(ler) {
     console.error(`O Painel Deconto NÃO subiu: ${e.message}.`);
     console.error(`Nada foi gravado e o arquivo ficou como estava. Os dados de cada sistema têm uma cópia por dia em ${path.join(DADOS, 'copias')}: conserte o arquivo ou ponha no lugar dele a cópia mais nova e reinicie o painel.`);
     if (nome === 'usuarios.json') console.error('Se o usuarios.json não tiver conserto, apague-o: o admin volta com a PAINEL_SENHA do .env (ou com uma senha nova, mostrada aqui no log).');
-    if (nome === 'sessoes.json') console.error('O sessoes.json só guarda quem está com o painel aberto: pode apagá-lo, e todo mundo entra de novo.');
+    if (nome === 'sessoes.json' || nome === 'ponto-sessoes.json') console.error(`O ${nome} só guarda quem está com o painel (ou o app do ponto) aberto: pode apagá-lo, e todo mundo entra de novo.`);
+    if (nome === 'ponto-senhas.json') console.error('Se o ponto-senhas.json não tiver conserto, apague-o: o RH gera uma senha nova para cada funcionário na central (Funcionários).');
     process.exit(1);
   }
 }
@@ -62,6 +63,11 @@ const ARQ_USU = path.join(DADOS, 'usuarios.json');
 const ARQ_SES = path.join(DADOS, 'sessoes.json');
 let usuarios = semDefeito(() => lerJSON(ARQ_USU, []));
 let sessoes = semDefeito(() => lerJSON(ARQ_SES, {}));
+// app do ponto: senhas (scrypt) e sessões dos celulares fora do rh.json, que vai inteiro para a central
+const ARQ_SENHAS_PONTO = path.join(DADOS, 'ponto-senhas.json'); // { <funcionarioId>: { hash, sal, trocar, em } }
+const ARQ_SES_PONTO = path.join(DADOS, 'ponto-sessoes.json'); // { sha256(token): { fid, ate } }
+const senhasPonto = semDefeito(() => lerJSON(ARQ_SENHAS_PONTO, {}));
+const sessoesPonto = semDefeito(() => lerJSON(ARQ_SES_PONTO, {}));
 // scrypt assíncrono: conferir uma senha não trava o servidor para os outros
 const hashSenha = (senha, sal) => new Promise((ok, falha) => crypto.scrypt(String(senha), sal, 32, (e, b) => e ? falha(e) : ok(b.toString('hex'))));
 async function novaSenha(u, senha) { const sal = crypto.randomBytes(16).toString('hex'); u.hash = await hashSenha(senha, sal); u.sal = sal; }
@@ -231,12 +237,29 @@ function pontosQueValem(pontos) {
   return pontos.filter(p => !trocados.has(p.id) && !p.anulado);
 }
 const ordemPonto = (a, b) => (a.data + a.hora).localeCompare(b.data + b.hora) || String(a.em || a.alteradoEm).localeCompare(String(b.em || b.alteradoEm));
-function funcionarioDoLink(token) {
-  const rh = bancos.rh;
-  const l = rh && rh.lista('links').find(x => x.token === token);
-  const f = l && rh.pegar('funcionarios', l.id);
-  return f && f.situacao !== 'desligado' ? f : null;
+/* App do ponto: o funcionário entra com CPF e senha; a sessão é o cookie "ponto" (só em /ponto),
+   nada a ver com a do painel. Desligado, apagado ou sem senha perde a sessão na hora. */
+const DIAS_SESSAO_PONTO = 180;
+const cpfLimpo = v => String(v == null ? '' : v).replace(/\D/g, '');
+const cookiePonto = (req, tok, maxAge) => `ponto=${tok}; Path=/ponto; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${viaHttps(req) ? '; Secure' : ''}`;
+function sessaoPonto(req) {
+  const tok = cookies(req).ponto, chave = tok && chaveSessao(tok), s = chave && sessoesPonto[chave];
+  if (!s || s.ate < Date.now() || !bancos.rh) return null;
+  const f = bancos.rh.pegar('funcionarios', s.fid), acesso = senhasPonto[s.fid];
+  return f && f.situacao !== 'desligado' && acesso ? { chave, f, acesso } : null;
 }
+function derrubarCelulares(fid, menos) {
+  let n = 0;
+  for (const [k, x] of Object.entries(sessoesPonto)) if (x.fid === fid && k !== menos) { delete sessoesPonto[k]; n++; }
+  gravarJSON(ARQ_SES_PONTO, sessoesPonto);
+  return n;
+}
+const tentativasPonto = new Map(); // 'ip …' e 'cpf …' → { n, ate }: 5 senhas erradas seguidas esperam 15 minutos
+// senha inicial: 8 letras e números, sem os que se confundem (0/o, 1/l/i), fácil de digitar no celular
+const LETRAS_SENHA = 'abcdefghjkmnpqrstuvwxyz23456789';
+const senhaInicial = () => Array.from({ length: 8 }, () => LETRAS_SENHA[crypto.randomInt(LETRAS_SENHA.length)]).join('');
+const SAIU_PONTO = 'Entre de novo no app do ponto com o seu CPF e a senha.';
+const PONTO_MUDOU = 'Este endereço do ponto não vale mais. Use o app do ponto em /ponto/ e entre com o seu CPF e a senha que o RH passou.';
 // o botão alterna sozinho: depois de uma entrada de hoje vem a saída; esqueceu a saída ontem, hoje começa com entrada
 function estadoPonto(f) {
   const hoje = noFuso(new Date()).data; // um registro do RH com data no futuro não conta
@@ -252,15 +275,59 @@ const LIMITE_FOTO = 3 * 1024 * 1024;
 const PNG_INICIO = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
 const FOTO_OK = { 'image/jpeg': b => b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF, 'image/png': b => b.subarray(0, 8).equals(PNG_INICIO) };
 const numeroAte = (v, max) => { const s = String(v == null ? '' : v).trim(), n = Number(s); return s && Number.isFinite(n) && Math.abs(n) <= max ? n : null; };
-const LINK_NAO_VALE = 'Este link de ponto não vale mais. Peça o link novo ao RH.';
-/* /ponto/<token> e /ponto/<token>/registrar, sem login: o link só registra o ponto do próprio funcionário. */
-async function rotaPonto(req, res, partes, metodo) {
-  const f = partes.length === 2 || partes.length === 3 ? funcionarioDoLink(partes[1]) : null;
-  if (f && partes.length === 2 && metodo === 'GET') return html(res, 200, paginaPonto(estadoPonto(f)));
-  if (!f || partes[2] !== 'registrar' || metodo !== 'POST') {
+/* /ponto/...: o app do ponto. Só olha o cookie "ponto" (nunca o do painel) e só registra o ponto
+   do próprio funcionário. */
+async function rotaPonto(req, res, rota, metodo) {
+  if (rota === '/ponto') return redirecionar(res, '/ponto/', 301);
+  const qual = rota.slice('/ponto/'.length), ses = sessaoPonto(req);
+  if (qual === '' && metodo === 'GET') return html(res, 200, ses ? paginaPonto(Object.assign(estadoPonto(ses.f), { trocar: !!ses.acesso.trocar })) : paginaPontoEntrar());
+  const acao = metodo === 'POST' && ['entrar', 'senha', 'sair', 'registrar'].includes(qual) ? qual : null;
+  if (!acao) {
     req.resume();
-    return metodo === 'GET' ? html(res, 404, paginaPontoNaoVale(LINK_NAO_VALE)) : json(res, 404, { erro: LINK_NAO_VALE });
+    // o link pessoal da fase 1 (/ponto/<token>) não vale mais: manda usar o app
+    return metodo === 'GET' ? html(res, 410, paginaPontoMudou()) : json(res, 410, { erro: PONTO_MUDOU });
   }
+  if (acao !== 'registrar' && !String(req.headers['content-type'] || '').startsWith('application/json')) { req.resume(); return json(res, 415, { erro: 'Formato inválido.' }); }
+  if (acao === 'entrar') {
+    const corpo = (await lerJSONCorpo(req, 10000)) || {}, cpf = cpfLimpo(corpo.cpf), ip = ipDe(req), agora = Date.now();
+    const contas = ['ip ' + ip, 'cpf ' + cpf].map(k => { let t = tentativasPonto.get(k); if (!t || t.ate <= agora) tentativasPonto.set(k, t = { n: 0, ate: 0 }); return t; });
+    if (contas.some(t => t.n >= 5)) return json(res, 429, { erro: 'Muitas senhas erradas. Espere 15 minutos e tente de novo.' });
+    // conta já aqui, antes do scrypt: pedidos ao mesmo tempo não passam do limite
+    for (const t of contas) { t.n++; t.ate = agora + 15 * 60000; }
+    let f = null;
+    for (const x of cpf.length === 11 ? bancos.rh.lista('funcionarios') : []) {
+      if (x.situacao !== 'desligado' && cpfLimpo(x.cpf) === cpf && senhasPonto[x.id] && await senhaConfere(senhasPonto[x.id], corpo.senha || '')) { f = x; break; }
+    }
+    if (!f) return json(res, 401, { erro: 'CPF ou senha errados.' });
+    tentativasPonto.delete('ip ' + ip);
+    tentativasPonto.delete('cpf ' + cpf);
+    const tok = crypto.randomBytes(32).toString('base64url');
+    for (const [k, x] of Object.entries(sessoesPonto)) if (!x || x.ate < agora) delete sessoesPonto[k];
+    sessoesPonto[chaveSessao(tok)] = { fid: f.id, ate: agora + DIAS_SESSAO_PONTO * 86400000 };
+    gravarJSON(ARQ_SES_PONTO, sessoesPonto);
+    return json(res, 200, { ok: true, trocar: !!senhasPonto[f.id].trocar }, { 'Set-Cookie': cookiePonto(req, tok, DIAS_SESSAO_PONTO * 86400) });
+  }
+  if (acao === 'sair') {
+    req.resume();
+    const tok = cookies(req).ponto;
+    if (tok && sessoesPonto[chaveSessao(tok)]) { delete sessoesPonto[chaveSessao(tok)]; gravarJSON(ARQ_SES_PONTO, sessoesPonto); }
+    return json(res, 200, { ok: true }, { 'Set-Cookie': cookiePonto(req, '', 0) });
+  }
+  if (!ses) { req.resume(); return json(res, 401, { erro: SAIU_PONTO }); }
+  if (acao === 'senha') {
+    const nova = String(((await lerJSONCorpo(req, 10000)) || {}).nova || '');
+    if (nova.length < 6) return json(res, 400, { erro: 'A senha nova precisa ter pelo menos 6 letras ou números.' });
+    if (await senhaConfere(ses.acesso, nova)) return json(res, 400, { erro: 'A senha nova precisa ser diferente da atual.' });
+    await novaSenha(ses.acesso, nova);
+    // o RH gerou outra senha ou derrubou este celular enquanto o scrypt rodava: essa vence
+    if (senhasPonto[ses.f.id] !== ses.acesso || !sessoesPonto[ses.chave]) return json(res, 401, { erro: SAIU_PONTO });
+    ses.acesso.trocar = false;
+    gravarJSON(ARQ_SENHAS_PONTO, senhasPonto);
+    derrubarCelulares(ses.f.id, ses.chave); // os outros celulares entram com a senha nova
+    return json(res, 200, { ok: true });
+  }
+  if (ses.acesso.trocar) { req.resume(); return json(res, 403, { erro: 'Troque a senha antes de bater o ponto.' }); }
+  const f = ses.f;
   const tipoFoto = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
   const lat = numeroAte(req.headers['x-lat'], 90), lon = numeroAte(req.headers['x-lon'], 180), precisao = numeroAte(req.headers['x-precisao'], 1e7);
   if (!FOTO_OK[tipoFoto]) { req.resume(); return json(res, 415, { erro: 'A foto precisa ser JPG ou PNG.' }); }
@@ -277,7 +344,7 @@ async function rotaPonto(req, res, partes, metodo) {
   if (ult && agora - Date.parse(ult.em) < INTERVALO_PONTO) {
     return json(res, 409, { erro: `Você já registrou ${ult.tipo === 'saida' ? 'saída' : 'entrada'} às ${ult.hora}. Para registrar de novo, espere um minuto.`, ultimo: est.ultimo, proximo: est.proximo });
   }
-  if (doCelular.filter(p => p.data === data).length >= PONTOS_POR_DIA) return json(res, 429, { erro: 'Hoje já são muitos registros por este link. Fale com o RH.' });
+  if (doCelular.filter(p => p.data === data).length >= PONTOS_POR_DIA) return json(res, 429, { erro: 'Hoje já são muitos registros pelo celular. Fale com o RH.' });
   const foto = arquivosDe.rh.guardar(buf, { nome: `ponto-${data}-${hora.replace(':', 'h')}.${tipoFoto === 'image/png' ? 'png' : 'jpg'}`, tipo: tipoFoto });
   const ponto = { id: idPonto(), funcionarioId: f.id, tipo, data, hora, em: agora.toISOString(), lat, lon, precisao: precisao == null || precisao < 0 ? null : Math.round(precisao), foto, origem: 'celular' };
   const op = bancos.rh.aplicar({ tipo: 'set', col: 'pontos', obj: ponto });
@@ -315,7 +382,7 @@ async function rotear(req, res) {
   }
 
   const partes = rota.split('/').filter(Boolean);
-  if (partes[0] === 'ponto' && bancos.rh) return rotaPonto(req, res, partes, metodo);
+  if (partes[0] === 'ponto' && bancos.rh) return rotaPonto(req, res, rota, metodo);
   const s = sessaoDe(req);
   const ehApi = rota.startsWith('/api/') || partes[1] === 'api';
   if (!s) {
@@ -365,15 +432,19 @@ async function rotear(req, res) {
   const soServidor = col => (sis.soServidor || []).includes(col);
   const SO_SERVIDOR = { erro: 'Esses registros só o servidor grava.' };
 
-  if (sis.id === 'rh' && metodo === 'POST' && resto[0] === 'link' && resto.length === 2) {
+  // senha do app do ponto: o servidor gera, mostra uma vez só e guarda só o scrypt; os celulares dele saem
+  if (sis.id === 'rh' && metodo === 'POST' && (resto[0] === 'senha' || resto[0] === 'sair-celulares') && resto.length === 2) {
     req.resume();
-    const fid = decodeURIComponent(resto[1]);
-    if (!banco.pegar('funcionarios', fid)) return json(res, 404, { erro: 'Funcionário não encontrado.' });
-    const op = banco.aplicar({ tipo: 'set', col: 'links', obj: { id: fid, token: crypto.randomBytes(24).toString('base64url'), criadoEm: new Date().toISOString() } });
-    if (!op) return json(res, 400, { erro: 'Funcionário inválido.' });
-    if (!(await gravou(banco))) return json(res, 500, NAO_GRAVOU);
-    avisar(sis.id, op);
-    return json(res, 200, { ok: true, token: op.obj.token });
+    const fid = decodeURIComponent(resto[1]), f = banco.pegar('funcionarios', fid);
+    if (!f) return json(res, 404, { erro: 'Funcionário não encontrado.' });
+    if (resto[0] === 'sair-celulares') return json(res, 200, { ok: true, n: derrubarCelulares(fid) });
+    if (f.situacao === 'desligado' || cpfLimpo(f.cpf).length !== 11) return json(res, 400, { erro: 'Só funcionário ativo e com o CPF cadastrado (11 números) entra no app do ponto.' });
+    const senha = senhaInicial(), acesso = { trocar: true, em: new Date().toISOString() };
+    await novaSenha(acesso, senha);
+    senhasPonto[fid] = acesso;
+    gravarJSON(ARQ_SENHAS_PONTO, senhasPonto);
+    derrubarCelulares(fid);
+    return json(res, 200, { ok: true, senha });
   }
   if (sis.id === 'rh' && metodo === 'POST' && resto[0] === 'pontos' && resto.length === 1) {
     const r = correcaoDoRH(banco, await lerJSONCorpo(req, 10000), u);
@@ -384,7 +455,11 @@ async function rotear(req, res) {
     return json(res, 200, { ok: true, ponto: r.ponto });
   }
 
-  if (resto[0] === 'dados' && resto.length === 1 && metodo === 'GET') return json(res, 200, banco.todos());
+  if (resto[0] === 'dados' && resto.length === 1 && metodo === 'GET') {
+    const d = banco.todos();
+    if (sis.id === 'rh') d.acessos = Object.keys(senhasPonto).map(id => ({ id, trocar: !!senhasPonto[id].trocar })); // sem hash nem sal
+    return json(res, 200, d);
+  }
   if (resto[0] === 'dados' && resto.length === 3) {
     const col = resto[1], id = decodeURIComponent(resto[2]);
     if ((metodo === 'PUT' || metodo === 'DELETE') && soServidor(col)) { req.resume(); return json(res, 403, SO_SERVIDOR); }

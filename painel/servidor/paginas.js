@@ -167,11 +167,35 @@ const ESTILO_PONTO = `
 .bater.saida { background: var(--accent); }
 .comprovante { border-color: var(--ok); border-width: 2px; }
 .comprovante strong { font: 700 1.5rem/1.2 var(--display); color: var(--ok); }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 `;
-function paginaPontoNaoVale(msg) {
-  return cabeca('Ponto') + `<body>
-<header class="barra"><div class="barra-in"><div class="marca">${MARCA}<div><strong>Ponto</strong><span>Deconto</span></div></div></div></header>
-<main class="wrap" style="max-width:480px"><p class="bloco">${esc(msg)}</p></main>
+const cabecaPonto = titulo => cabeca(titulo).replace('</style>', ESTILO_PONTO + '</style>');
+const BARRA_PONTO = `<header class="barra"><div class="barra-in"><div class="marca">${MARCA}<div><strong>Ponto Deconto</strong><span>Controle interno de ponto</span></div></div></div></header>`;
+// o endereço /ponto/<token> da fase 1
+function paginaPontoMudou() {
+  return cabecaPonto('Ponto Deconto') + `<body>
+${BARRA_PONTO}
+<main class="wrap ponto-wrap"><section class="bloco">
+  <h2>O ponto agora é pelo app</h2>
+  <p>Este endereço do ponto não vale mais. Use o app do ponto e entre com o seu CPF e a senha que o RH passou.</p>
+  <div><a class="btn" href="/ponto/">Abrir o app do ponto</a></div>
+</section></main>
+</body>
+</html>
+`;
+}
+function paginaPontoEntrar() {
+  return cabecaPonto('Ponto Deconto · Entrar') + `<body>
+${BARRA_PONTO}
+<main class="wrap ponto-wrap">
+  <form class="bloco" id="f" novalidate>
+    <h2>Entrar</h2>
+    <label>CPF <input id="cpf" inputmode="numeric" autocomplete="username" placeholder="000.000.000-00"></label>
+    <label>Senha <input id="senha" type="password" autocomplete="current-password"></label>
+    <button class="btn" id="ir" type="submit">Entrar</button>
+    <p class="msg erro" id="msg" role="status"></p>
+  </form>
+</main>
 </body>
 </html>
 `;
@@ -290,4 +314,4 @@ setInterval(tic, 1000);
 `;
 }
 
-module.exports = { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoNaoVale };
+module.exports = { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou };

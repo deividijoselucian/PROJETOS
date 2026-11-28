@@ -20,8 +20,9 @@ module.exports = [
     id: 'rh', numero: 3, nome: 'RH', pronto: true,
     descricao: 'Ponto pelo celular com foto e local, registros de cada dia e relatório do mês para a contabilidade.',
     pagina: 'rh.html', arquivos: true, extras: [], cor: '#0B7550',
-    // soServidor: só o servidor grava (o ponto do celular, a correção com justificativa e o link novo)
-    cols: ['funcionarios', 'pontos', 'links'], soServidor: ['pontos', 'links'],
+    // soServidor: só o servidor grava (o ponto do celular e a correção com justificativa).
+    // As senhas e as sessões do app do ponto ficam fora daqui (data/ponto-senhas.json e ponto-sessoes.json).
+    cols: ['funcionarios', 'pontos'], soServidor: ['pontos'],
   },
   { id: 'financeiro', numero: 4, nome: 'Financeiro', pronto: false, descricao: 'Em desenvolvimento.', cor: '#8A5300', cols: [] },
   { id: 'cargas', numero: 5, nome: 'Cargas', pronto: false, descricao: 'Em desenvolvimento.', cor: '#BA2E29', cols: [] },

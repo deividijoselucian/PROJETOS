@@ -478,41 +478,71 @@ test('achado 7: carga com defeito no meio não deixa nada e continua na pasta da
   });
 });
 
-// ---------- RH: funcionários, link do ponto e correção ----------
+// ---------- RH: funcionários, senha do app do ponto e correção ----------
 const lerRH = async () => (await pedir('/rh/api/dados')).json();
+let ultimoCpf = 70000000000;
+const CPFS = {}; // funcionário → CPF (cada um tem o seu: o app entra pelo CPF)
+// cadastra pela API do RH e gera a senha inicial do app
 async function funcionario(id, extra = {}) {
-  const r = await json('PUT', '/rh/api/dados/funcionarios/' + id, Object.assign({ nome: 'Func ' + id, cpf: '12345678901', cargo: 'Motorista', jornadaMin: 528, situacao: 'ativo' }, extra));
+  const cpf = CPFS[id] = extra.cpf || String(++ultimoCpf);
+  const r = await json('PUT', '/rh/api/dados/funcionarios/' + id, Object.assign({ nome: 'Func ' + id, cpf, cargo: 'Motorista', jornadaMin: 528, situacao: 'ativo' }, extra));
   assert.strictEqual(r.status, 200);
-  const l = await json('POST', '/rh/api/link/' + id, {});
-  assert.strictEqual(l.status, 200);
-  return (await l.json()).token;
+  const s = await json('POST', '/rh/api/senha/' + id, {});
+  assert.strictEqual(s.status, 200);
+  return (await s.json()).senha;
 }
+// o celular: fetch sem o cookie do painel
+const celular = (rota, opc = {}) => fetch(BASE + rota, Object.assign({ redirect: 'manual' }, opc));
+const entrarPonto = (cpf, senha, cab = {}) => celular('/ponto/entrar', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, cab), body: JSON.stringify({ cpf, senha }) });
+const trocarSenha = (ck, nova) => celular('/ponto/senha', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: ck }, body: JSON.stringify({ nova }) });
+const cookieDe = r => r.headers.get('set-cookie').split(';')[0];
+const telaPonto = async ck => (await celular('/ponto/', { headers: { cookie: ck } })).text();
+// cadastra, entra no app e troca a senha: pronto para bater o ponto
+async function logadoNoPonto(id, extra) {
+  const senha = await funcionario(id, extra);
+  const r = await entrarPonto(CPFS[id], senha);
+  assert.strictEqual(r.status, 200);
+  const ck = cookieDe(r);
+  assert.strictEqual((await trocarSenha(ck, 'senhaNova-' + id)).status, 200);
+  return ck;
+}
+
 test('RH: abre com login e a API do RH sem login dá 401', async () => {
   const p = await pedir('/rh/');
   assert.strictEqual(p.status, 200);
   assert.match(await p.text(), /"sistema":"rh"/);
-  for (const [metodo, rota] of [['GET', '/rh/api/dados'], ['POST', '/rh/api/link/f1'], ['POST', '/rh/api/pontos'], ['GET', '/rh/api/arquivos/arq-' + '0'.repeat(32)]]) {
+  for (const [metodo, rota] of [['GET', '/rh/api/dados'], ['POST', '/rh/api/senha/f1'], ['POST', '/rh/api/sair-celulares/f1'], ['POST', '/rh/api/pontos'], ['GET', '/rh/api/arquivos/arq-' + '0'.repeat(32)]]) {
     const r = await fetch(BASE + rota, { method: metodo, headers: { 'Content-Type': 'application/json' }, body: metodo === 'GET' ? undefined : '{}' });
     assert.strictEqual(r.status, 401, metodo + ' ' + rota);
   }
 });
-test('RH: pontos e links só o servidor grava (403 pela API de dados e pelo lote)', async () => {
-  for (const col of ['pontos', 'links']) {
-    assert.strictEqual((await json('PUT', `/rh/api/dados/${col}/x1`, { a: 1 })).status, 403, 'PUT ' + col);
-    assert.strictEqual((await json('DELETE', `/rh/api/dados/${col}/x1`)).status, 403, 'DELETE ' + col);
-    assert.strictEqual((await json('POST', '/rh/api/lote', { ops: [{ tipo: 'set', col: 'funcionarios', obj: { id: 'f-lote' } }, { tipo: 'set', col, obj: { id: 'x1' } }] })).status, 403, 'lote ' + col);
-  }
+test('RH: pontos só o servidor grava (403 pela API de dados e pelo lote)', async () => {
+  assert.strictEqual((await json('PUT', '/rh/api/dados/pontos/x1', { a: 1 })).status, 403, 'PUT');
+  assert.strictEqual((await json('DELETE', '/rh/api/dados/pontos/x1')).status, 403, 'DELETE');
+  assert.strictEqual((await json('POST', '/rh/api/lote', { ops: [{ tipo: 'set', col: 'funcionarios', obj: { id: 'f-lote' } }, { tipo: 'set', col: 'pontos', obj: { id: 'x1' } }] })).status, 403, 'lote');
+  assert.notStrictEqual((await json('PUT', '/rh/api/dados/acessos/x1', { hash: 'x' })).status, 200, 'a senha não entra pela API de dados');
   const d = await lerRH();
   assert.ok(!d.funcionarios.some(f => f.id === 'f-lote'), 'o lote recusado não gravou nada');
 });
-test('RH: gerar link novo troca o token', async () => {
-  const t1 = await funcionario('f-link');
-  assert.match(t1, /^[A-Za-z0-9_-]{32}$/);
-  const t2 = (await (await json('POST', '/rh/api/link/f-link', {})).json()).token;
-  assert.match(t2, /^[A-Za-z0-9_-]{32}$/);
-  assert.notStrictEqual(t1, t2);
-  assert.strictEqual((await lerRH()).links.find(l => l.id === 'f-link').token, t2);
-  assert.strictEqual((await json('POST', '/rh/api/link/nao-existe', {})).status, 404);
+test('RH: senha do app — gerar de novo troca a senha, e ela não fica em claro no disco nem vai para a central', async () => {
+  const s1 = await funcionario('f-senha');
+  assert.match(s1, /^[a-z2-9]{8}$/);
+  const s2 = (await (await json('POST', '/rh/api/senha/f-senha', {})).json()).senha;
+  assert.notStrictEqual(s1, s2);
+  assert.strictEqual((await entrarPonto(CPFS['f-senha'], s1)).status, 401, 'a senha velha não vale');
+  assert.strictEqual((await entrarPonto(CPFS['f-senha'], s2)).status, 200);
+  const d = await lerRH();
+  assert.ok(!('links' in d), 'o link pessoal saiu');
+  assert.deepStrictEqual(d.acessos.find(a => a.id === 'f-senha'), { id: 'f-senha', trocar: true }, 'a central só sabe se tem senha');
+  const disco = fs.readFileSync(path.join(DADOS, 'ponto-senhas.json'), 'utf8');
+  assert.ok(!disco.includes(s1) && !disco.includes(s2), 'a senha não fica em claro');
+  assert.ok(!JSON.stringify(d).includes(s2) && !/hash|sal/.test(JSON.stringify(d.acessos)), 'nem a senha nem o hash vão para a central');
+  assert.ok(!fs.readFileSync(path.join(DADOS, 'rh.json'), 'utf8').includes('"hash"'), 'o rh.json não guarda senha');
+  assert.strictEqual((await json('POST', '/rh/api/senha/nao-existe', {})).status, 404);
+  assert.strictEqual((await json('PUT', '/rh/api/dados/funcionarios/f-semcpf', { nome: 'Sem CPF', cpf: '', situacao: 'ativo' })).status, 200);
+  assert.strictEqual((await json('POST', '/rh/api/senha/f-semcpf', {})).status, 400, 'sem CPF não entra no app');
+  assert.strictEqual((await json('PUT', '/rh/api/dados/funcionarios/f-desl0', { nome: 'Desligado', cpf: '70000000099', situacao: 'desligado' })).status, 200);
+  assert.strictEqual((await json('POST', '/rh/api/senha/f-desl0', {})).status, 400, 'desligado não ganha senha');
 });
 test('RH: inclusão e correção pedem justificativa, guardam quem e quando, e o original continua', async () => {
   await funcionario('f-cor');
@@ -545,35 +575,128 @@ test('RH: inclusão e correção pedem justificativa, guardam quem e quando, e o
   assert.strictEqual((await r.json()).ponto.anulado, true);
 });
 
-// ---------- RH: ponto pelo celular (sem login, só com o link pessoal) ----------
+// ---------- Ponto: o app do celular (CPF e senha, sessão só do ponto) ----------
 const JPEG = Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.alloc(200, 7), Buffer.from([0xFF, 0xD9])]);
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), Buffer.alloc(100, 3)]);
 const LOCAL = { 'X-Lat': '-26.8766', 'X-Lon': '-52.4036', 'X-Precisao': '12' };
-// fetch sem cookie: o ponto não usa login
-const registrar = (token, foto = JPEG, tipo = 'image/jpeg', cab = LOCAL) => fetch(`${BASE}/ponto/${token}/registrar`, { method: 'POST', headers: Object.assign({ 'Content-Type': tipo }, cab), body: foto });
+const registrar = (ck, foto = JPEG, tipo = 'image/jpeg', cab = LOCAL) => celular('/ponto/registrar', { method: 'POST', headers: Object.assign({ 'Content-Type': tipo, cookie: ck }, cab), body: foto });
 const fotosNoDisco = () => { const p = path.join(DADOS, 'arquivos', 'rh'); return fs.existsSync(p) ? fs.readdirSync(p).length : 0; };
 const pontosDe = async fid => (await lerRH()).pontos.filter(p => p.funcionarioId === fid);
 const diaNoFuso = iso => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
 
-test('Ponto: token válido registra entrada e depois saída, com a hora do servidor', async () => {
-  const tok = await funcionario('f-ponto', { nome: 'Ana <Souza>' });
-  const pg = await fetch(`${BASE}/ponto/${tok}`);
-  assert.strictEqual(pg.status, 200);
-  const html = await pg.text();
+test('Ponto: entrar com CPF e senha — certo dá o cookie do ponto (só em /ponto, 180 dias), errado não', async () => {
+  const senha = await funcionario('f-login', { cpf: '11122233344' });
+  const tela = await telaPonto('');
+  assert.match(tela, /id="cpf"/, 'sem sessão, /ponto/ é a tela de entrar');
+  assert.strictEqual((await entrarPonto('11122233344', 'errada')).status, 401);
+  assert.strictEqual((await entrarPonto('99988877766', senha)).status, 401, 'CPF que não existe');
+  const form = await celular('/ponto/entrar', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'cpf=11122233344&senha=' + senha });
+  assert.strictEqual(form.status, 415, 'só JSON');
+  const r = await entrarPonto('111.222.333-44', senha);
+  assert.strictEqual(r.status, 200);
+  assert.deepStrictEqual(await r.json(), { ok: true, trocar: true });
+  const c = r.headers.get('set-cookie');
+  assert.match(c, /^ponto=[A-Za-z0-9_-]{43};/);
+  for (const parte of [/HttpOnly/, /SameSite=Lax/, /Path=\/ponto;/, /Max-Age=15552000/]) assert.match(c, parte);
+  assert.doesNotMatch(c, /Secure/, 'http: sem Secure');
+  assert.match((await entrarPonto('11122233344', senha, { 'X-Forwarded-Proto': 'https' })).headers.get('set-cookie'), /; Secure/, 'https: Secure');
+  const app = await telaPonto(cookieDe(r));
+  assert.match(app, /"trocar":true/);
+  assert.match(app, /Func f-login/);
+});
+test('Ponto: 5 senhas erradas seguidas no mesmo CPF ou no mesmo endereço esperam 15 minutos', async () => {
+  const ip = n => ({ 'X-Real-IP': '10.9.9.' + n });
+  const senha = await funcionario('f-bloq');
+  for (let i = 0; i < 5; i++) assert.strictEqual((await entrarPonto(CPFS['f-bloq'], 'errada' + i, ip(i))).status, 401, 'erro ' + (i + 1));
+  const r = await entrarPonto(CPFS['f-bloq'], senha, ip(50));
+  assert.strictEqual(r.status, 429, 'depois de 5 erros no CPF, até a senha certa espera, de outro endereço');
+  assert.match((await r.json()).erro, /15 minutos/);
+  // por endereço: 5 erros com CPFs diferentes no mesmo endereço
+  const outra = await funcionario('f-bloq-ip');
+  for (let i = 0; i < 5; i++) assert.strictEqual((await entrarPonto('9990000000' + i, 'x', ip(77))).status, 401);
+  assert.strictEqual((await entrarPonto(CPFS['f-bloq-ip'], outra, ip(77))).status, 429, 'o mesmo endereço espera');
+  assert.strictEqual((await entrarPonto(CPFS['f-bloq-ip'], outra, ip(78))).status, 200, 'outro endereço entra');
+  // acertar a senha zera a conta: 4 erros, acerto, 4 erros não bloqueiam
+  for (let i = 0; i < 4; i++) assert.strictEqual((await entrarPonto(CPFS['f-bloq-ip'], 'x', ip(79))).status, 401);
+  assert.strictEqual((await entrarPonto(CPFS['f-bloq-ip'], outra, ip(79))).status, 200);
+  for (let i = 0; i < 4; i++) assert.strictEqual((await entrarPonto(CPFS['f-bloq-ip'], 'x', ip(79))).status, 401, 'depois do acerto, erro ' + (i + 1));
+});
+test('Ponto: no primeiro acesso, e depois de o RH gerar senha nova, tem de trocar a senha antes de bater o ponto', async () => {
+  const senha = await funcionario('f-troca');
+  const ck = cookieDe(await entrarPonto(CPFS['f-troca'], senha));
+  const r = await registrar(ck);
+  assert.strictEqual(r.status, 403);
+  assert.match((await r.json()).erro, /troque a senha/i);
+  assert.strictEqual((await trocarSenha(ck, '12345')).status, 400, 'menos de 6');
+  assert.strictEqual((await trocarSenha(ck, senha)).status, 400, 'a mesma que o RH passou');
+  assert.strictEqual((await trocarSenha('ponto=nao-vale', 'boaSenha1')).status, 401, 'sem sessão');
+  assert.strictEqual((await trocarSenha(ck, 'boaSenha1')).status, 200);
+  assert.match(await telaPonto(ck), /"trocar":false/);
+  assert.strictEqual((await registrar(ck)).status, 200);
+  assert.strictEqual((await entrarPonto(CPFS['f-troca'], senha)).status, 401, 'a senha do RH não vale mais');
+  const ok = await entrarPonto(CPFS['f-troca'], 'boaSenha1');
+  assert.deepStrictEqual(await ok.json(), { ok: true, trocar: false });
+  // o RH gera senha nova: os celulares saem e ele troca de novo
+  const nova = (await (await json('POST', '/rh/api/senha/f-troca', {})).json()).senha;
+  assert.strictEqual((await registrar(ck)).status, 401, 'a sessão velha caiu');
+  assert.strictEqual((await registrar(cookieDe(ok))).status, 401, 'a outra também');
+  const r2 = await entrarPonto(CPFS['f-troca'], nova);
+  assert.deepStrictEqual(await r2.json(), { ok: true, trocar: true });
+  assert.strictEqual((await registrar(cookieDe(r2))).status, 403);
+});
+test('Ponto: a sessão do ponto não abre o painel, a API nem os sistemas, e a do painel não bate ponto', async () => {
+  const ck = await logadoNoPonto('f-isola');
+  const tok = ck.slice('ponto='.length);
+  for (const c of [ck, 'painel=' + tok]) {
+    for (const rota of ['/api/eu', '/rh/api/dados', '/frota/api/dados', '/operacao/api/dados']) assert.strictEqual((await celular(rota, { headers: { cookie: c } })).status, 401, c.slice(0, 7) + ' ' + rota);
+    for (const rota of ['/', '/rh/', '/frota/', '/operacao/']) assert.strictEqual((await celular(rota, { headers: { cookie: c } })).status, 302, c.slice(0, 7) + ' ' + rota);
+  }
+  assert.match(await telaPonto(cookie), /id="cpf"/, 'com o cookie do admin, /ponto/ é a tela de entrar');
+  assert.strictEqual((await registrar(cookie)).status, 401, 'o cookie do admin não bate ponto');
+  assert.strictEqual((await registrar('ponto=' + cookie.slice('painel='.length))).status, 401, 'nem com o nome do cookie do ponto');
+  assert.deepStrictEqual(await pontosDe('f-isola'), []);
+});
+test('Ponto: "sair de todos os celulares", "sair deste celular" e funcionário desligado derrubam a sessão', async () => {
+  const ck1 = await logadoNoPonto('f-sair');
+  const ck2 = cookieDe(await entrarPonto(CPFS['f-sair'], 'senhaNova-f-sair'));
+  const r = await json('POST', '/rh/api/sair-celulares/f-sair', {});
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual((await r.json()).n, 2);
+  for (const ck of [ck1, ck2]) {
+    assert.strictEqual((await registrar(ck)).status, 401);
+    assert.match(await telaPonto(ck), /id="cpf"/);
+  }
+  assert.strictEqual((await json('POST', '/rh/api/sair-celulares/nao-existe', {})).status, 404);
+  // sair deste celular
+  const ck3 = cookieDe(await entrarPonto(CPFS['f-sair'], 'senhaNova-f-sair'));
+  const s = await celular('/ponto/sair', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: ck3 }, body: '{}' });
+  assert.strictEqual(s.status, 200);
+  assert.match(s.headers.get('set-cookie'), /^ponto=;.*Max-Age=0/);
+  assert.strictEqual((await registrar(ck3)).status, 401);
+  // desligado: perde a sessão na hora e não entra mais
+  const ck4 = cookieDe(await entrarPonto(CPFS['f-sair'], 'senhaNova-f-sair'));
+  assert.strictEqual((await json('PUT', '/rh/api/dados/funcionarios/f-sair', { nome: 'Func f-sair', cpf: CPFS['f-sair'], situacao: 'desligado' })).status, 200);
+  assert.strictEqual((await registrar(ck4)).status, 401);
+  assert.match(await telaPonto(ck4), /id="cpf"/);
+  assert.strictEqual((await entrarPonto(CPFS['f-sair'], 'senhaNova-f-sair')).status, 401);
+  assert.deepStrictEqual(await pontosDe('f-sair'), []);
+});
+test('Ponto: registra entrada e depois saída, com a hora do servidor', async () => {
+  const ck = await logadoNoPonto('f-ponto', { nome: 'Ana <Souza>' });
+  const html = await telaPonto(ck);
   assert.ok(html.includes('Ana &lt;Souza&gt;'), 'o nome aparece como texto');
   assert.ok(!html.includes('<Souza>'), 'o nome não vira HTML');
-  assert.match(html, /capture="user"/);
   assert.match(html, /"proximo":"entrada"/);
   const antes = Date.now();
   // a hora que o celular mandar não conta
-  let r = await registrar(tok, JPEG, 'image/jpeg', Object.assign({ 'X-Hora': '2000-01-01T03:00:00Z', Date: 'Sat, 01 Jan 2000 03:00:00 GMT' }, LOCAL));
+  let r = await registrar(ck, JPEG, 'image/jpeg', Object.assign({ 'X-Hora': '2000-01-01T03:00:00Z', Date: 'Sat, 01 Jan 2000 03:00:00 GMT' }, LOCAL));
   assert.strictEqual(r.status, 200);
   const c1 = await r.json();
   assert.strictEqual(c1.tipo, 'entrada');
   assert.strictEqual(c1.proximo, 'saida');
   assert.strictEqual(c1.nome, 'Ana <Souza>');
   assert.match(c1.hora, /^\d{2}:\d{2}$/);
-  r = await registrar(tok, PNG, 'image/png');
+  r = await registrar(ck, PNG, 'image/png');
   assert.strictEqual(r.status, 200);
   const c2 = await r.json();
   assert.strictEqual(c2.tipo, 'saida');
@@ -594,77 +717,72 @@ test('Ponto: token válido registra entrada e depois saída, com a hora do servi
     assert.strictEqual(b.headers.get('content-type'), tipo);
     assert.ok(Buffer.from(await b.arrayBuffer()).equals(foto), 'a foto guardada é a enviada');
   }
-  assert.match(await (await fetch(`${BASE}/ponto/${tok}`)).text(), /"proximo":"entrada"/);
+  assert.match(await telaPonto(ck), /"proximo":"entrada"/);
 });
-test('Ponto: token inválido dá 404', async () => {
+test('Ponto: o endereço antigo /ponto/<link> não registra e manda usar o app', async () => {
+  const ck = await logadoNoPonto('f-antigo');
   for (const tok of ['nao-vale', 'A'.repeat(32)]) {
-    assert.strictEqual((await fetch(`${BASE}/ponto/${tok}`)).status, 404, 'página ' + tok);
-    assert.strictEqual((await registrar(tok)).status, 404, 'registrar ' + tok);
+    const pg = await celular('/ponto/' + tok, { headers: { cookie: ck } });
+    assert.strictEqual(pg.status, 410, 'página ' + tok);
+    const txt = await pg.text();
+    assert.match(txt, /href="\/ponto\/"/);
+    assert.match(txt, /app/);
+    const r = await celular(`/ponto/${tok}/registrar`, { method: 'POST', headers: Object.assign({ 'Content-Type': 'image/jpeg', cookie: ck }, LOCAL), body: JPEG });
+    assert.strictEqual(r.status, 410, 'registrar ' + tok);
+    assert.match((await r.json()).erro, /\/ponto\//);
   }
-  assert.strictEqual((await fetch(`${BASE}/ponto/`, { redirect: 'manual' })).status, 404);
-});
-test('Ponto: link trocado faz o antigo parar de valer', async () => {
-  const velho = await funcionario('f-troca');
-  assert.strictEqual((await fetch(`${BASE}/ponto/${velho}`)).status, 200);
-  const novo = (await (await json('POST', '/rh/api/link/f-troca', {})).json()).token;
-  assert.strictEqual((await fetch(`${BASE}/ponto/${velho}`)).status, 404);
-  assert.strictEqual((await registrar(velho)).status, 404);
-  assert.strictEqual((await fetch(`${BASE}/ponto/${novo}`)).status, 200);
-  assert.deepStrictEqual(await pontosDe('f-troca'), []);
-});
-test('Ponto: funcionário desligado dá 404', async () => {
-  const tok = await funcionario('f-desl');
-  assert.strictEqual((await json('PUT', '/rh/api/dados/funcionarios/f-desl', { nome: 'Func f-desl', situacao: 'desligado' })).status, 200);
-  assert.strictEqual((await fetch(`${BASE}/ponto/${tok}`)).status, 404);
-  assert.strictEqual((await registrar(tok)).status, 404);
+  assert.deepStrictEqual(await pontosDe('f-antigo'), [], 'nada registrado');
+  const semBarra = await celular('/ponto');
+  assert.strictEqual(semBarra.status, 301);
+  assert.strictEqual(semBarra.headers.get('location'), '/ponto/');
 });
 test('Ponto: foto grande demais, de outro tipo ou vazia é recusada e nada fica gravado', async () => {
-  const tok = await funcionario('f-foto');
+  const ck = await logadoNoPonto('f-foto');
   const fotos = fotosNoDisco();
   const grande = Buffer.concat([JPEG.subarray(0, 4), Buffer.alloc(3 * 1024 * 1024)]);
-  assert.strictEqual((await registrar(tok, grande)).status, 413, 'mais de 3 MB');
-  assert.strictEqual((await registrar(tok, Buffer.from('GIF89a' + 'x'.repeat(50)), 'image/gif')).status, 415, 'GIF');
-  assert.strictEqual((await registrar(tok, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'image/svg+xml')).status, 415, 'SVG');
-  assert.strictEqual((await registrar(tok, Buffer.from('<html>não é foto</html>'), 'image/jpeg')).status, 415, 'diz que é JPEG e não é');
-  assert.strictEqual((await registrar(tok, PNG, 'image/jpeg')).status, 415, 'PNG dizendo que é JPEG');
-  const vazia = await registrar(tok, Buffer.alloc(0));
+  assert.strictEqual((await registrar(ck, grande)).status, 413, 'mais de 3 MB');
+  assert.strictEqual((await registrar(ck, Buffer.from('GIF89a' + 'x'.repeat(50)), 'image/gif')).status, 415, 'GIF');
+  assert.strictEqual((await registrar(ck, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'image/svg+xml')).status, 415, 'SVG');
+  assert.strictEqual((await registrar(ck, Buffer.from('<html>não é foto</html>'), 'image/jpeg')).status, 415, 'diz que é JPEG e não é');
+  assert.strictEqual((await registrar(ck, PNG, 'image/jpeg')).status, 415, 'PNG dizendo que é JPEG');
+  const vazia = await registrar(ck, Buffer.alloc(0));
   assert.strictEqual(vazia.status, 400, 'sem foto');
   assert.match((await vazia.json()).erro, /foto/i);
   assert.deepStrictEqual(await pontosDe('f-foto'), []);
   assert.strictEqual(fotosNoDisco(), fotos, 'nenhuma foto ficou no disco');
 });
 test('Ponto: sem localização não registra e explica', async () => {
-  const tok = await funcionario('f-local');
+  const ck = await logadoNoPonto('f-local');
   const fotos = fotosNoDisco();
   for (const cab of [{}, { 'X-Lat': '', 'X-Lon': '' }, { 'X-Lat': 'abc', 'X-Lon': '-52.4' }, { 'X-Lat': '-95', 'X-Lon': '-52.4' }, { 'X-Lat': '-26.8', 'X-Lon': '181' }, { 'X-Lat': '-26.8' }]) {
-    const r = await registrar(tok, JPEG, 'image/jpeg', cab);
+    const r = await registrar(ck, JPEG, 'image/jpeg', cab);
     assert.strictEqual(r.status, 400, JSON.stringify(cab));
     assert.match((await r.json()).erro, /localiza/i);
   }
   assert.deepStrictEqual(await pontosDe('f-local'), []);
   assert.strictEqual(fotosNoDisco(), fotos);
 });
-test('Ponto: a rota do ponto não lê nem grava outras coleções', async () => {
-  const tok = await funcionario('f-iso', { cpf: '98765432100' });
-  const tokOutro = await funcionario('f-outro', { nome: 'Outro Funcionário Secreto' });
+test('Ponto: o app não lê nem grava outras coleções nem outro funcionário', async () => {
+  const ck = await logadoNoPonto('f-iso', { cpf: '98765432100' });
+  await funcionario('f-outro', { nome: 'Outro Funcionário Secreto', cpf: '12312312312' });
   const disco = sis => fs.readFileSync(path.join(DADOS, sis + '.json'));
   const frota = disco('frota'), operacao = disco('operacao');
   const antes = await lerRH();
-  for (const rota of [`/ponto/${tok}/dados`, `/ponto/${tok}/api/dados`, `/ponto/${tok}/registrar`, `/ponto/${tok}/x/registrar`, `/ponto/${tok}/../rh/api/dados`]) {
-    const r = await fetch(BASE + rota, { redirect: 'manual' });
-    assert.ok(r.status === 404 || r.status === 401, rota + ' dá ' + r.status);
-    assert.doesNotMatch(await r.text(), /Outro Funcionário|98765432100|f-outro/, rota);
+  for (const rota of ['/ponto/dados', '/ponto/api/dados', '/ponto/registrar', '/ponto/x/registrar', '/ponto/../rh/api/dados', '/ponto/entrar', '/ponto/senha']) {
+    const r = await celular(rota, { headers: { cookie: ck } });
+    assert.ok([401, 404, 410].includes(r.status), rota + ' dá ' + r.status);
+    assert.doesNotMatch(await r.text(), /Outro Funcionário|98765432100|12312312312|f-outro/, rota);
   }
-  const html = await (await fetch(`${BASE}/ponto/${tok}`)).text();
-  for (const x of ['Outro Funcionário Secreto', '98765432100', tokOutro, 'f-outro', 'Motorista']) assert.ok(!html.includes(x), 'a página não traz ' + x);
+  const html = await telaPonto(ck);
+  for (const x of ['Outro Funcionário Secreto', '98765432100', '12312312312', 'f-outro', 'Motorista']) assert.ok(!html.includes(x), 'a página não traz ' + x);
   // não dá para mandar outro funcionário nem outra coleção pelo corpo
-  assert.strictEqual((await fetch(`${BASE}/ponto/${tok}/registrar`, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, LOCAL), body: JSON.stringify({ funcionarioId: 'f-outro', col: 'funcionarios' }) })).status, 415);
-  const r = await registrar(tok, JPEG, 'image/jpeg', Object.assign({ 'X-Funcionario': 'f-outro' }, LOCAL));
+  assert.strictEqual((await celular('/ponto/registrar', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', cookie: ck }, LOCAL), body: JSON.stringify({ funcionarioId: 'f-outro', col: 'funcionarios' }) })).status, 415);
+  const r = await registrar(ck, JPEG, 'image/jpeg', Object.assign({ 'X-Funcionario': 'f-outro' }, LOCAL));
   assert.strictEqual(r.status, 200);
   assert.deepStrictEqual(Object.keys(await r.json()).sort(), ['data', 'hora', 'nome', 'ok', 'proximo', 'tipo'], 'o comprovante não traz mais nada');
   const depois = await lerRH();
   assert.deepStrictEqual(depois.funcionarios, antes.funcionarios, 'funcionários iguais');
-  assert.deepStrictEqual(depois.links, antes.links, 'links iguais');
+  assert.deepStrictEqual(depois.acessos, antes.acessos, 'senhas iguais');
   const novos = depois.pontos.filter(p => !antes.pontos.some(a => a.id === p.id));
   assert.strictEqual(novos.length, 1);
   assert.strictEqual(novos[0].funcionarioId, 'f-iso');
@@ -672,37 +790,45 @@ test('Ponto: a rota do ponto não lê nem grava outras coleções', async () => 
   assert.ok(disco('operacao').equals(operacao), 'operacao.json igual');
 });
 test('Ponto: registro do RH com data no futuro não muda o botão de hoje', async () => {
-  const tok = await funcionario('f-futuro');
+  const ck = await logadoNoPonto('f-futuro');
   assert.strictEqual((await json('POST', '/rh/api/pontos', { funcionarioId: 'f-futuro', tipo: 'entrada', data: '2099-01-01', hora: '08:00', justificativa: 'data digitada errada' })).status, 200);
-  assert.match(await (await fetch(`${BASE}/ponto/${tok}`)).text(), /"ultimo":null/, 'o último registro é o de hoje ou de antes');
-  assert.strictEqual((await (await registrar(tok)).json()).tipo, 'entrada');
-  assert.strictEqual((await (await registrar(tok)).json()).tipo, 'saida');
+  assert.match(await telaPonto(ck), /"ultimo":null/, 'o último registro é o de hoje ou de antes');
+  assert.strictEqual((await (await registrar(ck)).json()).tipo, 'entrada');
+  assert.strictEqual((await (await registrar(ck)).json()).tipo, 'saida');
 });
-test('Ponto: dois toques seguidos ou ao mesmo tempo viram um registro só, e o celular tem limite por dia', async () => {
+test('Ponto: dois toques seguidos ou ao mesmo tempo viram um registro só, o celular tem limite por dia, e o link antigo não registra', async () => {
   const hoje = diaNoFuso(new Date().toISOString());
-  const TOK_DUP = 'D'.repeat(32), TOK_CAP = 'C'.repeat(32);
+  const chave = tok => require('node:crypto').createHash('sha256').update(tok).digest('hex');
+  const TOK_DUP = 'D'.repeat(43), TOK_CAP = 'C'.repeat(43), LINK_ANTIGO = 'L'.repeat(32);
   const pontos = {};
   for (let i = 0; i < 12; i++) pontos['pt-cap' + i] = { id: 'pt-cap' + i, funcionarioId: 'f-cap', tipo: i % 2 ? 'saida' : 'entrada', data: hoje, hora: '00:' + String(i).padStart(2, '0'), em: new Date(Date.now() - 600000).toISOString(), origem: 'celular' };
   await comServidorAParte('ponto-intervalo', pastas => {
     pastas.PONTO_INTERVALO_S = ''; // o padrão do servidor
     fs.writeFileSync(path.join(pastas.PASTA_DADOS, 'rh.json'), JSON.stringify({
       funcionarios: { 'f-dup': { id: 'f-dup', nome: 'Dup', situacao: 'ativo' }, 'f-cap': { id: 'f-cap', nome: 'Cap', situacao: 'ativo' } },
-      links: { 'f-dup': { id: 'f-dup', token: TOK_DUP }, 'f-cap': { id: 'f-cap', token: TOK_CAP } },
+      links: { 'f-dup': { id: 'f-dup', token: LINK_ANTIGO } }, // da fase 1: não vale mais
       pontos,
     }));
+    const acesso = { hash: '00', sal: '00', trocar: false };
+    fs.writeFileSync(path.join(pastas.PASTA_DADOS, 'ponto-senhas.json'), JSON.stringify({ 'f-dup': acesso, 'f-cap': acesso }));
+    const ate = Date.now() + 86400000;
+    fs.writeFileSync(path.join(pastas.PASTA_DADOS, 'ponto-sessoes.json'), JSON.stringify({ [chave(TOK_DUP)]: { fid: 'f-dup', ate }, [chave(TOK_CAP)]: { fid: 'f-cap', ate } }));
   }, async (r, { PASTA_DADOS }) => {
     assert.ok(r.subiu, r.saida());
-    const st = (await Promise.all([registrar(TOK_DUP), registrar(TOK_DUP)])).map(x => x.status).sort();
+    const noDisco = () => Object.values(JSON.parse(fs.readFileSync(path.join(PASTA_DADOS, 'rh.json'), 'utf8')).pontos).filter(p => p.funcionarioId === 'f-dup');
+    const antigo = await celular(`/ponto/${LINK_ANTIGO}/registrar`, { method: 'POST', headers: Object.assign({ 'Content-Type': 'image/jpeg' }, LOCAL), body: JPEG });
+    assert.strictEqual(antigo.status, 410, 'o link da fase 1 não registra');
+    assert.strictEqual((await celular('/ponto/' + LINK_ANTIGO)).status, 410);
+    const st = (await Promise.all([registrar('ponto=' + TOK_DUP), registrar('ponto=' + TOK_DUP)])).map(x => x.status).sort();
     assert.deepStrictEqual(st, [200, 409], 'ao mesmo tempo');
-    const outro = await registrar(TOK_DUP);
+    const outro = await registrar('ponto=' + TOK_DUP);
     assert.strictEqual(outro.status, 409, 'logo depois');
     const d = await outro.json();
     assert.match(d.erro, /já registrou entrada às \d{2}:\d{2}/);
     assert.strictEqual(d.proximo, 'saida');
-    const noDisco = JSON.parse(fs.readFileSync(path.join(PASTA_DADOS, 'rh.json'), 'utf8')).pontos;
-    assert.strictEqual(Object.values(noDisco).filter(p => p.funcionarioId === 'f-dup').length, 1);
+    assert.strictEqual(noDisco().length, 1);
     const fotos = fs.readdirSync(path.join(PASTA_DADOS, 'arquivos', 'rh')).length;
-    assert.strictEqual((await registrar(TOK_CAP)).status, 429, 'mais de 12 pelo celular no dia');
+    assert.strictEqual((await registrar('ponto=' + TOK_CAP)).status, 429, 'mais de 12 pelo celular no dia');
     assert.strictEqual(fs.readdirSync(path.join(PASTA_DADOS, 'arquivos', 'rh')).length, fotos, 'a foto recusada não fica no disco');
   });
 });
