@@ -900,15 +900,26 @@ teste('DECONTO local (file://): cópia feita no painel fica com os PDFs neste co
   assert.deepStrictEqual(faltam, [], 'nenhum PDF da cópia do painel ficou de fora da cópia seguinte');
 });
 
-// ---------- 12. RH: ponto pelo celular ----------
+// ---------- 12. RH: ponto pelo celular (o app) ----------
+let ultimoCpfTela = 80000000000;
+// cadastra pela API do RH e gera a senha inicial do app
 async function funcionarioAPI(ctx, id, extra = {}) {
-  let r = await ctx.request.put(`${BASE}/rh/api/dados/funcionarios/${id}`, { data: Object.assign({ id, nome: 'Func ' + id, cpf: '12345678901', cargo: 'Motorista', jornadaMin: 528, situacao: 'ativo', criadoEm: new Date().toISOString() }, extra) });
+  const cpf = extra.cpf || String(++ultimoCpfTela);
+  let r = await ctx.request.put(`${BASE}/rh/api/dados/funcionarios/${id}`, { data: Object.assign({ id, nome: 'Func ' + id, cpf, cargo: 'Motorista', jornadaMin: 528, situacao: 'ativo', criadoEm: new Date().toISOString() }, extra) });
   assert.strictEqual(r.status(), 200);
-  r = await ctx.request.post(`${BASE}/rh/api/link/${id}`, { data: {} });
+  r = await ctx.request.post(`${BASE}/rh/api/senha/${id}`, { data: {} });
   assert.strictEqual(r.status(), 200);
-  return (await r.json()).token;
+  return { cpf, senha: (await r.json()).senha };
 }
-/* JPEG de verdade, feito pelo próprio navegador, maior que 1024 px para conferir a redução */
+/* o celular pela API: entra com a senha inicial, troca a senha e devolve o cookie do ponto */
+async function celularPronto({ cpf, senha }) {
+  const r = await fetch(BASE + '/ponto/entrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cpf, senha }) });
+  assert.strictEqual(r.status, 200);
+  const ck = r.headers.get('set-cookie').split(';')[0];
+  assert.strictEqual((await fetch(BASE + '/ponto/senha', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: ck }, body: JSON.stringify({ nova: 'senhaNova1' }) })).status, 200);
+  return ck;
+}
+/* JPEG de verdade, feito pelo próprio navegador */
 const jpegDeTeste = (p, w = 1600, h = 1200) => p.evaluate(([w, h]) => {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
@@ -917,56 +928,130 @@ const jpegDeTeste = (p, w = 1600, h = 1200) => p.evaluate(([w, h]) => {
   return c.toDataURL('image/jpeg', 0.9).split(',')[1];
 }, [w, h]).then(b => ({ name: 'selfie.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(b, 'base64') }));
 const LOCAL_TELA = { latitude: -26.8766, longitude: -52.4036, accuracy: 15 };
+const CELULAR = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
+const pontosDaTela = async (adm, fid) => (await dados(adm, 'rh')).pontos.filter(x => x.funcionarioId === fid);
+/* Câmera falsa ao vivo: um canvas 1280×720 que muda de cor (captureStream). A do Chrome
+   (--use-fake-device-for-media-stream) às vezes some da página depois de desligada (NotFoundError). */
+function cameraFalsa() {
+  if (!navigator.mediaDevices) return; // about:blank
+  navigator.mediaDevices.getUserMedia = async pedido => {
+    window.pedidoCamera = pedido;
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = 1280; c.height = 720;
+    let n = 0;
+    const desenhar = () => { g.fillStyle = n++ % 2 ? '#2a6' : '#26a'; g.fillRect(0, 0, c.width, c.height); };
+    desenhar();
+    setInterval(desenhar, 100);
+    return c.captureStream(10);
+  };
+}
+// toca em "Registrar", espera a câmera ao vivo e tira a foto
+async function tirarFoto(p) {
+  await p.click('#bater');
+  await p.waitForFunction(() => { const v = document.querySelector('#video'); return !!v && v.videoWidth > 0 && !document.querySelector('#tirar').disabled; }, null, { timeout: 15000 });
+  await p.click('#tirar');
+}
 
-teste('Ponto pelo celular: aviso de privacidade, foto e local falsos, registra entrada e depois saída', async () => {
+teste('Ponto pelo celular: entra com CPF e senha, troca a senha, tira a foto ao vivo e registra entrada e depois saída', async () => {
   const adm = await logado();
-  const tok = await funcionarioAPI(adm, 'f-tela', { nome: 'Bruno da Tela' });
-  const ctx = await contexto({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const acesso = await funcionarioAPI(adm, 'f-tela', { nome: 'Bruno da Tela' });
+  const ctx = await contexto(CELULAR);
   await ctx.grantPermissions(['geolocation'], { origin: BASE });
   await ctx.setGeolocation(LOCAL_TELA);
-  const p = await abrir(ctx, '/ponto/' + tok);
+  await ctx.addInitScript(cameraFalsa);
+  const p = await abrir(ctx, '/ponto/');
+  // a tela de entrar ensina a instalar no Android e no iPhone
+  const instalar = semEspaco(await p.textContent('#instalar'));
+  assert.match(instalar, /Android/);
+  assert.match(instalar, /Instalar app/);
+  assert.match(instalar, /iPhone/);
+  assert.match(instalar, /Adicionar à Tela de Início/);
+  assert.ok(await larguraDaPagina(p) <= 390, 'entrar: sem rolagem para o lado');
+  await p.fill('#cpf', acesso.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'));
+  await p.fill('#senha', 'errada');
+  await p.click('#ir');
+  await p.waitForFunction(() => /CPF ou senha/.test(document.querySelector('#msg').textContent));
+  await p.fill('#senha', acesso.senha);
+  await p.click('#ir');
+  // primeiro acesso: tem de trocar a senha
+  await p.waitForSelector('#f-trocar:not([hidden])');
+  assert.ok(!(await p.isVisible('#bater')), 'sem trocar a senha, não bate o ponto');
+  await p.fill('#nova', 'minhaSenha1');
+  await p.fill('#nova2', 'outraCoisa');
+  await p.click('#f-trocar button[type="submit"]');
+  await p.waitForFunction(() => /não são iguais/.test(document.querySelector('#msg-trocar').textContent));
+  await p.fill('#nova2', 'minhaSenha1');
+  await p.click('#f-trocar button[type="submit"]');
+  await p.waitForSelector('#aviso:not([hidden])');
   assert.strictEqual((await p.textContent('#nome')).trim(), 'Bruno da Tela');
-  assert.ok(await p.isVisible('#aviso'), 'aviso de privacidade na primeira vez');
   assert.match(await p.textContent('#aviso'), /foto/);
   assert.ok(!(await p.isVisible('#bater')), 'o botão aparece depois do aviso');
   await p.click('#entendi');
   assert.strictEqual((await p.textContent('#bater')).trim(), 'Registrar entrada');
-  assert.strictEqual(await p.getAttribute('#foto', 'capture'), 'user');
-  const foto = await jpegDeTeste(p);
-  await p.setInputFiles('#foto', foto);
-  await p.waitForSelector('#comprovante:not([hidden])', { timeout: 15000 });
+  assert.strictEqual(await p.locator('input[type="file"]').count(), 0, 'sem foto da galeria');
+  // câmera da frente ao vivo: prévia e "Tirar foto"
+  await tirarFoto(p);
+  await p.waitForSelector('#comprovante:not([hidden])', { timeout: 20000 });
   assert.match((await p.textContent('#comp-tipo')).trim(), /^Entrada registrada às \d{2}:\d{2}$/);
+  assert.ok(!(await p.isVisible('#camera')), 'a câmera fecha depois da foto');
+  assert.strictEqual(await p.evaluate(() => document.querySelector('#video').srcObject), null, 'e desliga');
+  assert.strictEqual(await p.evaluate(() => window.pedidoCamera.video.facingMode), 'user', 'a câmera da frente');
   assert.strictEqual((await p.textContent('#bater')).trim(), 'Registrar saída');
-  // a saída pelo caminho de verdade: o botão abre a câmera (o seletor de arquivo)
-  const [seletor] = await Promise.all([p.waitForEvent('filechooser'), p.click('#bater')]);
-  await seletor.setFiles(foto);
-  await p.waitForFunction(() => document.querySelector('#comp-tipo').textContent.startsWith('Saída registrada às'), null, { timeout: 15000 });
+  await tirarFoto(p);
+  await p.waitForFunction(() => document.querySelector('#comp-tipo').textContent.startsWith('Saída registrada às'), null, { timeout: 20000 });
   assert.strictEqual((await p.textContent('#bater')).trim(), 'Registrar entrada');
-  assert.ok(await larguraDaPagina(p) <= 390, 'sem rolagem para o lado');
-  const meus = (await dados(adm, 'rh')).pontos.filter(x => x.funcionarioId === 'f-tela');
+  assert.ok(await larguraDaPagina(p) <= 390, 'app: sem rolagem para o lado');
+  const meus = await pontosDaTela(adm, 'f-tela');
   assert.deepStrictEqual(meus.map(x => x.tipo), ['entrada', 'saida']);
   assert.strictEqual(meus[0].lat, LOCAL_TELA.latitude);
   assert.strictEqual(meus[0].lon, LOCAL_TELA.longitude);
   assert.strictEqual(meus[0].precisao, 15);
-  // a foto chegou reduzida a 1024 px, em JPEG
+  // a foto da câmera (1280×720) chegou reduzida a 1024 px, em JPEG
   const pa = await abrir(adm, '/');
   const tam = await pa.evaluate(async id => { const r = await fetch('/rh/api/arquivos/' + id); const b = await createImageBitmap(await r.blob()); return { tipo: r.headers.get('content-type'), w: b.width, h: b.height }; }, meus[0].foto.id);
-  assert.deepStrictEqual(tam, { tipo: 'image/jpeg', w: 1024, h: 768 });
-  // na segunda vez o aviso não aparece
+  assert.deepStrictEqual(tam, { tipo: 'image/jpeg', w: 1024, h: 576 });
+  // continua logado: recarregar não pede senha nem o aviso
   await p.reload();
+  assert.ok(await p.isVisible('#bater'));
   assert.ok(!(await p.isVisible('#aviso')));
   assert.match(await p.textContent('#ultimo'), /Saída/);
   // sem permitir a localização: avisa e não registra
   await ctx.clearPermissions();
-  await p.setInputFiles('#foto', foto);
+  await tirarFoto(p);
   await p.waitForFunction(() => /localiza/i.test(document.querySelector('#msg').textContent), null, { timeout: 25000 });
-  assert.strictEqual((await dados(adm, 'rh')).pontos.filter(x => x.funcionarioId === 'f-tela').length, 2, 'sem local não registrou');
+  assert.strictEqual((await pontosDaTela(adm, 'f-tela')).length, 2, 'sem local não registrou');
   // a resposta não chegou: a página não diz que não registrou, manda conferir o último registro
   await ctx.grantPermissions(['geolocation'], { origin: BASE });
-  await ctx.route('**/registrar', r => r.abort());
-  await p.setInputFiles('#foto', foto);
+  await ctx.route('**/ponto/registrar', r => r.abort());
+  await tirarFoto(p);
   await p.waitForFunction(() => /confirmar/.test(document.querySelector('#msg').textContent), null, { timeout: 15000 });
-  await ctx.unroute('**/registrar');
+  await ctx.unroute('**/ponto/registrar');
+  // sair deste celular: volta para a tela de entrar
+  p.once('dialog', d => d.accept());
+  await p.click('#sair');
+  await p.waitForSelector('#cpf');
+});
+
+teste('Ponto pelo celular: sem permissão da câmera não registra e explica como liberar', async () => {
+  const adm = await logado();
+  const ck = await celularPronto(await funcionarioAPI(adm, 'f-semcam'));
+  const ctx = await contexto(CELULAR);
+  await ctx.addCookies([{ name: 'ponto', value: ck.slice('ponto='.length), domain: '127.0.0.1', path: '/ponto' }]);
+  await ctx.grantPermissions(['geolocation'], { origin: BASE });
+  await ctx.setGeolocation(LOCAL_TELA);
+  await ctx.addInitScript(() => {
+    try { localStorage.setItem('ponto-aviso-lido', '1'); } catch (e) { /* about:blank */ }
+    if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('negado', 'NotAllowedError'));
+  });
+  const p = await abrir(ctx, '/ponto/');
+  await p.click('#bater');
+  await p.waitForFunction(() => /câmera/i.test(document.querySelector('#msg').textContent));
+  const m = await p.textContent('#msg');
+  assert.match(m, /não é registrado/);
+  assert.match(m, /Android/);
+  assert.match(m, /iPhone/);
+  assert.ok(!(await p.isVisible('#tirar')), 'sem câmera não há foto');
+  assert.deepStrictEqual(await pontosDaTela(adm, 'f-semcam'), []);
 });
 
 // ---------- 13. RH: central ----------
@@ -1020,11 +1105,11 @@ teste('RH: a central cadastra o funcionário pela tela, copia o link do ponto e 
 
 teste('RH: a central mostra o dia com foto, mapa e horas; corrige e inclui com justificativa sem apagar o original', async () => {
   const ctx = await logado();
-  const tok = await funcionarioAPI(ctx, 'f-central', { nome: 'Dora Central' });
+  const ck = await celularPronto(await funcionarioAPI(ctx, 'f-central', { nome: 'Dora Central' }));
   const p = await abrir(ctx, '/rh/#registros');
   await esperarServidor(p);
   const foto = await jpegDeTeste(p, 320, 240);
-  const r = await fetch(`${BASE}/ponto/${tok}/registrar`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg', 'X-Lat': '-26.8766', 'X-Lon': '-52.4036', 'X-Precisao': '10' }, body: foto.buffer });
+  const r = await fetch(`${BASE}/ponto/registrar`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg', 'X-Lat': '-26.8766', 'X-Lon': '-52.4036', 'X-Precisao': '10', cookie: ck }, body: foto.buffer });
   assert.strictEqual(r.status, 200);
   const c = await r.json();
   const bloco = p.locator('[data-func="f-central"]');
