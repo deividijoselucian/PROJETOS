@@ -56,6 +56,7 @@ input:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
 .btn { font: 700 1rem var(--body); color: var(--accent-ink); background: var(--accent); border: 0; border-radius: 9px; min-height: 44px; padding: 10px 18px; cursor: pointer; }
 .btn:hover { background: var(--accent-hover); }
 .btn:disabled { opacity: 0.6; cursor: wait; }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .msg { min-height: 1.4em; font-weight: 600; font-size: 0.92rem; }
 .msg.erro { color: var(--bad); } .msg.ok { color: var(--ok); }
 `;
@@ -106,6 +107,11 @@ function paginaInicial(u, sistemas) {
   <div class="cartoes">
     ${cartoes}
   </div>
+  ${u.admin ? `<section class="bloco">
+    <h2>Backup</h2>
+    <p class="hint">Um .zip com os dados e os arquivos (PDFs e fotos) de todos os sistemas, para guardar fora do servidor. Senhas não vão junto.</p>
+    <div><a class="btn" id="baixar-backup-geral" href="/api/backup-geral" download>Baixar backup geral</a></div>
+  </section>` : ''}
   <form class="bloco" id="f-senha" novalidate>
     <h2>Trocar a minha senha</h2>
     <div class="campos">
