@@ -229,7 +229,8 @@ test('backup geral: zip que abre, com um .json por sistema e o LEIA-ME.txt', asy
   assert.strictEqual(r.headers.get('content-disposition'), `attachment; filename="backup-geral-painel-deconto-${hoje()}.zip"`);
   const buf = Buffer.from(await r.arrayBuffer());
   const z = lerZip(buf);
-  assert.deepStrictEqual(Object.keys(z).sort(), ['LEIA-ME.txt', 'frota.json', 'operacao.json', 'rh.json']);
+  const prontos = require('../servidor/sistemas.js').filter(x => x.pronto).map(x => x.id + '.json');
+  assert.deepStrictEqual(Object.keys(z).sort(), ['LEIA-ME.txt', ...prontos].sort(), 'um .json por sistema pronto');
   for (const s of ['frota', 'operacao', 'rh']) {
     const doZip = JSON.parse(z[s + '.json'].toString('utf8')), sozinho = JSON.parse((await baixar(s)).txt);
     delete doZip.salvoEm; delete sozinho.salvoEm;

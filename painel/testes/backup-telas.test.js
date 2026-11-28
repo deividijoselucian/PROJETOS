@@ -29,6 +29,7 @@ fs.writeFileSync(path.join(DADOS, 'usuarios.json'), JSON.stringify([usuario('adm
 fs.copyFileSync(path.join(RAIZ, 'sistema-carlise', 'frota.html'), path.join(PUBLICO, 'frota.html'));
 fs.copyFileSync(path.join(RAIZ, 'munck', 'munck.html'), path.join(PUBLICO, 'operacao.html'));
 fs.copyFileSync(path.join(RAIZ, 'rh', 'rh.html'), path.join(PUBLICO, 'rh.html'));
+fs.copyFileSync(path.join(RAIZ, 'estoque', 'estoque.html'), path.join(PUBLICO, 'estoque.html'));
 
 let proc = null, navegador = null;
 const abertos = [], errosDePagina = [];
@@ -141,4 +142,12 @@ teste('RH: "Baixar backup" aparece e baixa backup-rh-…', async () => {
   const d = await baixarPeloBotao(p, '#baixar-backup');
   assert.strictEqual(d.suggestedFilename(), `backup-rh-${hoje()}.json`);
   assert.strictEqual(JSON.parse(fs.readFileSync(await d.path(), 'utf8')).app, 'rh');
+});
+
+teste('Estoque: "Baixar backup" aparece e baixa backup-estoque-…', async () => {
+  const p = await abrir(await logado(), '/estoque/');
+  await p.waitForSelector('#baixar-backup', { state: 'visible', timeout: 10000 });
+  const d = await baixarPeloBotao(p, '#baixar-backup');
+  assert.strictEqual(d.suggestedFilename(), `backup-estoque-${hoje()}.json`);
+  assert.strictEqual(JSON.parse(fs.readFileSync(await d.path(), 'utf8')).app, 'estoque');
 });
