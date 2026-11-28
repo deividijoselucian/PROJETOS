@@ -13,6 +13,7 @@ const crypto = require('crypto');
 const SISTEMAS = require('./sistemas');
 const { criarBanco, criarArquivos, importarCarga, lerJSON, gravarJSON, TIPOS_ARQ, LIMITE_ARQ } = require('./banco');
 const { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoNaoVale } = require('./paginas');
+const backup = require('./backup');
 
 const PASTA = __dirname;
 lerEnv(path.join(PASTA, '.env'));
@@ -56,6 +57,7 @@ for (const s of prontos) {
   ouvintes[s.id] = new Map();
 }
 const sistemaPorId = id => prontos.find(s => s.id === id);
+const fonteBackup = s => ({ sis: s, banco: bancos[s.id], arquivos: arquivosDe[s.id] });
 
 /* ---------- usuário e entradas ---------- */
 const ARQ_USU = path.join(DADOS, 'usuarios.json');
@@ -349,6 +351,7 @@ async function rotear(req, res) {
     fecharOuvintes(new Set([chave]));
     return json(res, 200, { ok: true }, { 'Set-Cookie': cookieSessao(req, '', 0) });
   }
+  if (rota === '/api/backup-geral' && metodo === 'GET') return u.admin ? backup.mandarGeral(res, SEGURANCA, prontos.map(fonteBackup)) : json(res, 403, { erro: 'Só o administrador baixa o backup geral.' });
   if (rota === '/api/eu' && metodo === 'GET') return json(res, 200, { usuario: u.usuario, nome: u.nome, admin: !!u.admin, sistemas: prontos.map(x => x.id) });
   if (rota === '/api/minha-senha' && metodo === 'POST') {
     const corpo = await lerJSONCorpo(req, 10000);
@@ -398,6 +401,7 @@ async function rotear(req, res) {
     return json(res, 200, { ok: true, ponto: r.ponto });
   }
 
+  if (resto[0] === 'backup' && resto.length === 1 && metodo === 'GET') return backup.mandar(res, SEGURANCA, fonteBackup(sis));
   if (resto[0] === 'dados' && resto.length === 1 && metodo === 'GET') return json(res, 200, banco.todos());
   if (resto[0] === 'dados' && resto.length === 3) {
     const col = resto[1], id = decodeURIComponent(resto[2]);

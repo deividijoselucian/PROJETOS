@@ -26,11 +26,14 @@ jobs:
           node --check painel/servidor/sistemas.js
           node --check painel/servidor/banco.js
           node --check painel/servidor/paginas.js
+          node --check painel/servidor/backup.js
           bash -n painel/servidor/instalar-no-servidor.sh
           node --check painel/servidor/estoque.js
 
       - name: Testes do servidor
-        run: node --test painel/testes/servidor.test.js painel/testes/estoque-servidor.test.js
+        run: |
+          node --test painel/testes/servidor.test.js painel/testes/estoque-servidor.test.js
+          node --test painel/testes/backup-servidor.test.js
 
       - name: Montar o pacote
         run: bash painel/servidor/montar-pacote.sh dist
