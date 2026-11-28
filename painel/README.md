@@ -33,6 +33,8 @@ para a fase 2.
 - `servidor/banco.js`: os dados de cada sistema (`data/<sistema>.json`, cópia por dia), os
   arquivos do DECONTO e a carga inicial.
 - `servidor/paginas.js`: as telas de login e inicial e a moldura de cada sistema.
+- `servidor/backup.js`: o "Baixar backup" de cada sistema (`/<sistema>/api/backup`, um `.json`
+  com os arquivos embutidos, sem senhas) e o "Baixar backup geral" do admin (`/api/backup-geral`, `.zip`).
 - `servidor/instalar-no-servidor.sh` e `servidor/montar-pacote.sh`: o instalador e o pacote
   `painel-deconto-servidor.tar.gz`, publicado pelo GitHub Actions
   (`.github/workflows/painel-deconto.yml`). Passo a passo em
@@ -48,4 +50,5 @@ Na raiz do repositório:
 
 ```bash
 node --test painel/testes/servidor.test.js
+node --test painel/testes/backup-servidor.test.js
 ```
