@@ -1026,6 +1026,13 @@ teste('Ponto pelo celular: entra com CPF e senha, troca a senha, tira a foto ao 
   await tirarFoto(p);
   await p.waitForFunction(() => /confirmar/.test(document.querySelector('#msg').textContent), null, { timeout: 15000 });
   await ctx.unroute('**/ponto/registrar');
+  // sair deste celular sem internet: avisa que não saiu e continua no app
+  await ctx.route('**/ponto/sair', r => r.abort());
+  p.once('dialog', d => d.accept());
+  await p.click('#sair');
+  await p.waitForFunction(() => /Não consegui sair/.test(document.querySelector('#msg').textContent), null, { timeout: 15000 });
+  assert.ok(await p.isVisible('#bater'), 'continua no app');
+  await ctx.unroute('**/ponto/sair');
   // sair deste celular: volta para a tela de entrar
   p.once('dialog', d => d.accept());
   await p.click('#sair');
@@ -1134,6 +1141,16 @@ teste('RH: a central cadastra o funcionário, mostra a senha inicial com o ender
   await p.waitForSelector('#d-senha[open]');
   assert.match((await p.textContent('#se-senha')).trim(), /^[a-z2-9]{8}$/);
   await p.click('[data-acao="fechar-senha"]');
+  // ex-funcionário da fase 1, sem CPF: o RH ainda edita (a jornada vale para o relatório)
+  assert.strictEqual((await ctx.request.put(`${BASE}/rh/api/dados/funcionarios/f-ex`, { data: { id: 'f-ex', nome: 'Ivo Ex', cpf: '', jornadaMin: 480, situacao: 'desligado' } })).status(), 200);
+  await p.waitForSelector('[data-acao="editar"][data-id="f-ex"]');
+  await p.click('[data-acao="editar"][data-id="f-ex"]');
+  await p.fill('#fu-jornada', '7:00');
+  await limparToast(p);
+  await p.click('#f-func button[type="submit"]');
+  await esperarToast(p, 'Funcionário salvo');
+  assert.strictEqual((await dados(ctx, 'rh')).funcionarios.find(x => x.id === 'f-ex').jornadaMin, 420);
+  assert.ok(!(await p.locator('#d-senha[open]').count()), 'desligado não ganha senha');
 });
 
 teste('RH: a central mostra o dia com foto, mapa e horas; corrige e inclui com justificativa sem apagar o original', async () => {

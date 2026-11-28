@@ -255,6 +255,7 @@ function derrubarCelulares(fid, menos) {
   return n;
 }
 const tentativasPonto = new Map(); // 'ip …' e 'cpf …' → { n, ate }: 5 senhas erradas seguidas esperam 15 minutos
+setInterval(() => { const agora = Date.now(); for (const [k, t] of tentativasPonto) if (t.ate <= agora) tentativasPonto.delete(k); }, 15 * 60000).unref();
 // senha inicial: 8 letras e números, sem os que se confundem (0/o, 1/l/i), fácil de digitar no celular
 const LETRAS_SENHA = 'abcdefghjkmnpqrstuvwxyz23456789';
 const senhaInicial = () => Array.from({ length: 8 }, () => LETRAS_SENHA[crypto.randomInt(LETRAS_SENHA.length)]).join('');
@@ -299,10 +300,15 @@ async function rotaPonto(req, res, rota, metodo) {
   if (acao !== 'registrar' && !String(req.headers['content-type'] || '').startsWith('application/json')) { req.resume(); return json(res, 415, { erro: 'Formato inválido.' }); }
   if (acao === 'entrar') {
     const corpo = (await lerJSONCorpo(req, 10000)) || {}, cpf = cpfLimpo(corpo.cpf), ip = ipDe(req), agora = Date.now();
-    const contas = ['ip ' + ip, 'cpf ' + cpf].map(k => { let t = tentativasPonto.get(k); if (!t || t.ate <= agora) tentativasPonto.set(k, t = { n: 0, ate: 0 }); return t; });
-    if (contas.some(t => t.n >= 5)) return json(res, 429, { erro: 'Muitas senhas erradas. Espere 15 minutos e tente de novo.' });
+    // CPF que não tem 11 números conta junto: um corpo cheio de números não vira uma chave nova a cada pedido
+    const chaves = ['ip ' + ip, 'cpf ' + (cpf.length === 11 ? cpf : '?')];
+    if (chaves.some(k => { const t = tentativasPonto.get(k); return t && t.ate > agora && t.n >= 5; })) return json(res, 429, { erro: 'Muitas senhas erradas. Espere 15 minutos e tente de novo.' });
     // conta já aqui, antes do scrypt: pedidos ao mesmo tempo não passam do limite
-    for (const t of contas) { t.n++; t.ate = agora + 15 * 60000; }
+    for (const k of chaves) {
+      let t = tentativasPonto.get(k);
+      if (!t || t.ate <= agora) tentativasPonto.set(k, t = { n: 0, ate: 0 });
+      t.n++; t.ate = agora + 15 * 60000;
+    }
     let f = null;
     for (const x of cpf.length === 11 ? bancos.rh.lista('funcionarios') : []) {
       if (x.situacao !== 'desligado' && cpfLimpo(x.cpf) === cpf && senhasPonto[x.id] && await senhaConfere(senhasPonto[x.id], corpo.senha || '')) { f = x; break; }
@@ -324,6 +330,8 @@ async function rotaPonto(req, res, rota, metodo) {
   }
   if (!ses) { req.resume(); return json(res, 401, { erro: SAIU_PONTO }); }
   if (acao === 'senha') {
+    // só a troca obrigatória: quem pega um celular logado não toma a conta trocando a senha
+    if (!ses.acesso.trocar) { req.resume(); return json(res, 403, { erro: 'A senha já foi trocada. Para uma senha nova, fale com o RH.' }); }
     const nova = String(((await lerJSONCorpo(req, 10000)) || {}).nova || '');
     if (nova.length < 6) return json(res, 400, { erro: 'A senha nova precisa ter pelo menos 6 letras ou números.' });
     if (await senhaConfere(ses.acesso, nova)) return json(res, 400, { erro: 'A senha nova precisa ser diferente da atual.' });

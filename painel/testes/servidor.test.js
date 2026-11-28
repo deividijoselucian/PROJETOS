@@ -632,6 +632,7 @@ test('Ponto: no primeiro acesso, e depois de o RH gerar senha nova, tem de troca
   assert.strictEqual((await trocarSenha('ponto=nao-vale', 'boaSenha1')).status, 401, 'sem sessão');
   assert.strictEqual((await trocarSenha(ck, 'boaSenha1')).status, 200);
   assert.match(await telaPonto(ck), /"trocar":false/);
+  assert.strictEqual((await trocarSenha(ck, 'tomeiConta1')).status, 403, 'depois de trocada, quem pega o celular não troca a senha de novo; só o RH gera outra');
   assert.strictEqual((await registrar(ck)).status, 200);
   assert.strictEqual((await entrarPonto(CPFS['f-troca'], senha)).status, 401, 'a senha do RH não vale mais');
   const ok = await entrarPonto(CPFS['f-troca'], 'boaSenha1');

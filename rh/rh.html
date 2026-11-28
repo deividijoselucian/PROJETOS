@@ -454,7 +454,8 @@ $('#f-func').addEventListener('submit', e => { e.preventDefault(); umEnvio(e.tar
 async function salvarFunc() {
   const nome = $('#fu-nome').value.trim(), cpf = $('#fu-cpf').value.replace(/\D/g, ''), jornadaMin = lerJornada($('#fu-jornada').value);
   if (!nome) return toast('Escreva o nome do funcionário.', true);
-  if (cpf.length !== 11) return toast('Escreva o CPF (11 números): é com ele que o funcionário entra no app do ponto.', true);
+  // o CPF é o login do app; ex-funcionário da fase 1 sem CPF continua editável
+  if (cpf.length !== 11 && (cpf || $('#fu-sit').value === 'ativo')) return toast('Escreva o CPF (11 números): é com ele que o funcionário entra no app do ponto.', true);
   if (!jornadaMin) return toast('Escreva a jornada do dia em horas, como 8:48.', true);
   const id = editando || novoId('fu-'), antes = D.funcionarios.get(id), agora = new Date().toISOString();
   const obj = Object.assign({ criadoEm: agora }, antes, { id, nome, cpf, cargo: $('#fu-cargo').value.trim(), jornadaMin, situacao: $('#fu-sit').value, alteradoEm: agora });

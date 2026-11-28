@@ -405,7 +405,13 @@ $('f-trocar').addEventListener('submit', async function (e) {
 });
 $('sair').addEventListener('click', async function () {
   if (!confirm('Sair deste celular? Para bater o ponto de novo, entre com o seu CPF e a senha.')) return;
-  try { await fetch('/ponto/sair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: '{}' }); } catch (e) { /* sai assim mesmo */ }
+  var r = await fetch('/ponto/sair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: '{}' }).catch(function () { return null; });
+  // sem a resposta, o celular continua logado: avisa em vez de fingir que saiu
+  if (!r || !r.ok) {
+    var t = 'Não consegui sair deste celular (sem internet?). Tente de novo.';
+    if (P.trocar) $('msg-trocar').textContent = t; else msg(t, true);
+    return;
+  }
   location.replace('/ponto/');
 });
 mostrar();
