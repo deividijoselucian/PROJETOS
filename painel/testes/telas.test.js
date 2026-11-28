@@ -1055,9 +1055,10 @@ teste('Ponto pelo celular: sem permissão da câmera não registra e explica com
 });
 
 // ---------- 13. RH: central ----------
-teste('RH: a central cadastra o funcionário pela tela, copia o link do ponto e gera link novo', async () => {
+teste('RH: a central cadastra o funcionário, mostra a senha inicial com o endereço do app, troca a senha e tira dos celulares', async () => {
   const ctx = await logado();
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+  const telaDoCelular = ck => fetch(BASE + '/ponto/', { headers: { cookie: ck } }).then(r => r.text());
   const p = await abrir(ctx, '/');
   await p.click('a.cartao[href="/rh/"]');
   await p.waitForURL(BASE + '/rh/');
@@ -1065,26 +1066,39 @@ teste('RH: a central cadastra o funcionário pela tela, copia o link do ponto e 
   assert.strictEqual((await p.textContent('h1')).trim(), 'Controle interno de ponto');
   assert.match(await p.textContent('main'), /REP-P/);
   await p.evaluate(() => { location.hash = 'funcionarios'; });
+  assert.strictEqual((await p.textContent('#endereco-app')).trim(), `${BASE}/ponto/`, 'o endereço do app aparece na aba');
+  // sem CPF não cadastra: é com ele que o funcionário entra no app
   await p.fill('#fu-nome', 'Carla Teste');
-  await p.fill('#fu-cpf', '123.456.789-01');
   await p.fill('#fu-cargo', 'Auxiliar de escritório');
   await p.fill('#fu-jornada', '8:48');
+  await limparToast(p);
   await p.click('#f-func button[type="submit"]');
-  await p.waitForFunction(() => document.querySelector('#t-func').textContent.includes('Carla Teste'));
+  await esperarToast(p, 'CPF');
+  assert.ok(!(await dados(ctx, 'rh')).funcionarios.some(x => x.nome === 'Carla Teste'), 'sem CPF não gravou');
+  await p.fill('#fu-cpf', '123.456.789-01');
+  await p.click('#f-func button[type="submit"]');
+  // a senha inicial aparece uma vez só, com o CPF e o endereço do app
+  await p.waitForSelector('#d-senha[open]');
+  const senha1 = (await p.textContent('#se-senha')).trim();
+  assert.match(senha1, /^[a-z2-9]{8}$/);
+  assert.strictEqual((await p.textContent('#se-endereco')).trim(), `${BASE}/ponto/`);
+  assert.strictEqual((await p.textContent('#se-cpf')).trim(), '123.456.789-01');
+  await p.click('[data-acao="copiar-senha"]');
+  await p.waitForFunction(() => /copiada/.test(document.querySelector('#se-msg').textContent));
+  const copiada = await p.evaluate(() => navigator.clipboard.readText());
+  for (const x of [`${BASE}/ponto/`, senha1, '123.456.789-01']) assert.ok(copiada.includes(x), 'a mensagem traz ' + x + ': ' + copiada);
+  await p.click('[data-acao="fechar-senha"]');
+  assert.strictEqual((await p.textContent('#se-senha')).trim(), '', 'a senha não fica na página');
   let d = await dados(ctx, 'rh');
   const f = d.funcionarios.find(x => x.nome === 'Carla Teste');
   assert.ok(f, 'gravado no servidor');
   assert.strictEqual(f.cpf, '12345678901');
   assert.strictEqual(f.jornadaMin, 528);
   assert.strictEqual(f.situacao, 'ativo');
-  await p.waitForFunction(id => document.querySelector(`[data-acao="copiar-link"][data-id="${id}"]`), f.id);
-  const link = () => dados(ctx, 'rh').then(x => (x.links.find(l => l.id === f.id) || {}).token);
-  const t1 = await link();
-  assert.ok(t1, 'o link já sai no cadastro');
-  await limparToast(p);
-  await p.click(`[data-acao="copiar-link"][data-id="${f.id}"]`);
-  await esperarToast(p, 'copiado');
-  assert.strictEqual(await p.evaluate(() => navigator.clipboard.readText()), `${BASE}/ponto/${t1}`);
+  assert.ok(!('links' in d), 'sem link pessoal');
+  // com ela o funcionário entra no app
+  const ck1 = await celularPronto({ cpf: '12345678901', senha: senha1 });
+  assert.match(await telaDoCelular(ck1), /"trocar":false/);
   // jornada que não é hora: avisa e não grava
   await p.click(`[data-acao="editar"][data-id="${f.id}"]`);
   await p.fill('#fu-jornada', 'oito');
@@ -1092,15 +1106,34 @@ teste('RH: a central cadastra o funcionário pela tela, copia o link do ponto e 
   await p.click('#f-func button[type="submit"]');
   await esperarToast(p, 'jornada');
   assert.strictEqual((await dados(ctx, 'rh')).funcionarios.find(x => x.id === f.id).jornadaMin, 528);
-  // link novo: pergunta antes, e o antigo para de valer
+  await p.click('[data-acao="cancelar-func"]');
+  // "Trocar senha": pergunta, mostra outra, e a velha e o celular param de valer
+  const botaoSenha = `[data-acao="senha"][data-id="${f.id}"]`;
+  await p.waitForFunction(s => (document.querySelector(s) || {}).textContent === 'Trocar senha', botaoSenha);
+  p.once('dialog', dlg => dlg.accept());
+  await p.click(botaoSenha);
+  await p.waitForSelector('#d-senha[open]');
+  const senha2 = (await p.textContent('#se-senha')).trim();
+  assert.match(senha2, /^[a-z2-9]{8}$/);
+  assert.notStrictEqual(senha2, senha1);
+  await p.click('[data-acao="fechar-senha"]');
+  assert.match(await telaDoCelular(ck1), /id="cpf"/, 'o celular saiu do app');
+  // "Sair de todos os celulares"
+  const ck2 = await celularPronto({ cpf: '12345678901', senha: senha2 });
+  assert.match(await telaDoCelular(ck2), /"trocar":false/);
   p.once('dialog', dlg => dlg.accept());
   await limparToast(p);
-  await p.click(`[data-acao="novo-link"][data-id="${f.id}"]`);
-  await esperarToast(p, 'Link novo');
-  const t2 = await link();
-  assert.notStrictEqual(t2, t1);
-  assert.strictEqual((await ctx.request.get(`${BASE}/ponto/${t1}`)).status(), 404);
-  assert.strictEqual((await ctx.request.get(`${BASE}/ponto/${t2}`)).status(), 200);
+  await p.click(`[data-acao="sair-celulares"][data-id="${f.id}"]`);
+  await esperarToast(p, 'Saiu do app em 1 celular');
+  assert.match(await telaDoCelular(ck2), /id="cpf"/, 'o celular saiu do app');
+  // funcionário da fase 1, ainda sem senha: o botão é "Senha inicial" e não há celular para tirar
+  assert.strictEqual((await ctx.request.put(`${BASE}/rh/api/dados/funcionarios/f-fase1`, { data: { id: 'f-fase1', nome: 'Fábio Antigo', cpf: '22233344455', jornadaMin: 480, situacao: 'ativo' } })).status(), 200);
+  await p.waitForFunction(() => (document.querySelector('[data-acao="senha"][data-id="f-fase1"]') || {}).textContent === 'Senha inicial');
+  assert.strictEqual(await p.locator('[data-acao="sair-celulares"][data-id="f-fase1"]').count(), 0);
+  await p.click('[data-acao="senha"][data-id="f-fase1"]');
+  await p.waitForSelector('#d-senha[open]');
+  assert.match((await p.textContent('#se-senha')).trim(), /^[a-z2-9]{8}$/);
+  await p.click('[data-acao="fechar-senha"]');
 });
 
 teste('RH: a central mostra o dia com foto, mapa e horas; corrige e inclui com justificativa sem apagar o original', async () => {
@@ -1233,12 +1266,14 @@ teste('RH: clique duplo em Salvar ou em Gravar não duplica', async () => {
   const p = await abrir(ctx, '/rh/#funcionarios');
   await esperarServidor(p);
   await p.fill('#fu-nome', 'Gil Duplo');
+  await p.fill('#fu-cpf', '55566677788');
   await p.fill('#fu-jornada', '8:00');
   await p.dblclick('#f-func button[type="submit"]');
   await p.waitForFunction(() => document.querySelector('#t-func').textContent.includes('Gil Duplo'));
   await p.waitForTimeout(600);
   const gil = (await dados(ctx, 'rh')).funcionarios.filter(f => f.nome === 'Gil Duplo');
   assert.strictEqual(gil.length, 1, 'um funcionário só');
+  await p.click('[data-acao="fechar-senha"]'); // a senha inicial que abriu no cadastro
   await p.evaluate(() => { location.hash = 'registros'; });
   await p.click(`[data-acao="incluir"][data-id="${gil[0].id}"]`);
   await p.fill('#co-hora', '07:00');
