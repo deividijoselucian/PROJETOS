@@ -80,6 +80,9 @@ quando usar algo do estoque [em outro sistema], muda no sistema do estoque."
 - **Conexões ao vivo:** o Estoque ouve os três sistemas; o plano trata o limite de 6 conexões por
   endereço (ex.: HTTP/2 no nginx ou um canal só).
 - **Medição do tanque em litros** (dono): digita os litros lidos na bomba/medidor; não há régua.
+- **A medição é feita no fim do dia** (dono, 2026-11-28): por isso o que tem a mesma data da
+  medição já está dentro dela (o abastecimento não tem hora). Se um dia medirem de manhã, essa
+  regra precisa mudar.
 - **Custo da manutenção (dono: "o sistema soma sozinho"):** o campo Valor passa a ser
   **"Mão de obra / serviço (R$)"**; o **total da manutenção** = serviço + peças compradas (valor
   digitado em cada linha) + peças do estoque (quantidade × preço médio na data). O total aparece
