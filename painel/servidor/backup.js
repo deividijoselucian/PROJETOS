@@ -2,18 +2,19 @@
 /* Backup de cada sistema: um .json no formato do "Salvar cópia de tudo" das páginas
    ({ app, versao, salvoEm, dados, arquivos } com os arquivos em base64), que carrega de volta pelo
    "Carregar uma cópia". Senha nunca vai junto, nem o hash: o backup não pode levar senhas para fora.
-   A resposta sai aos poucos: os dados de uma vez (já estão na memória) e depois um arquivo por vez. */
+   Backup geral (só admin): um .zip com o backup de cada sistema e um LEIA-ME.txt.
+   A resposta sai aos poucos: os dados de uma vez (já estão na memória) e depois um arquivo por vez;
+   o PM2 reinicia o painel se ele passar de 200 MB, então nada é montado inteiro na memória. */
 const fs = require('fs');
+const zlib = require('zlib');
 const { pipeline, Readable } = require('stream');
 
 // é o nome que o "Carregar uma cópia" de cada página confere; sistema novo usa o próprio id
 const APP = { frota: 'sistema-carlise', operacao: 'controle-operacao' };
 const DE_SENHA = k => /senha|hash|token/i.test(k) || /^sal$|Sal$/.test(k);
-const FUSO = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
-function hoje() {
-  const p = Object.fromEntries(FUSO.formatToParts(new Date()).map(x => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}`;
-}
+const FUSO = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+const agora = () => Object.fromEntries(FUSO.formatToParts(new Date()).map(x => [x.type, x.value])); // textos: { year: '2026', month: '11', … }
+const hoje = (p = agora()) => `${p.year}-${p.month}-${p.day}`;
 
 // cópia sem as chaves de senha, em qualquer nível; anota os arquivos (objetos com id "arq-…") que os registros usam
 function semSenhas(v, ids) {
@@ -50,4 +51,83 @@ function mandar(res, cabecalhos, fonte) {
   enviar(res, partes(fonte));
 }
 
-module.exports = { mandar };
+/* ---------- zip ---------- */
+const TABELA_CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+function crc32(buf, crc = 0) { // o Node 18 não tem zlib.crc32
+  let c = ~crc;
+  for (let i = 0; i < buf.length; i++) c = TABELA_CRC[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
+  return ~c >>> 0;
+}
+const LIMITE_ZIP = 0xFFFFFFFF;
+const FIM_DEFLATE = Buffer.from([0x03, 0x00]); // bloco final vazio
+/* Zip com uma entrada por { nome, pedacos }, sem saber o tamanho antes: cada pedaço vira blocos deflate
+   (deflateRawSync terminado em Z_SYNC_FLUSH, que juntos formam um deflate só), e o CRC32 e os tamanhos
+   vão depois dos dados (bit 3) e no diretório central.
+   shortcut: sem zip64, um backup geral de mais de 4 GB é cortado com erro; se chegar perto disso, passar para zip64. */
+async function* zip(entradas) {
+  const p = agora();
+  const hora = (+p.hour << 11) | (+p.minute << 5) | (+p.second >> 1), data = ((+p.year - 1980) << 9) | (+p.month << 5) | +p.day;
+  const dir = [];
+  let pos = 0;
+  for (const e of entradas) {
+    const nome = Buffer.from(e.nome), local = Buffer.alloc(30), ini = pos;
+    local.writeUInt32LE(0x04034B50, 0);
+    local.writeUInt16LE(20, 4); local.writeUInt16LE(0x0808, 6); local.writeUInt16LE(8, 8); // versão 2.0; bit 3 e nome em UTF-8; deflate
+    local.writeUInt16LE(hora, 10); local.writeUInt16LE(data, 12); local.writeUInt16LE(nome.length, 26);
+    yield Buffer.concat([local, nome]);
+    let crc = 0, tam = 0, tamC = FIM_DEFLATE.length;
+    for await (const pedaco of e.pedacos) {
+      const b = Buffer.from(pedaco);
+      crc = crc32(b, crc);
+      tam += b.length;
+      const c = zlib.deflateRawSync(b, { finishFlush: zlib.constants.Z_SYNC_FLUSH });
+      tamC += c.length;
+      yield c;
+    }
+    yield FIM_DEFLATE;
+    pos += 30 + nome.length + tamC + 16;
+    if (tam > LIMITE_ZIP || pos > LIMITE_ZIP) throw new Error('o backup geral passou de 4 GB');
+    const desc = Buffer.alloc(16);
+    desc.writeUInt32LE(0x08074B50, 0); desc.writeUInt32LE(crc, 4); desc.writeUInt32LE(tamC, 8); desc.writeUInt32LE(tam, 12);
+    yield desc;
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014B50, 0);
+    c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0808, 8); c.writeUInt16LE(8, 10);
+    c.writeUInt16LE(hora, 12); c.writeUInt16LE(data, 14); c.writeUInt32LE(crc, 16); c.writeUInt32LE(tamC, 20); c.writeUInt32LE(tam, 24);
+    c.writeUInt16LE(nome.length, 28); c.writeUInt32LE(ini, 42);
+    dir.push(c, nome);
+  }
+  const central = Buffer.concat(dir), fim = Buffer.alloc(22);
+  fim.writeUInt32LE(0x06054B50, 0);
+  fim.writeUInt16LE(dir.length / 2, 8); fim.writeUInt16LE(dir.length / 2, 10); fim.writeUInt32LE(central.length, 12); fim.writeUInt32LE(pos, 16);
+  yield Buffer.concat([central, fim]);
+}
+
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+// CRLF e BOM: abre certo no Bloco de Notas
+function leiaMe(fontes, contas) {
+  const p = agora();
+  return '﻿' + [
+    'Backup geral do Painel Deconto',
+    `Feito em ${p.day}/${p.month}/${p.year} às ${p.hour}:${p.minute} (horário de Brasília).`,
+    '',
+    'Um arquivo por sistema, no mesmo formato do "Baixar backup" de cada um, com os arquivos (PDFs e fotos) dentro.',
+    'Para voltar os dados de um sistema: abra o sistema e use "Carregar uma cópia", onde houver.',
+    'Senhas não vão no backup.',
+    '',
+    ...fontes.map((f, i) => `${f.sis.id}.json: ${f.sis.nome}, ${plural(contas[i].registros, 'registro', 'registros')} e ${plural(contas[i].arquivos, 'arquivo', 'arquivos')}`),
+    '',
+  ].join('\r\n');
+}
+// o LEIA-ME sai por último: só então se sabe quantos registros e arquivos foram em cada sistema
+function* entradasGeral(fontes) {
+  const contas = fontes.map(() => ({}));
+  for (let i = 0; i < fontes.length; i++) yield { nome: fontes[i].sis.id + '.json', pedacos: partes(fontes[i], contas[i]) };
+  yield { nome: 'LEIA-ME.txt', pedacos: [leiaMe(fontes, contas)] };
+}
+function mandarGeral(res, cabecalhos, fontes) {
+  res.writeHead(200, Object.assign({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="backup-geral-painel-deconto-${hoje()}.zip"`, 'Cache-Control': 'no-store' }, cabecalhos));
+  enviar(res, zip(entradasGeral(fontes)));
+}
+
+module.exports = { mandar, mandarGeral };

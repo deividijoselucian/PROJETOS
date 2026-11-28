@@ -4,11 +4,12 @@
    joao, que não é admin), um PDF do DECONTO, uma foto do ponto do RH e campos de senha que não podem sair. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const SISTEMAS = require('../servidor/sistemas');
 
 const PORTA = Number(process.env.PORTA_TESTE_SRV) || 3397;
@@ -147,4 +148,68 @@ test('backup do RH: a foto do ponto vai junto, nenhuma senha nem hash, e o resto
 test('quem não é admin também baixa o backup do sistema', async () => {
   const c = JSON.parse((await baixar('frota', 'joao')).txt);
   assert.strictEqual(c.app, 'sistema-carlise');
+});
+
+// ---------- backup geral (zip) ----------
+// CRC32 bit a bit, à parte do servidor (que usa tabela)
+const crc32 = b => { let c = ~0; for (let i = 0; i < b.length; i++) { c ^= b[i]; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); } return ~c >>> 0; };
+// Leitor de zip só para o teste: acha o fim do diretório central, percorre as entradas, abre cada uma e confere o CRC32.
+function lerZip(buf) {
+  const fim = buf.lastIndexOf(Buffer.from([0x50, 0x4B, 0x05, 0x06]));
+  assert.ok(fim >= 0, 'tem o fim do diretório central');
+  const n = buf.readUInt16LE(fim + 10), tamDir = buf.readUInt32LE(fim + 12);
+  let p = buf.readUInt32LE(fim + 16);
+  assert.strictEqual(p + tamDir, fim, 'o diretório central acaba onde começa o fim');
+  const out = {};
+  for (let i = 0; i < n; i++) {
+    assert.strictEqual(buf.readUInt32LE(p), 0x02014B50, 'entrada do diretório central');
+    const metodo = buf.readUInt16LE(p + 10), crc = buf.readUInt32LE(p + 16), tamC = buf.readUInt32LE(p + 20), tam = buf.readUInt32LE(p + 24);
+    const lNome = buf.readUInt16LE(p + 28), lExtra = buf.readUInt16LE(p + 30), lComent = buf.readUInt16LE(p + 32), local = buf.readUInt32LE(p + 42);
+    const nome = buf.toString('utf8', p + 46, p + 46 + lNome);
+    assert.strictEqual(buf.readUInt32LE(local), 0x04034B50, 'cabeçalho local de ' + nome);
+    const lNomeLocal = buf.readUInt16LE(local + 26), ini = local + 30 + lNomeLocal + buf.readUInt16LE(local + 28);
+    assert.strictEqual(buf.toString('utf8', local + 30, local + 30 + lNomeLocal), nome, 'mesmo nome no cabeçalho local');
+    const bruto = buf.subarray(ini, ini + tamC);
+    const dados = metodo === 8 ? zlib.inflateRawSync(bruto) : bruto;
+    assert.strictEqual(dados.length, tam, 'tamanho de ' + nome);
+    assert.strictEqual(crc32(dados), crc, 'CRC32 de ' + nome);
+    out[nome] = dados;
+    p += 46 + lNome + lExtra + lComent;
+  }
+  return out;
+}
+
+test('backup geral: sem login dá 401 e quem não é admin recebe 403', async () => {
+  assert.strictEqual((await pedir('/api/backup-geral', null)).status, 401);
+  assert.strictEqual((await pedir('/api/backup-geral', 'joao')).status, 403);
+});
+
+test('backup geral: zip que abre, com um .json por sistema e o LEIA-ME.txt', async t => {
+  const r = await pedir('/api/backup-geral');
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.headers.get('content-type'), 'application/zip');
+  assert.strictEqual(r.headers.get('content-disposition'), `attachment; filename="backup-geral-painel-deconto-${hoje()}.zip"`);
+  const buf = Buffer.from(await r.arrayBuffer());
+  const z = lerZip(buf);
+  assert.deepStrictEqual(Object.keys(z).sort(), ['LEIA-ME.txt', 'frota.json', 'operacao.json', 'rh.json']);
+  for (const s of ['frota', 'operacao', 'rh']) {
+    const doZip = JSON.parse(z[s + '.json'].toString('utf8')), sozinho = JSON.parse((await baixar(s)).txt);
+    delete doZip.salvoEm; delete sozinho.salvoEm;
+    assert.deepStrictEqual(doZip, sozinho, s + '.json é o backup do sistema');
+    semSenhas(z[s + '.json'].toString('utf8'), s + '.json do backup geral');
+  }
+  assert.ok(Buffer.from(JSON.parse(z['frota.json']).arquivos[ARQ_PDF].dados, 'base64').equals(PDF), 'o PDF dentro do zip');
+  const leia = z['LEIA-ME.txt'].toString('utf8');
+  const [a, m, d] = hoje().split('-');
+  assert.ok(leia.includes(`${d}/${m}/${a}`), 'LEIA-ME com a data');
+  assert.ok(leia.includes('frota.json: DECONTO, 3 registros e 1 arquivo'), leia);
+  assert.ok(leia.includes('operacao.json: Controle de Operação, 1 registro e 0 arquivos'), leia);
+  assert.ok(leia.includes('rh.json: RH, 3 registros e 1 arquivo'), leia);
+  for (const s of SEGREDOS) assert.ok(!buf.includes(s) && !leia.includes(s), 'o zip não tem ' + s.slice(0, 12));
+  // um leitor de zip de verdade, se a máquina tiver
+  const arq = path.join(tmp, 'geral.zip');
+  fs.writeFileSync(arq, buf);
+  const u = spawnSync('unzip', ['-t', arq], { encoding: 'utf8' });
+  if (u.error) t.diagnostic('sem unzip nesta máquina');
+  else assert.strictEqual(u.status, 0, 'unzip -t: ' + u.stdout + u.stderr);
 });

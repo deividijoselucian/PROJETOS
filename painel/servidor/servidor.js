@@ -337,6 +337,7 @@ async function rotear(req, res) {
     fecharOuvintes(new Set([chave]));
     return json(res, 200, { ok: true }, { 'Set-Cookie': cookieSessao(req, '', 0) });
   }
+  if (rota === '/api/backup-geral' && metodo === 'GET') return u.admin ? backup.mandarGeral(res, SEGURANCA, prontos.map(fonteBackup)) : json(res, 403, { erro: 'Só o administrador baixa o backup geral.' });
   if (rota === '/api/eu' && metodo === 'GET') return json(res, 200, { usuario: u.usuario, nome: u.nome, admin: !!u.admin, sistemas: prontos.map(x => x.id) });
   if (rota === '/api/minha-senha' && metodo === 'POST') {
     const corpo = await lerJSONCorpo(req, 10000);
