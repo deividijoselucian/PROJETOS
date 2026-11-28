@@ -169,7 +169,28 @@ const ESTILO_PONTO = `
 .comprovante strong { font: 700 1.5rem/1.2 var(--display); color: var(--ok); }
 a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 `;
-const cabecaPonto = titulo => cabeca(titulo).replace('</style>', ESTILO_PONTO + '</style>');
+/* App instalável (PWA): Android/Chrome oferece "Instalar app"; iPhone, "Adicionar à Tela de Início". */
+const MANIFEST_PONTO = JSON.stringify({
+  id: '/ponto/', name: 'Ponto Deconto', short_name: 'Ponto', lang: 'pt-BR', description: 'Ponto pelo celular da Deconto, com foto e local.',
+  start_url: '/ponto/', scope: '/ponto/', display: 'standalone', orientation: 'portrait', background_color: '#EEF1F5', theme_color: '#171C24',
+  icons: [192, 512].map(t => ({ src: `/ponto/icone-${t}.png`, sizes: `${t}x${t}`, type: 'image/png', purpose: 'any maskable' })),
+});
+// Service worker mínimo: não guarda nada (o ponto não registra sem internet); sem internet, a tela diz isso.
+const SW_PONTO = `self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', e => {
+  if (e.request.mode !== 'navigate') return;
+  e.respondWith(fetch(e.request).catch(() => new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ponto Deconto</title><p style="font:18px/1.5 system-ui;padding:24px">Sem internet. O ponto só é registrado com internet: ligue os dados móveis ou o Wi-Fi e abra o app de novo.</p>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
+});
+`;
+const PWA_PONTO = `<link rel="manifest" href="/ponto/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/ponto/icone-192.png">
+<meta name="theme-color" content="#171C24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ponto">
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/ponto/sw.js', { scope: '/ponto/' }).catch(function () {});</script>
+`;
+const cabecaPonto = titulo => cabeca(titulo).replace('</style>\n</head>', ESTILO_PONTO + '</style>\n' + PWA_PONTO + '</head>');
 const BARRA_PONTO = `<header class="barra"><div class="barra-in"><div class="marca">${MARCA}<div><strong>Ponto Deconto</strong><span>Controle interno de ponto</span></div></div></div></header>`;
 // o endereço /ponto/<token> da fase 1
 function paginaPontoMudou() {
@@ -202,8 +223,8 @@ ${BARRA_PONTO}
 }
 function paginaPonto(estado) {
   const dados = JSON.stringify(estado).replace(/</g, '\\u003c');
-  return cabeca('Ponto · ' + estado.nome).replace('</style>', ESTILO_PONTO + '</style>') + `<body>
-<header class="barra"><div class="barra-in"><div class="marca">${MARCA}<div><strong>Ponto</strong><span>Deconto · controle interno</span></div></div></div></header>
+  return cabecaPonto('Ponto Deconto') + `<body>
+${BARRA_PONTO}
 <main class="wrap ponto-wrap">
   <div><p class="hint">Olá,</p><h1 class="h1" id="nome">${esc(estado.nome)}</h1></div>
   <div class="relogio" aria-live="off"><strong id="hora">--:--:--</strong><span id="dia"></span></div>
@@ -314,4 +335,4 @@ setInterval(tic, 1000);
 `;
 }
 
-module.exports = { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou };
+module.exports = { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, MANIFEST_PONTO, SW_PONTO };

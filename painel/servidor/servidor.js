@@ -12,7 +12,7 @@ const path = require('path');
 const crypto = require('crypto');
 const SISTEMAS = require('./sistemas');
 const { criarBanco, criarArquivos, importarCarga, lerJSON, gravarJSON, TIPOS_ARQ, LIMITE_ARQ } = require('./banco');
-const { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou } = require('./paginas');
+const { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, MANIFEST_PONTO, SW_PONTO } = require('./paginas');
 
 const PASTA = __dirname;
 lerEnv(path.join(PASTA, '.env'));
@@ -258,6 +258,13 @@ const tentativasPonto = new Map(); // 'ip …' e 'cpf …' → { n, ate }: 5 sen
 // senha inicial: 8 letras e números, sem os que se confundem (0/o, 1/l/i), fácil de digitar no celular
 const LETRAS_SENHA = 'abcdefghjkmnpqrstuvwxyz23456789';
 const senhaInicial = () => Array.from({ length: 8 }, () => LETRAS_SENHA[crypto.randomInt(LETRAS_SENHA.length)]).join('');
+// os arquivos do app instalável, sem login (ícones desenhados pelo Chrome a partir da MARCA de paginas.js)
+const ARQS_PONTO = {
+  'manifest.webmanifest': [MANIFEST_PONTO, 'application/manifest+json; charset=utf-8'],
+  'sw.js': [SW_PONTO, 'text/javascript; charset=utf-8'],
+  'icone-192.png': [fs.readFileSync(path.join(PASTA, 'icones', 'icone-192.png')), 'image/png'],
+  'icone-512.png': [fs.readFileSync(path.join(PASTA, 'icones', 'icone-512.png')), 'image/png'],
+};
 const SAIU_PONTO = 'Entre de novo no app do ponto com o seu CPF e a senha.';
 const PONTO_MUDOU = 'Este endereço do ponto não vale mais. Use o app do ponto em /ponto/ e entre com o seu CPF e a senha que o RH passou.';
 // o botão alterna sozinho: depois de uma entrada de hoje vem a saída; esqueceu a saída ontem, hoje começa com entrada
@@ -279,7 +286,9 @@ const numeroAte = (v, max) => { const s = String(v == null ? '' : v).trim(), n =
    do próprio funcionário. */
 async function rotaPonto(req, res, rota, metodo) {
   if (rota === '/ponto') return redirecionar(res, '/ponto/', 301);
-  const qual = rota.slice('/ponto/'.length), ses = sessaoPonto(req);
+  const qual = rota.slice('/ponto/'.length);
+  if (metodo === 'GET' && Object.hasOwn(ARQS_PONTO, qual)) return enviar(res, 200, ARQS_PONTO[qual][0], ARQS_PONTO[qual][1]);
+  const ses = sessaoPonto(req);
   if (qual === '' && metodo === 'GET') return html(res, 200, ses ? paginaPonto(Object.assign(estadoPonto(ses.f), { trocar: !!ses.acesso.trocar })) : paginaPontoEntrar());
   const acao = metodo === 'POST' && ['entrar', 'senha', 'sair', 'registrar'].includes(qual) ? qual : null;
   if (!acao) {

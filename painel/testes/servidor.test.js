@@ -681,6 +681,35 @@ test('Ponto: "sair de todos os celulares", "sair deste celular" e funcionário d
   assert.strictEqual((await entrarPonto(CPFS['f-sair'], 'senhaNova-f-sair')).status, 401);
   assert.deepStrictEqual(await pontosDe('f-sair'), []);
 });
+test('Ponto: o app instala — manifest, service worker e ícones com o tipo certo, e as telas ligam os três', async () => {
+  const m = await celular('/ponto/manifest.webmanifest');
+  assert.strictEqual(m.status, 200);
+  assert.match(m.headers.get('content-type'), /^application\/manifest\+json/);
+  const man = await m.json();
+  assert.strictEqual(man.name, 'Ponto Deconto');
+  assert.strictEqual(man.display, 'standalone');
+  assert.strictEqual(man.start_url, '/ponto/');
+  assert.strictEqual(man.scope, '/ponto/');
+  assert.deepStrictEqual(man.icons.map(i => [i.src, i.sizes, i.type]), [['/ponto/icone-192.png', '192x192', 'image/png'], ['/ponto/icone-512.png', '512x512', 'image/png']]);
+  for (const t of [192, 512]) {
+    const r = await celular(`/ponto/icone-${t}.png`);
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.headers.get('content-type'), 'image/png');
+    const b = Buffer.from(await r.arrayBuffer());
+    assert.ok(b.subarray(0, 8).equals(PNG.subarray(0, 8)), 'é PNG');
+    assert.deepStrictEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [t, t], 'tamanho ' + t);
+  }
+  const sw = await celular('/ponto/sw.js');
+  assert.strictEqual(sw.status, 200);
+  assert.match(sw.headers.get('content-type'), /^text\/javascript/);
+  assert.match(await sw.text(), /addEventListener\('fetch'/);
+  assert.strictEqual((await celular('/ponto/constructor')).status, 410, 'nome que não é arquivo do app');
+  for (const tela of [await telaPonto(''), await telaPonto(await logadoNoPonto('f-pwa')), await (await celular('/ponto/antigo')).text()]) {
+    assert.match(tela, /<link rel="manifest" href="\/ponto\/manifest\.webmanifest">/);
+    assert.match(tela, /<link rel="apple-touch-icon" href="\/ponto\/icone-192\.png">/);
+    assert.match(tela, /serviceWorker\.register\('\/ponto\/sw\.js', \{ scope: '\/ponto\/' \}\)/);
+  }
+});
 test('Ponto: registra entrada e depois saída, com a hora do servidor', async () => {
   const ck = await logadoNoPonto('f-ponto', { nome: 'Ana <Souza>' });
   const html = await telaPonto(ck);
