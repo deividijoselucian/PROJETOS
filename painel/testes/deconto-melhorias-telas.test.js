@@ -1,0 +1,152 @@
+'use strict';
+/* Testes de tela das melhorias do DECONTO: preventiva por km, data e horas de munck, vencimentos de
+   cursos e laudos, consumo km/l e L/h com alerta, Configurações (Playwright).
+   Rodar: node --test painel/testes/deconto-melhorias-telas.test.js
+   Sobe o servidor num processo filho, com pastas temporárias e as páginas de verdade. */
+const { test, before, after } = require('node:test');
+const assert = require('node:assert');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+// o node --test roda os arquivos ao mesmo tempo: quatro portas depois da do telas.test.js
+const PORTA = (Number(process.env.PORTA_TESTE) || 3398) + 4;
+const BASE = `http://127.0.0.1:${PORTA}`;
+const RAIZ = path.join(__dirname, '..', '..');
+const SERVIDOR = path.join(__dirname, '..', 'servidor', 'servidor.js');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'painel-melhorias-'));
+const PUBLICO = path.join(tmp, 'publico');
+const SENHA = 'senhaTeste1';
+fs.mkdirSync(PUBLICO, { recursive: true });
+fs.copyFileSync(path.join(RAIZ, 'sistema-carlise', 'frota.html'), path.join(PUBLICO, 'frota.html'));
+fs.copyFileSync(path.join(RAIZ, 'munck', 'munck.html'), path.join(PUBLICO, 'operacao.html'));
+fs.copyFileSync(path.join(RAIZ, 'estoque', 'estoque.html'), path.join(PUBLICO, 'estoque.html'));
+const ARQ_PDF = path.join(tmp, 'certificado.pdf');
+fs.writeFileSync(ARQ_PDF, Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [] /Count 0 >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n'));
+
+let proc = null, navegador = null, testeAtual = '';
+const errosDePagina = [], abertos = [];
+function subir() {
+  return new Promise((ok, falha) => {
+    proc = spawn(process.execPath, [SERVIDOR], { env: Object.assign({}, process.env, { PORTA: String(PORTA), HOST: '127.0.0.1', PAINEL_SENHA: SENHA, PASTA_DADOS: path.join(tmp, 'data'), PASTA_PUBLICO: PUBLICO, PASTA_CARGA: path.join(tmp, 'carga') }), stdio: ['ignore', 'pipe', 'pipe'] });
+    let saida = '';
+    proc.stdout.on('data', c => { saida += c; if (saida.includes('Painel Deconto em')) ok(); });
+    proc.stderr.on('data', c => { saida += c; });
+    proc.on('exit', code => falha(new Error('servidor saiu: ' + code + '\n' + saida)));
+    setTimeout(() => falha(new Error('servidor não subiu:\n' + saida)), 15000);
+  });
+}
+before(async () => {
+  await subir();
+  navegador = await chromium.launch(process.env.PW_CANAL ? { channel: process.env.PW_CANAL } : {});
+});
+after(async () => {
+  if (navegador) await navegador.close().catch(() => {});
+  if (proc) await new Promise(ok => { proc.removeAllListeners('exit'); proc.on('exit', () => ok()); proc.kill('SIGTERM'); });
+  fs.rmSync(tmp, { recursive: true, force: true });
+  assert.deepStrictEqual(errosDePagina, [], 'erros de JavaScript nas páginas');
+});
+function teste(nome, fn) {
+  test(nome, { timeout: 180000 }, async t => {
+    testeAtual = nome;
+    try { await fn(t); } finally { for (const c of abertos.splice(0)) await c.close().catch(() => {}); }
+  });
+}
+async function logado(opc = {}) {
+  const ctx = await navegador.newContext(Object.assign({ viewport: { width: 1280, height: 900 }, acceptDownloads: true }, opc));
+  abertos.push(ctx);
+  await ctx.route(u => /^https?:$/.test(u.protocol) && u.host !== `127.0.0.1:${PORTA}`, r => r.abort());
+  ctx.on('page', p => p.on('pageerror', e => errosDePagina.push(`[${testeAtual}] ${p.url()}: ${e.message}`)));
+  const r = await ctx.request.post(BASE + '/api/entrar', { data: { usuario: 'admin', senha: SENHA } });
+  assert.strictEqual(r.status(), 200, 'login pela API');
+  return ctx;
+}
+async function abrir(ctx, rota) {
+  const p = await ctx.newPage();
+  await p.goto(BASE + rota);
+  await p.waitForFunction(() => { const e = document.querySelector('#estado'); return !!e && e.textContent.trim() === 'Salvo no servidor'; }, null, { timeout: 15000 });
+  return p;
+}
+/* abre o DECONTO e espera as horas do Controle chegarem */
+async function abrirComControle(ctx, rota) {
+  const p = await abrir(ctx, rota);
+  await p.waitForFunction(() => OPER.ok === true, null, { timeout: 10000 });
+  return p;
+}
+async function pedir(ctx, metodo, rota, corpo) {
+  const r = await ctx.request.fetch(BASE + rota, { method: metodo, data: corpo });
+  assert.strictEqual(r.status(), 200, metodo + ' ' + rota);
+  return r.json();
+}
+const gravar = (ctx, sis, col, obj) => pedir(ctx, 'PUT', `/${sis}/api/dados/${col}/${obj.id}`, obj);
+async function dados(ctx) { return pedir(ctx, 'GET', '/frota/api/dados'); }
+/* data de hoje + n dias, no fuso do computador (o mesmo da página) */
+function dia(n) { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+const semEspaco = s => String(s).replace(/\s+/g, ' ');
+const esperarToast = (p, trecho) => p.waitForFunction(x => { const t = document.querySelector('#toast'); return !!t && !t.hidden && t.textContent.includes(x); }, trecho, { timeout: 15000 });
+const esperarTexto = (p, sel, trecho, timeout = 8000) => p.waitForFunction(([s, x]) => { const el = document.querySelector(s); return !!el && el.textContent.replace(/\s/g, ' ').includes(x); }, [sel, trecho], { timeout });
+const situacoes = (p, camId) => p.evaluate(id => { const c = cam(id); return Object.fromEntries(c.preventiva.map(i => [i.id, situacaoItem(c, i)])); }, camId);
+const caminhao = (id, placa, extra) => Object.assign({ id, placa, tipo: 'Truck', situacao: 'rodando', categoria: '', criadoEm: '2026-11-01T10:00:00.000Z' }, extra);
+const operacao = (id, caminhaoId, data, horas) => ({ id, caminhaoId, data, horimetroInicial: 1000, horimetroFinal: 1000 + horas, usouMunck: true, kmInicial: null, kmFinal: null });
+
+// ---------- Preventiva: cálculo ----------
+teste('preventiva: vale o que chega primeiro (km, data e horas)', async () => {
+  const ctx = await logado();
+  await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-pv1', 'PVA1A01', { kmInicial: 100000, preventiva: [
+    { id: 'pv-a', nome: 'Revisão do munck', km: 10000, prazo: 12, unidade: 'meses', horas: 100, ultimaData: dia(-30), ultimaKm: 100000 },
+    { id: 'pv-b', nome: 'Troca de óleo do motor', km: 4000, prazo: null, unidade: 'meses', horas: null, ultimaData: dia(-30), ultimaKm: 100000 },
+    { id: 'pv-c', nome: 'Filtros', km: null, prazo: 20, unidade: 'dias', horas: null, ultimaData: dia(-30), ultimaKm: null },
+  ] }));
+  await gravar(ctx, 'frota', 'dias', { id: 'dia-pv1', data: dia(-1), caminhaoId: 'cam-pv1', motoristaId: '', kmInicial: 104000, kmFinal: 105000 });
+  await gravar(ctx, 'operacao', 'km', operacao('op-pv1', 'cam-pv1', dia(-10), 95));
+  await gravar(ctx, 'operacao', 'km', operacao('op-pv0', 'cam-pv1', dia(-40), 50)); // antes da última: não conta
+  const p = await abrirComControle(ctx, '/frota/');
+  const s = await situacoes(p, 'cam-pv1');
+  assert.strictEqual(s['pv-a'].nivel, 'breve', 'A: 95 de 100 h');
+  assert.strictEqual(s['pv-a'].partes[0].tipo, 'horas', 'A: as horas chegam primeiro');
+  assert.deepStrictEqual(s['pv-a'].partes.map(x => x.tipo).sort(), ['data', 'horas', 'km']);
+  assert.match(semEspaco(s['pv-a'].partes[0].txt), /faltam 5 h/);
+  assert.strictEqual(s['pv-b'].nivel, 'vencida', 'B: 5.000 de 4.000 km');
+  assert.match(semEspaco(s['pv-b'].partes[0].txt), /passou 1\.000 km/);
+  assert.strictEqual(s['pv-c'].nivel, 'vencida', 'C: 30 de 20 dias');
+  assert.strictEqual(s['pv-c'].partes[0].tipo, 'data');
+  assert.match(semEspaco(s['pv-c'].partes[0].txt), /venceu há 10 dias/);
+});
+
+teste('preventiva: em breve a 90% do intervalo; sem última feita não vence', async () => {
+  const ctx = await logado();
+  await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-pv2', 'PVA1A02', { kmInicial: 59000, preventiva: [
+    { id: 'pv-d', nome: 'Troca de óleo do motor', km: 10000, unidade: 'meses', ultimaData: dia(-5), ultimaKm: 50000 },
+    { id: 'pv-e', nome: 'Filtros', km: 10000, unidade: 'meses', ultimaData: dia(-5), ultimaKm: 50100 },
+    { id: 'pv-f', nome: 'Lubrificação', km: 10000, unidade: 'meses', ultimaData: '', ultimaKm: null },
+  ] }));
+  const p = await abrir(ctx, '/frota/');
+  const s = await situacoes(p, 'cam-pv2');
+  assert.strictEqual(s['pv-d'].nivel, 'breve', '9.000 de 10.000 km = 90%');
+  assert.strictEqual(s['pv-e'].nivel, 'ok', '8.900 de 10.000 km');
+  assert.match(semEspaco(s['pv-e'].partes[0].txt), /faltam 1\.100 km/);
+  assert.strictEqual(s['pv-f'].nivel, 'sem');
+  assert.strictEqual(s['pv-f'].txt, 'Informe a última vez');
+});
+
+teste('preventiva: sem o Controle sobram km e data', async () => {
+  const ctx = await logado();
+  await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-pv3', 'PVA1A03', { kmInicial: 105000, preventiva: [
+    { id: 'pv-g', nome: 'Revisão do munck', km: 10000, prazo: 12, unidade: 'meses', horas: 100, ultimaData: dia(-30), ultimaKm: 100000 },
+    { id: 'pv-h', nome: 'Cabo de aço', horas: 50, unidade: 'meses', ultimaData: dia(-30) },
+  ] }));
+  await gravar(ctx, 'operacao', 'km', operacao('op-pv3', 'cam-pv3', dia(-10), 95));
+  await ctx.route('**/operacao/api/dados', r => r.fulfill({ status: 404, contentType: 'application/json', body: '{"erro":"Não encontrado."}' }));
+  const p = await ctx.newPage();
+  const resposta = p.waitForResponse(r => r.url().endsWith('/operacao/api/dados'));
+  await p.goto(BASE + '/frota/');
+  await resposta;
+  await p.waitForTimeout(200);
+  assert.strictEqual(await p.evaluate(() => OPER.ok), false);
+  const s = await situacoes(p, 'cam-pv3');
+  assert.deepStrictEqual(s['pv-g'].partes.map(x => x.tipo).sort(), ['data', 'km'], 'sem a parte das horas');
+  assert.strictEqual(s['pv-g'].nivel, 'ok', '5.000 de 10.000 km e 1 de 12 meses');
+  assert.strictEqual(s['pv-h'].nivel, 'sem', 'só de horas: sem como medir');
+});

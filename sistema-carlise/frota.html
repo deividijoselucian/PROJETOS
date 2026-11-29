@@ -1188,6 +1188,7 @@ function ouvirServidor() {
       Armazem.modo = 'servidor';
       Armazem.semConexao = false;
       pedirEstoque();
+      lerOperacao();
       agendarRender();
     }).catch(e => {
       fila = null;
@@ -3958,6 +3959,89 @@ async function salvarTroca(camId) {
     toast(`Troca salva no ${mostraPlaca(c.placa)}.`);
   } catch (e) { toast(msgErro(e), true); }
   agendarRender();
+}
+
+/* ====================================================================
+   PREVENTIVA, VENCIMENTOS E CONSUMO
+   O plano de preventiva fica no próprio caminhão (caminhoes[].preventiva) e a manutenção marca
+   os itens feitos (planoItens). Horas de munck: operações do Controle (mesmo id do caminhão).
+   ==================================================================== */
+/* percentuais das Configurações: "em breve" com X% do intervalo e consumo X% pior que a média */
+function percentuais() {
+  const p = D.config.get('percentuais') || {};
+  return { breve: p.breve > 0 && p.breve < 100 ? p.breve : 90, desvio: p.desvio > 0 && p.desvio < 100 ? p.desvio : 20 };
+}
+
+/* Controle de Operação (no Painel Deconto): as operações com horímetro de cada caminhão.
+   Sem Controle (arquivo local, ou a rota dá 404) as horas não contam: ficam km e data. */
+const OPER = { ok: false, km: [] };
+async function lerOperacao() {
+  if (!PAINEL) return;
+  let r;
+  try { r = await fetch('/operacao/api/dados', { credentials: 'same-origin' }); } catch (e) { return; } // sem internet: fica o que já tinha
+  const d = r.ok ? await r.json().catch(() => null) : null;
+  if (d && Array.isArray(d.km)) Object.assign(OPER, { ok: true, km: d.km });
+  else if (r.status === 404) Object.assign(OPER, { ok: false, km: [] });
+  agendarRender();
+}
+const horasOp = r => (r.horimetroFinal != null && r.horimetroInicial != null ? Math.max(0, r.horimetroFinal - r.horimetroInicial) : Number(r.horas) || 0); // a conta do Controle (horasDe)
+/* horas de munck do caminhão nas operações depois de uma data (e até outra); null sem Controle */
+function horasMunck(camId, depoisDe, ate) {
+  if (!OPER.ok) return null;
+  return OPER.km.reduce((t, r) => t + (r && r.caminhaoId === camId && r.data > (depoisDe || '') && (!ate || r.data <= ate) ? horasOp(r) : 0), 0);
+}
+/* km do caminhão naquela data: o maior km lançado até ela, ou o km do cadastro */
+function kmNaData(camId, data) {
+  const c = cam(camId);
+  let km = (c && c.kmInicial) || 0;
+  for (const r of D.dias.values()) if (r.caminhaoId === camId && r.data <= data && r.kmFinal > km) km = r.kmFinal;
+  for (const a of D.abastecimentos.values()) if (a.caminhaoId === camId && a.data <= data && a.km > km) km = a.km;
+  for (const m of D.manutencoes.values()) if (m.veiculoTipo === 'caminhao' && m.veiculoId === camId && m.data <= data && m.km > km) km = m.km;
+  return km || null;
+}
+/* a última vez do item: "última feita em" do plano ou a manutenção com o item marcado, a mais nova */
+function ultimaFeita(c, item) {
+  let u = item.ultimaData ? { data: item.ultimaData, km: item.ultimaKm > 0 ? item.ultimaKm : null } : null;
+  for (const m of D.manutencoes.values()) {
+    if (m.veiculoTipo !== 'caminhao' || m.veiculoId !== c.id || !m.data || !Array.isArray(m.planoItens) || !m.planoItens.includes(item.id)) continue;
+    if (!u || m.data > u.data || (m.data === u.data && (m.km || 0) >= (u.km || 0))) u = { data: m.data, km: m.km > 0 ? m.km : null, manutencaoId: m.id };
+  }
+  return u;
+}
+function somaPrazo(data, n, unidade) {
+  if (unidade !== 'meses') return somaDias(data, n);
+  const d = dataDe(data), dia = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + n);
+  d.setDate(Math.min(dia, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); // 31/01 + 1 mês = 28/02
+  return iso(d);
+}
+const fH = n => nf1.format(n).replace(/,0$/, '') + ' h';
+/* situação de um item do plano: vale o que chegar primeiro (a parte com mais do intervalo usado) */
+function situacaoItem(c, item) {
+  const ultima = ultimaFeita(c, item);
+  if (!ultima) return { ultima, partes: [], frac: null, nivel: 'sem', txt: 'Informe a última vez' };
+  const h = hojeISO(), partes = [];
+  const base = ultima.km || kmNaData(c.id, ultima.data);
+  if (item.km > 0 && base) {
+    const usado = kmAtual(c.id) - base, falta = item.km - usado;
+    partes.push({ tipo: 'km', falta, frac: usado / item.km, txt: falta > 0 ? 'faltam ' + fKm(falta) : 'passou ' + fKm(-falta) });
+  }
+  if (item.prazo > 0) {
+    const vence = somaPrazo(ultima.data, item.prazo, item.unidade), falta = difDias(h, vence);
+    partes.push({ tipo: 'data', falta, vence, frac: difDias(ultima.data, h) / Math.max(1, difDias(ultima.data, vence)),
+      txt: falta > 1 ? `faltam ${nf0.format(falta)} dias` : falta === 1 ? 'falta 1 dia' : falta === 0 ? 'vence hoje' : 'venceu há ' + plural(-falta, 'dia', 'dias') });
+  }
+  const horas = item.horas > 0 ? horasMunck(c.id, ultima.data) : null;
+  if (horas != null) {
+    const falta = item.horas - horas;
+    partes.push({ tipo: 'horas', falta, frac: horas / item.horas, txt: falta > 0 ? 'faltam ' + fH(falta) : 'passou ' + fH(-falta) });
+  }
+  if (!partes.length) return { ultima, partes, frac: null, nivel: 'sem', txt: 'Sem como medir' };
+  partes.sort((a, b) => b.frac - a.frac);
+  const frac = partes[0].frac;
+  const nivel = frac >= 1 ? 'vencida' : frac >= percentuais().breve / 100 ? 'breve' : 'ok';
+  return { ultima, partes, frac, nivel, txt: { vencida: 'Vencida', breve: 'Em breve', ok: 'Em dia' }[nivel] };
 }
 
 /* ====================================================================
