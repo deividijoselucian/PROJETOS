@@ -602,6 +602,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
         <div class="campo largo"><label for="man-desc">O que foi feito</label><input type="text" id="man-desc" name="descricao" autocomplete="off" placeholder="Peças trocadas, defeito, nota…"></div>
         <div class="campo" data-so-caminhao><label for="man-pkm">Próxima com quantos km</label><input type="text" id="man-pkm" name="proximaKm" data-tipo="int" inputmode="numeric" autocomplete="off"><span class="dica">Ex.: troca de óleo: km de hoje + 30.000</span></div>
         <div class="campo"><label for="man-pdata">Próxima na data</label><input type="date" id="man-pdata" name="proximaData"><span class="dica">Deixe em branco se não tiver.</span></div>
+        <div class="campo largo" id="man-plano-box" hidden><span class="rot">Itens do plano feitos nesta manutenção</span><div class="filtros" id="man-plano"></div><span class="dica">Marcar zera o ciclo do item na aba Preventiva.</span></div>
       </div>
       <div class="pecas-box">
         <div class="pecas-cab"><span class="rot">Peças</span><button class="btn ghost small" type="button" data-acao="add-peca">+ Peça</button></div>
@@ -2289,6 +2290,7 @@ function ajustarCamposManut() {
   const c = ehCam && v ? cam(v.split(':')[1]) : null;
   $('#man-km-dica').textContent = c ? 'Hodômetro atual: ' + nf0.format(kmAtual(c.id)) : '';
   if (c && !$('#f-man').dataset.editando && !$('#man-km').value && kmAtual(c.id)) $('#man-km').placeholder = nf0.format(kmAtual(c.id));
+  ajustarItensPlano();
 }
 function nomeVeic(tipo, id) { const v = tipo === 'caminhao' ? cam(id) : semi(id); return v ? mostraPlaca(v.placa) : '(apagado)'; }
 function renderManut() {
@@ -3753,7 +3755,7 @@ function limparForm(f, manter) {
   if (msg) { msg.textContent = ''; msg.className = 'f-msg'; }
   if (f.id === 'f-dia') { $('#dia-calc').innerHTML = ''; $('#dia-conj-box').hidden = true; $('#dia-conj').checked = true; }
   if (f.id === 'f-ab') { $('#ab-calc').innerHTML = ''; delete $('#ab-valor').dataset.auto; ajustarTanque(''); $('#ab-onde-dica').textContent = ''; }
-  if (f.id === 'f-man') { $('#man-km').placeholder = ''; ajustarCamposManut(); mostrarPecas([]); }
+  if (f.id === 'f-man') { $('#man-km').placeholder = ''; ajustarCamposManut(); mostrarPecas([]); ajustarItensPlano([]); }
   if (f.id === 'f-doc') { delete f.dataset.substitui; $('#doc-arquivo').value = ''; $('#doc-arquivo-limpar').hidden = true; mostrarArquivoAtual(null); ajustarDoc(); }
 }
 function msgForm(f, txt, tipo) { const m = $('.f-msg', f); m.textContent = txt; m.className = 'f-msg ' + (tipo || ''); }
@@ -3839,6 +3841,7 @@ async function salvarForm(f) {
     if (o.proximaKm && o.km && o.proximaKm <= o.km) return marcarErro(f, 'proximaKm', 'A próxima precisa ser com mais km do que agora.');
     o.servico = o.servico || 0;
     o.pecas = pecas;
+    o.planoItens = vt === 'caminhao' ? itensPlanoMarcados() : []; // itens da Preventiva que esta manutenção zera
     o.valor = centavos(o.servico + pecas.reduce((t, p) => t + custoPeca(p), 0)); // o total: é o que os relatórios usam
     aviso = `Manutenção salva: ${o.tipo}, ${fR(o.valor)}.`;
     manter = ['data'];
@@ -3953,7 +3956,7 @@ function editar(col, id) {
   modoForm(f, id);
   if (col === 'dias') calcDia();
   if (col === 'abastecimentos') { ajustarTanque(reg.tanqueId || ''); calcAb(); }
-  if (col === 'manutencoes') { ajustarCamposManut(); mostrarPecas(Array.isArray(reg.pecas) ? reg.pecas : []); }
+  if (col === 'manutencoes') { ajustarCamposManut(); mostrarPecas(Array.isArray(reg.pecas) ? reg.pecas : []); ajustarItensPlano(reg.planoItens || []); }
   if (col === 'documentos') { ajustarDoc(); mostrarArquivoAtual(reg); }
   f.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const primeiro = $('input, select', f);
@@ -4192,6 +4195,22 @@ async function copiarPlano(camId) {
   try { await gravarVarios(ops); toast(`Plano copiado para ${plural(ops.length, 'caminhão', 'caminhões')} do tipo ${c.tipo}.`); }
   catch (e) { toast(msgErro(e), true); }
   return ops.length;
+}
+
+/* ---------- itens do plano na Manutenção ---------- */
+const itensPlanoMarcados = () => $$('#man-plano input:checked').map(i => i.value);
+/* caixas dos itens do plano do caminhão escolhido; refaz quando muda o caminhão ou o plano,
+   mantendo as marcadas (ou marcando as que vierem) */
+function ajustarItensPlano(marcados) {
+  const v = $('#man-veic').value, c = v.startsWith('caminhao:') ? cam(v.split(':')[1]) : null;
+  const itens = (c && c.preventiva) || [], box = $('#man-plano');
+  const sig = JSON.stringify([v, itens.map(i => [i.id, i.nome])]);
+  if (marcados || box.dataset.sig !== sig) {
+    const marcar = new Set(marcados || itensPlanoMarcados());
+    box.innerHTML = itens.map(i => `<label class="check"><input type="checkbox" value="${esc(i.id)}"${marcar.has(i.id) ? ' checked' : ''}><span>${esc(i.nome)}</span></label>`).join('');
+    box.dataset.sig = sig;
+  }
+  $('#man-plano-box').hidden = !itens.length;
 }
 
 /* ---------- avisos no Painel ---------- */

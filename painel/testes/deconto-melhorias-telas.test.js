@@ -214,3 +214,60 @@ teste('aba Preventiva: copiar o plano para os do mesmo tipo junta pelo nome', as
   assert.ok(filtros && filtros.id !== 'pv-f5' && !filtros.ultimaData, 'item novo, sem a última do outro caminhão');
   assert.strictEqual((cams.find(x => x.id === 'cam-pv7').preventiva || []).length, 0, 'outro tipo não muda');
 });
+
+// ---------- Preventiva: a manutenção marca o item ----------
+async function lancarManutencao(p, camId, itemId, km) {
+  await p.evaluate(() => { location.hash = 'manutencao'; });
+  await p.selectOption('#man-veic', 'caminhao:' + camId);
+  await p.waitForSelector(`#man-plano input[value="${itemId}"]`);
+  await p.check(`#man-plano input[value="${itemId}"]`);
+  if (km) await p.fill('#man-km', km);
+  await p.fill('#man-valor', '500');
+  await p.click('#f-man button[type="submit"]');
+  await esperarToast(p, 'Manutenção salva');
+}
+teste('manutenção com o item marcado zera o ciclo; corrigir tirando a marca volta o ciclo', async () => {
+  const ctx = await logado();
+  await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-pv8', 'PVD4D08', { kmInicial: 120000, preventiva: [
+    { id: 'pv-m1', nome: 'Troca de óleo do motor', km: 10000, unidade: 'meses', ultimaData: dia(-60), ultimaKm: 105000 },
+    { id: 'pv-m1b', nome: 'Filtros', km: 20000, unidade: 'meses', ultimaData: dia(-60), ultimaKm: 105000 },
+  ] }));
+  const p = await abrir(ctx, '/frota/');
+  assert.strictEqual((await situacoes(p, 'cam-pv8'))['pv-m1'].nivel, 'vencida', 'antes: passou 5.000 km');
+  await lancarManutencao(p, 'cam-pv8', 'pv-m1', '120.000');
+  const man = (await dados(ctx)).manutencoes.find(m => m.veiculoId === 'cam-pv8');
+  assert.deepStrictEqual(man.planoItens, ['pv-m1']);
+  let s = await situacoes(p, 'cam-pv8');
+  assert.strictEqual(s['pv-m1'].nivel, 'ok');
+  assert.match(semEspaco(s['pv-m1'].partes[0].txt), /faltam 10\.000 km/);
+  assert.strictEqual(s['pv-m1b'].nivel, 'ok', 'o item não marcado continua com a última dele (15.000 de 20.000)');
+  assert.strictEqual(s['pv-m1b'].ultima.data, dia(-60));
+  await p.evaluate(() => { location.hash = 'preventiva'; });
+  await p.selectOption('#fp-cam', 'cam-pv8');
+  await esperarTexto(p, '#t-prev', 'pela manutenção');
+  // corrigir a manutenção tirando a marca
+  await p.evaluate(() => { location.hash = 'manutencao'; });
+  await p.click(`#t-man [data-acao="editar"][data-alvo="manutencoes:${man.id}"]`);
+  assert.ok(await p.isChecked('#man-plano input[value="pv-m1"]'), 'a correção abre com o item marcado');
+  await p.uncheck('#man-plano input[value="pv-m1"]');
+  await p.click('#f-man button[type="submit"]');
+  await esperarToast(p, 'Manutenção salva');
+  assert.deepStrictEqual((await dados(ctx)).manutencoes.find(m => m.id === man.id).planoItens, []);
+  s = await situacoes(p, 'cam-pv8');
+  assert.strictEqual(s['pv-m1'].nivel, 'vencida', 'volta para a última anterior');
+  assert.ok(!(await p.isChecked('#man-plano input[value="pv-m1"]')), 'o formulário limpo não fica marcado');
+});
+
+teste('manutenção marcada sem km recomeça no km do caminhão naquela data', async () => {
+  const ctx = await logado();
+  await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-pv9', 'PVD4D09', { kmInicial: 50000, preventiva: [
+    { id: 'pv-m2', nome: 'Lubrificação e graxa', km: 10000, unidade: 'meses', ultimaData: dia(-100), ultimaKm: 45000 },
+  ] }));
+  await gravar(ctx, 'frota', 'dias', { id: 'dia-pv9', data: dia(-2), caminhaoId: 'cam-pv9', motoristaId: '', kmInicial: 59000, kmFinal: 60000 });
+  const p = await abrir(ctx, '/frota/');
+  assert.strictEqual((await situacoes(p, 'cam-pv9'))['pv-m2'].nivel, 'vencida');
+  await lancarManutencao(p, 'cam-pv9', 'pv-m2', '');
+  const s = (await situacoes(p, 'cam-pv9'))['pv-m2'];
+  assert.strictEqual(s.nivel, 'ok');
+  assert.match(semEspaco(s.partes[0].txt), /faltam 10\.000 km/, 'conta a partir dos 60.000 do caminhão');
+});
