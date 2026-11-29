@@ -29,11 +29,13 @@ jobs:
           node --check painel/servidor/backup.js
           bash -n painel/servidor/instalar-no-servidor.sh
           node --check painel/servidor/estoque.js
+          node --check painel/servidor/checklist.js
 
       - name: Testes do servidor
         run: |
           node --test painel/testes/servidor.test.js painel/testes/estoque-servidor.test.js
           node --test painel/testes/backup-servidor.test.js
+          node --test painel/testes/checklist-servidor.test.js
 
       - name: Montar o pacote
         run: bash painel/servidor/montar-pacote.sh dist

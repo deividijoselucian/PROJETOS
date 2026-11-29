@@ -429,4 +429,18 @@ setInterval(tic, 1000);
 `;
 }
 
-module.exports = { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, MANIFEST_PONTO, SW_PONTO };
+/* Checklist antes da operação (/ponto/checklist): o motorista escolhe o caminhão e responde cada item. */
+function paginaChecklist(estado) {
+  const dados = JSON.stringify(estado).replace(/</g, '\\u003c');
+  return cabecaPonto('Ponto Deconto · Checklist') + `<body>
+${BARRA_PONTO}
+<main class="wrap ponto-wrap"></main>
+<script>
+var C = ${dados};
+</script>
+</body>
+</html>
+`;
+}
+
+module.exports = { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, paginaChecklist, MANIFEST_PONTO, SW_PONTO };

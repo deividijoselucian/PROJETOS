@@ -18,6 +18,8 @@ cp "$AQUI/servidor.js" "$AQUI/sistemas.js" "$AQUI/banco.js" "$AQUI/paginas.js" "
 cp "$AQUI/icones/icone-192.png" "$AQUI/icones/icone-512.png" "$DEST/icones/"
 # Estoque: o cálculo do saldo e a página
 cp "$AQUI/estoque.js" "$DEST/"
+# Checklist antes da operação: as regras (a tela fica em paginas.js)
+cp "$AQUI/checklist.js" "$DEST/"
 cp "$RAIZ/estoque/estoque.html" "$DEST/publico/estoque.html"
 cp "$RAIZ/sistema-carlise/frota.html" "$DEST/publico/frota.html"
 cp "$RAIZ/munck/munck.html" "$DEST/publico/operacao.html"
