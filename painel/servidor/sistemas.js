@@ -24,7 +24,13 @@ module.exports = [
     // As senhas e as sessões do app do ponto ficam fora daqui (data/ponto-senhas.json e ponto-sessoes.json).
     cols: ['funcionarios', 'pontos'], soServidor: ['pontos'],
   },
-  { id: 'financeiro', numero: 4, nome: 'Financeiro', pronto: false, descricao: 'Em desenvolvimento.', cor: '#8A5300', cols: [] },
+  {
+    id: 'financeiro', numero: 4, nome: 'Financeiro', pronto: true,
+    descricao: 'Contas a pagar e a receber, com o que já existe nos outros sistemas entrando sozinho, e o fluxo de caixa do mês por empresa.',
+    pagina: 'financeiro.html', arquivos: true, extras: [], cor: '#8A5300',
+    // as contas automáticas não são guardadas: o servidor calcula (financeiro.js) com o Controle, o DECONTO e o Estoque
+    cols: ['contas'],
+  },
   { id: 'cargas', numero: 5, nome: 'Cargas', pronto: false, descricao: 'Em desenvolvimento.', cor: '#BA2E29', cols: [] },
   { id: 'monitoramento', numero: 6, nome: 'Monitoramento de Frota', pronto: false, descricao: 'Em desenvolvimento.', cor: '#0E7490', cols: [] },
   {

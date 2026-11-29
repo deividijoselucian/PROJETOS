@@ -2,8 +2,12 @@
 /* Testes do Financeiro no servidor. Rodar: node --test painel/testes/financeiro-servidor.test.js
    Primeiro o cálculo (funções puras, sem servidor); depois as rotas e os avisos ao vivo,
    com o servidor num processo filho e pastas temporárias. */
-const { test } = require('node:test');
+const { test, before, after } = require('node:test');
 const assert = require('node:assert');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { calcularFinanceiro, fluxoDoMes, avisoPainel, mexeNoFinanceiro, operacaoRecebida } = require('../servidor/financeiro');
 
 // ---------- cálculo ----------
@@ -203,4 +207,142 @@ test('operacaoRecebida: recebe, desfaz e recusa', () => {
   const torto = operacaoRecebida(reg, { pago: 'sim' }, HOJE);
   assert.strictEqual(torto.status, 400);
   assert.ok(torto.erro);
+});
+
+// ---------- servidor: rotas e avisos ao vivo ----------
+// o node --test pode rodar este arquivo junto do servidor.test.js e do estoque-servidor.test.js: quatro portas depois
+const PORTA = (Number(process.env.PORTA_TESTE_SRV) || 3399) + 4;
+const BASE = `http://127.0.0.1:${PORTA}`;
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'painel-financeiro-'));
+const PUBLICO = path.join(tmp, 'publico');
+fs.mkdirSync(PUBLICO, { recursive: true });
+for (const [arq, txt] of [['frota.html', 'DECONTO'], ['operacao.html', 'Controle de Operação'], ['estoque.html', 'Estoque'], ['rh.html', 'RH'], ['financeiro.html', 'Financeiro']]) fs.writeFileSync(path.join(PUBLICO, arq), `<title>${txt}</title>\n<p>pagina ${txt}</p>`);
+let proc = null, cookie = '';
+before(() => new Promise((ok, falha) => {
+  proc = spawn(process.execPath, [path.join(__dirname, '..', 'servidor', 'servidor.js')], { env: Object.assign({}, process.env, { PORTA: String(PORTA), HOST: '127.0.0.1', PAINEL_SENHA: 'senhaTeste1', PASTA_DADOS: path.join(tmp, 'data'), PASTA_PUBLICO: PUBLICO, PASTA_CARGA: path.join(tmp, 'carga') }), stdio: ['ignore', 'pipe', 'pipe'] });
+  let saida = '';
+  proc.stdout.on('data', async c => {
+    saida += c;
+    if (!saida.includes('Painel Deconto em') || cookie) return;
+    const r = await fetch(BASE + '/api/entrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario: 'admin', senha: 'senhaTeste1' }) });
+    cookie = r.headers.get('set-cookie').split(';')[0];
+    ok();
+  });
+  proc.stderr.on('data', c => { saida += c; });
+  proc.on('exit', code => falha(new Error('servidor saiu: ' + code + '\n' + saida)));
+  setTimeout(() => falha(new Error('servidor não subiu:\n' + saida)), 8000);
+}));
+after(async () => {
+  if (proc) await new Promise(ok => { proc.removeAllListeners('exit'); proc.on('exit', () => ok()); proc.kill('SIGTERM'); });
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+const pedir = (rota, opc = {}) => fetch(BASE + rota, Object.assign({ redirect: 'manual' }, opc, { headers: Object.assign({ cookie }, opc.headers || {}) }));
+const enviar = async (metodo, rota, corpo) => {
+  const r = await pedir(rota, { method: metodo, headers: { 'Content-Type': 'application/json' }, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+  assert.strictEqual(r.status, 200, metodo + ' ' + rota + ': ' + await r.clone().text());
+  return r;
+};
+const contas = async (q = '') => (await pedir('/financeiro/api/contas' + q)).json();
+const esperar = ms => new Promise(r => setTimeout(r, ms));
+async function ouvir(rota) {
+  const ctl = new AbortController();
+  const r = await fetch(BASE + rota, { headers: { cookie }, signal: ctl.signal });
+  const leitor = r.body.getReader();
+  let txt = '';
+  const lido = (async () => { try { for (;;) { const { value, done } = await leitor.read(); if (done) break; txt += Buffer.from(value).toString(); } } catch (e) { /* fechado daqui */ } })();
+  return { fim: async () => { await esperar(300); ctl.abort(); await lido; return txt; } };
+}
+const hojeSP = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+const diasAte = n => { const d = new Date(hojeSP() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+test('sem login: página, contas, receber e backup do Financeiro não abrem', async () => {
+  const r = await fetch(BASE + '/financeiro/', { redirect: 'manual' });
+  assert.strictEqual(r.status, 302);
+  assert.strictEqual(r.headers.get('location'), '/entrar');
+  assert.strictEqual((await fetch(BASE + '/financeiro/api/contas')).status, 401);
+  assert.strictEqual((await fetch(BASE + '/financeiro/api/receber/op-1', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"pago":true}' })).status, 401);
+  assert.strictEqual((await fetch(BASE + '/financeiro/api/backup')).status, 401);
+  assert.strictEqual((await fetch(BASE + '/financeiro/api/dados')).status, 401);
+});
+
+test('contas juntam o lançado com Controle, DECONTO e Estoque; o fluxo filtra mês e empresa', async () => {
+  await enviar('PUT', '/frota/api/dados/caminhoes/cam-1', { placa: 'ABC1D23', empresa: D });
+  await enviar('PUT', '/frota/api/dados/abastecimentos/ab-1', { data: '2026-11-03', caminhaoId: 'cam-1', litros: 140, valor: 800, posto: 'Posto Trevo' });
+  await enviar('PUT', '/operacao/api/dados/km/op-f', { data: '2026-11-15', caminhaoId: 'cam-1', cliente: 'Alfa', valor: 2000, pago: false });
+  await enviar('PUT', '/estoque/api/dados/movimentos/mv-1', { tipo: 'entrada', materialId: 'x', data: '2026-11-03', qtd: 10, valorUnit: 40 });
+  await enviar('PUT', '/financeiro/api/dados/contas/aluguel', { tipo: 'pagar', descricao: 'Aluguel', empresa: D, valor: 1500, vencimento: '2026-11-25', situacao: 'aberta' });
+  const d = await contas('?mes=2026-11&empresa=' + encodeURIComponent(D));
+  assert.match(d.hoje, /^\d{4}-\d{2}-\d{2}$/);
+  for (const id of ['aluguel', 'auto:frota:abastecimentos:ab-1', 'auto:operacao:km:op-f', 'auto:estoque:movimentos:mv-1']) assert.ok(d.contas.some(c => c.id === id), id);
+  assert.deepStrictEqual(d.fluxo.totais, { entradas: 0, saidas: 800, entradasPrev: 2000, saidasPrev: 1500, saldo: -300 });
+  assert.deepStrictEqual(d.empresas, [D, 'Sem empresa']);
+  assert.strictEqual((await contas('?mes=2026-11')).fluxo.totais.saidas, 1200);
+  const sem = await contas('?mes=xx');
+  assert.deepStrictEqual([sem.fluxo.mes, sem.fluxo.empresa], [sem.hoje.slice(0, 7), '']);
+});
+
+test('receber uma operação grava pago no Controle e avisa ao vivo; desfazer volta', async () => {
+  await enviar('PUT', '/operacao/api/dados/km/op-1', { data: '2026-11-15', caminhaoId: 'cam-1', cliente: 'Construtora Alfa', valor: 1500, pago: false });
+  const o = await ouvir('/operacao/api/eventos'), f = await ouvir('/financeiro/api/eventos');
+  await enviar('POST', '/financeiro/api/receber/op-1', { pago: true, data: '2026-11-21' });
+  const km = async () => (await (await pedir('/operacao/api/dados')).json()).km.find(k => k.id === 'op-1');
+  const k = await km();
+  assert.deepStrictEqual([k.pago, k.recebidoEm, k.cliente, k.valor], [true, '2026-11-21', 'Construtora Alfa', 1500]);
+  assert.match(await o.fim(), /"pago":true/);
+  assert.match(await f.fim(), /"tipo":"financeiro"/);
+  const conta = async () => (await contas()).contas.find(c => c.id === 'auto:operacao:km:op-1');
+  let c = await conta();
+  assert.deepStrictEqual([c.situacao, c.pagoEm, c.valorPago], ['paga', '2026-11-21', 1500]);
+  await enviar('POST', '/financeiro/api/receber/op-1', { pago: false });
+  const desfeito = await km();
+  assert.strictEqual(desfeito.pago, false);
+  assert.ok(!('recebidoEm' in desfeito));
+  c = await conta();
+  assert.deepStrictEqual([c.situacao, c.pagoEm], ['aberta', '']);
+  // recusas: sem valor, que não existe, data errada, sem JSON
+  await enviar('PUT', '/operacao/api/dados/km/op-sem', { data: '2026-11-15', caminhaoId: 'cam-1', cliente: 'X', valor: null, pago: false });
+  const post = (id, corpo) => pedir('/financeiro/api/receber/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+  assert.strictEqual((await post('op-sem', { pago: true })).status, 400);
+  assert.strictEqual((await post('nao-existe', { pago: true })).status, 404);
+  const ruim = await post('op-1', { pago: true, data: '31/11/2026' });
+  assert.strictEqual(ruim.status, 400);
+  assert.match((await ruim.json()).erro, /data/);
+  assert.strictEqual((await pedir('/financeiro/api/receber/op-1', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: 'x' })).status, 415);
+  assert.strictEqual((await km()).pago, false, 'nada mudou com as recusas');
+});
+
+test('gravar no Estoque avisa o Financeiro; km do dia no DECONTO não', async () => {
+  let f = await ouvir('/financeiro/api/eventos');
+  await enviar('PUT', '/estoque/api/dados/movimentos/mv-2', { tipo: 'entrada', materialId: 'x', data: '2026-11-04', qtd: 1, valorUnit: 10 });
+  assert.match(await f.fim(), /"tipo":"financeiro"/);
+  f = await ouvir('/financeiro/api/eventos');
+  await enviar('PUT', '/frota/api/dados/dias/dia-1', { data: '2026-11-05', caminhaoId: 'cam-1', kmInicial: 1, kmFinal: 2 });
+  assert.doesNotMatch(await f.fim(), /"tipo":"financeiro"/);
+});
+
+test('backup do Financeiro sai com o PDF anexado', async () => {
+  const PDF = Buffer.from('%PDF-1.4\n% boleto do teste\n%%EOF\n');
+  const up = await pedir('/financeiro/api/arquivos', { method: 'POST', headers: { 'Content-Type': 'application/pdf', 'X-Nome-Arquivo': encodeURIComponent('boleto março.pdf') }, body: PDF });
+  assert.strictEqual(up.status, 200);
+  const arquivo = await up.json();
+  await enviar('PUT', '/financeiro/api/dados/contas/c-boleto', { tipo: 'pagar', descricao: 'Boleto', valor: 99.9, vencimento: '2026-12-10', situacao: 'aberta', arquivo });
+  const r = await pedir('/financeiro/api/backup');
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.headers.get('content-disposition'), `attachment; filename="backup-financeiro-${hojeSP()}.json"`);
+  const b = await r.json();
+  assert.strictEqual(b.app, 'financeiro');
+  assert.ok(b.dados.contas.some(c => c.id === 'c-boleto'));
+  assert.strictEqual(b.arquivos[arquivo.id].nome, 'boleto março.pdf');
+  assert.ok(Buffer.from(b.arquivos[arquivo.id].dados, 'base64').equals(PDF), 'os mesmos bytes do PDF');
+});
+
+test('Painel: cartão do Financeiro abre e mostra as contas vencendo', async () => {
+  await enviar('PUT', '/financeiro/api/dados/contas/c-vencida', { tipo: 'pagar', descricao: 'Luz', valor: 300, vencimento: diasAte(-3), situacao: 'aberta' });
+  await enviar('PUT', '/financeiro/api/dados/contas/c-hoje', { tipo: 'receber', descricao: 'Frete', valor: 900, vencimento: diasAte(0), situacao: 'aberta' });
+  const html = await (await pedir('/')).text();
+  const cartao = html.match(/<a class="cartao" href="\/financeiro\/"[\s\S]*?<\/a>/);
+  assert.ok(cartao, 'o cartão do Financeiro abre');
+  assert.match(cartao[0], /class="aviso"[^>]*>[^<]*contas? vencidas?[^<]*1 vence hoje/);
+  assert.ok(!/class="aviso"/.test(html.replace(cartao[0], '')), 'o aviso só no cartão do Financeiro');
+  assert.match(await (await pedir('/financeiro/')).text(), /window\.PAINEL = \{[^<]*"sistema":"financeiro"/);
 });

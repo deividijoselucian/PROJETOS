@@ -146,7 +146,7 @@ test('/frota sem barra vai para /frota/ e a página traz window.PAINEL', async (
   assert.match(html, /pagina da frota/);
 });
 test('sistema em desenvolvimento ou desconhecido dá 404', async () => {
-  assert.strictEqual((await pedir('/financeiro/')).status, 404);
+  assert.strictEqual((await pedir('/cargas/')).status, 404);
   assert.strictEqual((await pedir('/xyz/')).status, 404);
 });
 test('o Controle não tem mais mapa', async () => {
