@@ -34,4 +34,11 @@ module.exports = [
     // o saldo não é guardado: o servidor calcula (estoque.js) com o Abastecimento e as Manutenções dos outros
     cols: ['materiais', 'movimentos'],
   },
+  {
+    id: 'relatorios', numero: 8, nome: 'Relatórios', pronto: true,
+    descricao: 'Índices do mês por empresa e por caminhão: km, combustível, manutenção, custo por km, operações e resultado.',
+    pagina: 'relatorios.html', arquivos: false, extras: [], cor: '#9D174D',
+    // só uma página, só para o admin (mostra faturado e custos); as contas usam os dados do DECONTO e do Controle
+    cols: [], soAdmin: true,
+  },
 ];

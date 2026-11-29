@@ -9,6 +9,7 @@ on:
       - "rh/rh.html"
       - ".github/workflows/painel-deconto.yml"
       - "estoque/estoque.html"
+      - "relatorios/relatorios.html"
   workflow_dispatch:
 
 permissions:
@@ -34,6 +35,7 @@ jobs:
         run: |
           node --test painel/testes/servidor.test.js painel/testes/estoque-servidor.test.js
           node --test painel/testes/backup-servidor.test.js
+          node --test painel/testes/relatorios-servidor.test.js
 
       - name: Montar o pacote
         run: bash painel/servidor/montar-pacote.sh dist

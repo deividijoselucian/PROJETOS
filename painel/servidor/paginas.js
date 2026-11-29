@@ -96,7 +96,7 @@ document.getElementById('f').addEventListener('submit', async e => {
 }
 
 function paginaInicial(u, sistemas) {
-  const cartoes = sistemas.map(s => s.pronto
+  const cartoes = sistemas.filter(s => !s.soAdmin || u.admin).map(s => s.pronto
     ? `<a class="cartao" href="/${esc(s.id)}/" style="--cor:${esc(s.cor)}"><span class="num">Sistema ${s.numero}</span><h2>${esc(s.nome)}</h2><p>${esc(s.descricao)}</p><span class="abrir">Abrir →</span></a>`
     : `<div class="cartao breve" style="--cor:${esc(s.cor)}" aria-disabled="true"><span class="num">Sistema ${s.numero}</span><h2>${esc(s.nome)}</h2><p>Em desenvolvimento.</p><span class="abrir">Em breve</span></div>`).join('\n    ');
   return cabeca('Painel Deconto') + `<body>
