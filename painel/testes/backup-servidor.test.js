@@ -52,7 +52,6 @@ fs.writeFileSync(path.join(DADOS, 'operacao.json'), JSON.stringify({ caminhoes: 
 fs.writeFileSync(path.join(DADOS, 'rh.json'), JSON.stringify({
   funcionarios: mapa([{ id: 'f-1', nome: 'Ana', cpf: '00000000191', salario: 3200, senhaHash: 'SEGREDO-1', senhaSal: 'SEGREDO-2', hash: 'SEGREDO-3', sal: 'SEGREDO-4', senha: 'SEGREDO-5', acesso: { senhaInicial: 'SEGREDO-6', tokens: ['SEGREDO-7'] } }]),
   pontos: mapa([{ id: 'pt-1', funcionarioId: 'f-1', tipo: 'entrada', data: '2026-11-27', hora: '07:30', foto: { id: ARQ_FOTO, nome: 'ponto.jpg', tipo: 'image/jpeg', tamanho: FOTO.length, onde: 'servidor' }, origem: 'celular' }]),
-  links: mapa([{ id: 'f-1', token: 'SEGREDO-8', criadoEm: '2026-11-01T10:00:00.000Z' }]),
 }));
 guardarArquivo('rh', ARQ_FOTO, FOTO, 'ponto.jpg', 'image/jpeg');
 const SEGREDOS = ['SEGREDO-1', 'SEGREDO-2', 'SEGREDO-3', 'SEGREDO-4', 'SEGREDO-5', 'SEGREDO-6', 'SEGREDO-7', 'SEGREDO-8', ...USUARIOS.flatMap(u => [u.hash, u.sal])];
@@ -138,7 +137,7 @@ test('backup do RH: a foto do ponto vai junto, nenhuma senha nem hash, e o resto
   const c = JSON.parse(txt);
   assert.strictEqual(c.app, 'rh');
   assert.deepStrictEqual(c.dados.funcionarios, [{ id: 'f-1', nome: 'Ana', cpf: '00000000191', salario: 3200, acesso: {} }]);
-  assert.deepStrictEqual(c.dados.links, [{ id: 'f-1', criadoEm: '2026-11-01T10:00:00.000Z' }]);
+  assert.strictEqual(c.dados.links, undefined, 'o link pessoal saiu (app do ponto)');
   assert.strictEqual(c.dados.pontos[0].foto.id, ARQ_FOTO);
   assert.ok(Buffer.from(c.arquivos[ARQ_FOTO].dados, 'base64').equals(FOTO), 'os bytes da foto são os do disco');
   semSenhas((await baixar('frota')).txt, 'backup do DECONTO');
@@ -243,7 +242,7 @@ test('backup geral: zip que abre, com um .json por sistema e o LEIA-ME.txt', asy
   assert.ok(leia.includes(`${d}/${m}/${a}`), 'LEIA-ME com a data');
   assert.ok(leia.includes('frota.json: DECONTO, 3 registros e 1 arquivo'), leia);
   assert.ok(leia.includes('operacao.json: Controle de Operação, 1 registro e 0 arquivos'), leia);
-  assert.ok(leia.includes('rh.json: RH, 3 registros e 1 arquivo'), leia);
+  assert.ok(leia.includes('rh.json: RH, 2 registros e 1 arquivo'), leia);
   for (const s of SEGREDOS) assert.ok(!buf.includes(s) && !leia.includes(s), 'o zip não tem ' + s.slice(0, 12));
   // um leitor de zip de verdade, se a máquina tiver
   const arq = path.join(tmp, 'geral.zip');
