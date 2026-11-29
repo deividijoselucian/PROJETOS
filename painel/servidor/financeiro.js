@@ -1,0 +1,176 @@
+'use strict';
+/* Financeiro: contas a pagar e a receber. As lançadas ficam em financeiro.contas; as que entram
+   sozinhas são calculadas na hora a partir dos outros sistemas, nada é copiado:
+   - a receber: operações do Controle (km) com valor; "pago" e "recebidoEm" vêm da própria operação;
+   - a pagar, já pagas na data: manutenções do DECONTO e do Controle (sem as peças do estoque, cujo
+     dinheiro saiu na compra), abastecimentos no posto do DECONTO (o do tanque foi pago na compra)
+     e compras do Estoque.
+   Despesa automática marcada "a prazo": registro em financeiro.contas com o mesmo id
+   (auto:<sistema>:<col>:<id>) e "origem"; o valor continua vindo da origem. */
+
+// os dados vêm das páginas: número que não é número e data que não é data ficam de fora, sem erro
+const numero = v => { const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN; return Number.isFinite(n) ? n : null; };
+const positivo = v => { const n = numero(v); return n != null && n > 0 ? n : null; };
+const dataOk = s => { if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; const d = new Date(s + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === s; };
+const lista = x => (Array.isArray(x) ? x.filter(o => o && typeof o === 'object') : []);
+const texto = v => (typeof v === 'string' ? v.trim() : '');
+const temId = r => typeof r.id === 'string' && r.id !== '';
+const centavos = n => Math.round(n * 100);
+const r2 = n => Math.round(n * 100) / 100;
+function maisDias(data, n) { const d = new Date(data + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+
+const SEM_EMPRESA = 'Sem empresa';
+const CATEGORIA_DO_ESTOQUE = { 'Combustível': 'Combustível', EPI: 'Outros', Outros: 'Outros' }; // o resto é peça
+const LINK = { 'operacao:km': '/operacao/#operacao', 'operacao:manutencoes': '/operacao/#manutencao', 'frota:manutencoes': '/frota/#manutencao', 'frota:abastecimentos': '/frota/#abastecer', 'estoque:movimentos': '/estoque/' };
+
+// situação, data e valor pagos e o prazo (só das abertas): o mesmo para lançadas e automáticas
+function fechar(c, hoje) {
+  if (c.situacao === 'paga') {
+    const vp = numero(c.valorPago);
+    c.pagoEm = dataOk(c.pagoEm) ? c.pagoEm : c.vencimento;
+    c.valorPago = vp != null && vp >= 0 ? r2(vp) : c.valor;
+  } else {
+    if (c.situacao !== 'cancelada') c.situacao = 'aberta';
+    c.pagoEm = '';
+    c.valorPago = null;
+  }
+  c.prazo = c.situacao !== 'aberta' ? '' : c.vencimento < hoje ? 'vencida' : c.vencimento === hoje ? 'hoje' : c.vencimento <= maisDias(hoje, 7) ? 'semana' : '';
+  return c;
+}
+
+function calcularFinanceiro(dados, hoje) {
+  const fin = dados.financeiro || {}, fr = dados.frota || {}, op = dados.operacao || {}, est = dados.estoque || {};
+  const cams = lista(fr.caminhoes), semis = lista(fr.semirreboques);
+  const camPorId = new Map(cams.map(c => [c.id, c])), semiPorId = new Map(semis.map(s => [s.id, s]));
+  const camPorPlaca = new Map(cams.filter(c => c.placa).map(c => [c.placa, c]));
+  const camOper = new Map(lista(op.caminhoes).map(c => [c.id, c]));
+  // Controle: o mesmo id do DECONTO (os caminhões vieram de lá); senão, pela placa
+  const doControle = id => camPorId.get(id) || camPorPlaca.get((camOper.get(id) || {}).placa) || camOper.get(id);
+  const empresaDe = v => texto(v && v.empresa) || SEM_EMPRESA;
+  const placa = v => texto(v && v.placa);
+  const obras = new Map(lista(op.obras).map(o => [o.id, o]));
+  const mats = new Map(lista(est.materiais).map(m => [m.id, m]));
+  const registros = lista(fin.contas).filter(temId);
+  const aPrazo = new Map(registros.filter(c => typeof c.origem === 'string').map(c => [c.origem, c]));
+  const contas = [];
+
+  for (const c of registros) {
+    if (c.origem != null) continue;
+    const valor = positivo(c.valor);
+    if (!['pagar', 'receber'].includes(c.tipo) || valor == null || !dataOk(c.vencimento)) continue;
+    contas.push(fechar(Object.assign({}, c, {
+      descricao: texto(c.descricao), empresa: texto(c.empresa) || SEM_EMPRESA, categoria: texto(c.categoria), pessoa: texto(c.pessoa),
+      valor: r2(valor), forma: texto(c.forma), obs: texto(c.obs), origem: null, aPrazo: false,
+    }), hoje));
+  }
+
+  const auto = (sistema, col, reg, c) => {
+    const chave = `${sistema}:${col}:${reg.id}`, sobre = c.tipo === 'pagar' ? aPrazo.get(chave) : null;
+    Object.assign(c, { id: 'auto:' + chave, origem: { sistema, col, id: reg.id, link: LINK[sistema + ':' + col] }, valor: r2(c.valor), vencimento: reg.data, forma: '', obs: '', aPrazo: false });
+    if (sobre && dataOk(sobre.vencimento)) {
+      Object.assign(c, { vencimento: sobre.vencimento, situacao: sobre.situacao === 'paga' ? 'paga' : 'aberta', pagoEm: sobre.pagoEm, valorPago: sobre.valorPago, forma: texto(sobre.forma), aPrazo: true });
+    }
+    contas.push(fechar(c, hoje));
+  };
+  const valido = reg => temId(reg) && dataOk(reg.data);
+  // despesa automática: já paga na data, com o valor da origem
+  const paga = (valor, extra) => Object.assign({ tipo: 'pagar', valor, situacao: 'paga', valorPago: valor }, extra);
+
+  for (const k of lista(op.km).filter(valido)) {
+    const valor = positivo(k.valor);
+    if (valor == null) continue;
+    const cliente = texto(k.cliente) || texto((obras.get(k.obraId) || {}).nome);
+    const rota = [texto(k.destinoA), texto(k.destinoB)].filter(Boolean).join(' → ');
+    auto('operacao', 'km', k, {
+      tipo: 'receber', valor, descricao: ['Operação', cliente, rota, placa(doControle(k.caminhaoId))].filter(Boolean).join(' · '),
+      empresa: empresaDe(doControle(k.caminhaoId)), categoria: 'Serviços', pessoa: cliente,
+      situacao: k.pago === true ? 'paga' : 'aberta', pagoEm: k.recebidoEm, valorPago: valor,
+    });
+  }
+  // o que custaram as peças do estoque já saiu do caixa na compra
+  const semPecasDoEstoque = m => {
+    const valor = numero(m.valor);
+    if (valor == null) return null;
+    const pecas = lista(m.pecas).filter(p => p.origem === 'estoque').reduce((t, p) => t + centavos((positivo(p.qtd) || 0) * (numero(p.preco) || 0)), 0);
+    const c = centavos(valor) - pecas;
+    return c > 0 ? c / 100 : null;
+  };
+  const manutencao = (sistema, m, veiculo) => {
+    const valor = semPecasDoEstoque(m);
+    if (valor != null) auto(sistema, 'manutencoes', m, paga(valor, { descricao: ['Manutenção', texto(m.tipo), placa(veiculo)].filter(Boolean).join(' · '), empresa: empresaDe(veiculo), categoria: 'Manutenção', pessoa: texto(m.oficina), pagoEm: m.data }));
+  };
+  for (const m of lista(fr.manutencoes).filter(valido)) manutencao('frota', m, m.veiculoTipo === 'semirreboque' ? semiPorId.get(m.veiculoId) : camPorId.get(m.veiculoId));
+  for (const m of lista(op.manutencoes).filter(valido)) manutencao('operacao', m, doControle(m.caminhaoId));
+  for (const a of lista(fr.abastecimentos).filter(valido)) {
+    const valor = positivo(a.valor), cam = camPorId.get(a.caminhaoId);
+    if (a.tanqueId || valor == null) continue;
+    auto('frota', 'abastecimentos', a, paga(valor, { descricao: ['Abastecimento', placa(cam), texto(a.combustivel)].filter(Boolean).join(' · '), empresa: empresaDe(cam), categoria: 'Combustível', pessoa: texto(a.posto), pagoEm: a.data }));
+  }
+  for (const x of lista(est.movimentos).filter(valido)) {
+    const q = positivo(x.qtd), vu = positivo(x.valorUnit), mat = mats.get(x.materialId) || {};
+    if (x.tipo !== 'entrada' || q == null || vu == null) continue;
+    auto('estoque', 'movimentos', x, paga(q * vu, {
+      descricao: ['Compra', texto(mat.nome) || 'no Estoque', texto(x.nota) ? 'nota ' + texto(x.nota) : ''].filter(Boolean).join(' · '),
+      empresa: SEM_EMPRESA, categoria: CATEGORIA_DO_ESTOQUE[mat.categoria] || 'Peças', pessoa: texto(x.fornecedor), pagoEm: x.data,
+    }));
+  }
+
+  const nomes = new Set([...contas.map(c => c.empresa), ...[...cams, ...semis].map(v => texto(v.empresa)).filter(Boolean)]);
+  const empresas = [...nomes].filter(n => n !== SEM_EMPRESA).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  if (nomes.has(SEM_EMPRESA)) empresas.push(SEM_EMPRESA);
+  contas.sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.id.localeCompare(b.id));
+  return { hoje, contas, empresas };
+}
+
+/* Fluxo de caixa do mês: a conta paga entra no dia em que foi paga, com o valor pago (realizado);
+   a aberta, no vencimento, com o valor (previsto); a cancelada não entra. O saldo acumulado começa
+   em 0 no mês e soma o realizado e o previsto. empresa '' = todas. */
+function fluxoDoMes(contas, mes, empresa) {
+  const porDia = new Map();
+  for (const c of contas) {
+    if (c.situacao === 'cancelada' || (empresa && c.empresa !== empresa)) continue;
+    const pago = c.situacao === 'paga', data = pago ? c.pagoEm : c.vencimento;
+    if (!data || data.slice(0, 7) !== mes) continue;
+    if (!porDia.has(data)) porDia.set(data, { data, entradas: 0, saidas: 0, entradasPrev: 0, saidasPrev: 0 });
+    porDia.get(data)[(c.tipo === 'receber' ? 'entradas' : 'saidas') + (pago ? '' : 'Prev')] += centavos(pago ? c.valorPago : c.valor);
+  }
+  const tot = { entradas: 0, saidas: 0, entradasPrev: 0, saidasPrev: 0 };
+  let saldo = 0;
+  const emReais = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? v / 100 : v]));
+  const dias = [...porDia.values()].sort((a, b) => a.data.localeCompare(b.data)).map(d => {
+    for (const k in tot) tot[k] += d[k];
+    saldo += d.entradas + d.entradasPrev - d.saidas - d.saidasPrev;
+    return emReais(Object.assign({}, d, { saldo }));
+  });
+  return { mes, empresa, dias, totais: emReais(Object.assign(tot, { saldo })) };
+}
+
+// "2 contas vencidas · 1 vence hoje · 3 nos próximos 7 dias" (só o que tem)
+function avisoPainel(contas) {
+  const [v, h, s] = ['vencida', 'hoje', 'semana'].map(p => contas.filter(c => c.prazo === p).length);
+  return [v && `${v} ${v === 1 ? 'conta vencida' : 'contas vencidas'}`, h && `${h} ${h === 1 ? 'vence' : 'vencem'} hoje`, s && `${s} nos próximos 7 dias`].filter(Boolean).join(' · ');
+}
+
+// gravações dos outros sistemas que mudam as contas (as do próprio Financeiro já chegam a quem ouve)
+const MEXE_NO_FINANCEIRO = { frota: ['abastecimentos', 'manutencoes', 'caminhoes', 'semirreboques'], operacao: ['km', 'manutencoes', 'caminhoes', 'obras'], estoque: ['movimentos', 'materiais'] };
+function mexeNoFinanceiro(sisId, msg) {
+  const cols = MEXE_NO_FINANCEIRO[sisId];
+  return !!cols && !!msg && (msg.tipo === 'lote' ? lista(msg.ops) : [msg]).some(o => cols.includes(o.col));
+}
+
+/* "Receber" uma operação do Controle pelo Financeiro: grava pago (e a data) na própria operação,
+   para não haver duas verdades. Desfazer tira a data. Devolve { obj } ou { status, erro }. */
+function operacaoRecebida(reg, corpo, hoje) {
+  const c = corpo || {};
+  if (!reg) return { status: 404, erro: 'Operação não encontrada.' };
+  if (positivo(reg.valor) == null) return { status: 400, erro: 'Essa operação não tem valor para receber.' };
+  if (typeof c.pago !== 'boolean') return { status: 400, erro: 'Diga se a operação foi recebida.' };
+  const obj = Object.assign({}, reg, { pago: c.pago });
+  if (!c.pago) { delete obj.recebidoEm; return { obj }; }
+  const data = c.data == null || c.data === '' ? hoje : c.data;
+  if (!dataOk(data)) return { status: 400, erro: 'Confira a data do recebimento.' };
+  obj.recebidoEm = data;
+  return { obj };
+}
+
+module.exports = { calcularFinanceiro, fluxoDoMes, avisoPainel, mexeNoFinanceiro, operacaoRecebida };
