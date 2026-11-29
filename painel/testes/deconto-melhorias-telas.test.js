@@ -150,3 +150,67 @@ teste('preventiva: sem o Controle sobram km e data', async () => {
   assert.strictEqual(s['pv-g'].nivel, 'ok', '5.000 de 10.000 km e 1 de 12 meses');
   assert.strictEqual(s['pv-h'].nivel, 'sem', 'só de horas: sem como medir');
 });
+
+// ---------- Preventiva: aba e avisos ----------
+teste('aba Preventiva: cadastra item, mostra a situação e avisa no Painel; editar o caminhão mantém o plano', async () => {
+  const ctx = await logado();
+  await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-pv4', 'PVB2B04', { kmInicial: 89500 }));
+  const p = await abrir(ctx, '/frota/#preventiva');
+  await p.selectOption('#pv-cam', 'cam-pv4');
+  await p.fill('#pv-nome', 'Troca de óleo do motor');
+  await p.fill('#pv-km', '10.000');
+  await p.fill('#pv-ultima', dia(-10));
+  await p.fill('#pv-ultima-km', '80.000');
+  await p.click('#f-pv button[type="submit"]');
+  await esperarToast(p, 'salvo');
+  const c = (await dados(ctx)).caminhoes.find(x => x.id === 'cam-pv4');
+  assert.strictEqual(c.preventiva.length, 1);
+  assert.deepStrictEqual([c.preventiva[0].nome, c.preventiva[0].km, c.preventiva[0].ultimaData, c.preventiva[0].ultimaKm], ['Troca de óleo do motor', 10000, dia(-10), 80000]);
+  await esperarTexto(p, '#t-pv-itens', 'Troca de óleo do motor');
+  await esperarTexto(p, '#t-prev', 'faltam 500 km');
+  assert.match(semEspaco(await p.textContent('#t-prev')), /PVB2B04.*Troca de óleo do motor.*Em breve/);
+  // no Painel de avisos
+  await p.evaluate(() => { location.hash = 'painel'; });
+  await esperarTexto(p, '#alertas', 'Troca de óleo do motor do PVB2B04: faltam 500 km');
+  // editar o caminhão na aba Frota não apaga o plano
+  await p.evaluate(() => { location.hash = 'frota'; });
+  await p.click('#t-cam [data-acao="editar"][data-alvo="caminhoes:cam-pv4"]');
+  await p.fill('#cam-modelo', 'Atego 2426');
+  await p.click('#f-cam button[type="submit"]');
+  await esperarToast(p, 'salvo');
+  const c2 = (await dados(ctx)).caminhoes.find(x => x.id === 'cam-pv4');
+  assert.strictEqual(c2.modelo, 'Atego 2426');
+  assert.strictEqual((c2.preventiva || []).length, 1, 'o plano continua no caminhão');
+  // apagar o item pede confirmação
+  await p.evaluate(() => { location.hash = 'preventiva'; });
+  await p.selectOption('#pv-cam', 'cam-pv4');
+  await p.click('#t-pv-itens [data-acao="pv-apagar"]');
+  await p.click('#t-pv-itens [data-acao="pv-apagar-sim"]');
+  await esperarToast(p, 'Apagado');
+  assert.strictEqual(((await dados(ctx)).caminhoes.find(x => x.id === 'cam-pv4').preventiva || []).length, 0);
+});
+
+teste('aba Preventiva: copiar o plano para os do mesmo tipo junta pelo nome', async () => {
+  const ctx = await logado();
+  await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-pv5', 'PVC3C05', { tipo: 'Bitruck', kmInicial: 1000, preventiva: [
+    { id: 'pv-o5', nome: 'Troca de óleo do motor', km: 10000, prazo: 6, unidade: 'meses', horas: null, ultimaData: dia(-1), ultimaKm: 1000 },
+    { id: 'pv-f5', nome: 'Filtros', km: 20000, prazo: null, unidade: 'meses', horas: null, ultimaData: dia(-1), ultimaKm: 1000 },
+  ] }));
+  await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-pv6', 'PVC3C06', { tipo: 'Bitruck', kmInicial: 1000, preventiva: [
+    { id: 'pv-x', nome: 'troca de óleo do motor ', km: 5000, prazo: null, unidade: 'meses', horas: null, ultimaData: dia(-3), ultimaKm: 900 },
+  ] }));
+  await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-pv7', 'PVC3C07', { tipo: 'Toco', kmInicial: 1000 }));
+  const p = await abrir(ctx, '/frota/#preventiva');
+  await p.selectOption('#pv-cam', 'cam-pv5');
+  await esperarTexto(p, '#pv-copiar-box', 'Bitruck');
+  await p.click('[data-acao="pv-copiar"]');
+  await esperarToast(p, 'copiado');
+  const cams = (await dados(ctx)).caminhoes;
+  const seis = cams.find(x => x.id === 'cam-pv6').preventiva;
+  assert.strictEqual(seis.length, 2);
+  const oleo = seis.find(i => i.id === 'pv-x');
+  assert.deepStrictEqual([oleo.km, oleo.prazo, oleo.ultimaData, oleo.ultimaKm], [10000, 6, dia(-3), 900], 'mesmo item: intervalos novos, a última dele');
+  const filtros = seis.find(i => i.nome === 'Filtros');
+  assert.ok(filtros && filtros.id !== 'pv-f5' && !filtros.ultimaData, 'item novo, sem a última do outro caminhão');
+  assert.strictEqual((cams.find(x => x.id === 'cam-pv7').preventiva || []).length, 0, 'outro tipo não muda');
+});
