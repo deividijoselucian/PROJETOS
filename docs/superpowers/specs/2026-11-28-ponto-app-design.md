@@ -36,3 +36,6 @@ do mês. "Controle interno de ponto".
 - App de GPS falso no celular ainda pode enganar a localização; a foto e a precisão ajudam o RH a
   desconfiar. Bloquear isso de verdade só com app nativo (Play Store/App Store), fora desta fase.
 - Precisa de https (já tem).
+
+## Decisão do dono (2026-11-29)
+Bloqueio por IP fica em **5 senhas erradas seguidas → 15 minutos** (o revisor sugeriu 30 por causa do Wi-Fi da empresa, onde todos saem pelo mesmo IP; o dono preferiu manter 5). Quem já está logado não é afetado.
