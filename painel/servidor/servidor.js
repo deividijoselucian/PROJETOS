@@ -15,6 +15,7 @@ const { criarBanco, criarArquivos, importarCarga, lerJSON, gravarJSON, TIPOS_ARQ
 const { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, paginaChecklist, MANIFEST_PONTO, SW_PONTO } = require('./paginas');
 const backup = require('./backup');
 const checklist = require('./checklist');
+const jornada = require('./jornada');
 
 const PASTA = __dirname;
 lerEnv(path.join(PASTA, '.env'));
@@ -230,32 +231,38 @@ function noFuso(d) {
 }
 const dataOk = s => { const d = new Date(String(s) + 'T00:00:00Z'); return /^\d{4}-\d{2}-\d{2}$/.test(String(s)) && !isNaN(d) && d.toISOString().slice(0, 10) === s; };
 const horaOk = s => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(s));
-const idPonto = () => 'pt-' + crypto.randomBytes(12).toString('hex');
+const idPonto = (pre = 'pt-') => pre + crypto.randomBytes(12).toString('hex');
+// o que o RH corrige: o ponto (entrada ou saída) e a marcação da jornada (a situação)
+const CORRIGE = {
+  pontos: { pre: 'pt-', campo: 'tipo', ok: v => v === 'entrada' || v === 'saida', erro: 'Confira se é entrada ou saída, a data e a hora.' },
+  marcacoes: { pre: 'mc-', campo: 'situacao', ok: v => Object.hasOwn(jornada.SITUACOES, String(v)), erro: 'Confira a situação, a data e a hora.' },
+};
 /* Correção ou inclusão feita pelo RH: o original não muda; o registro novo aponta para ele (substitui)
-   e guarda a justificativa, quem fez e quando. Devolve { ponto } ou { status, erro }. */
-function correcaoDoRH(banco, corpo, u) {
+   e guarda a justificativa, quem fez e quando. Devolve { registro } ou { status, erro }. */
+function correcaoDoRH(banco, col, corpo, u) {
+  const c = CORRIGE[col];
   const justificativa = String(corpo.justificativa || '').trim().slice(0, 500);
   if (!justificativa) return { status: 400, erro: 'Escreva a justificativa.' };
   let alvo = null;
   if (corpo.substitui != null) {
-    alvo = banco.pegar('pontos', String(corpo.substitui));
+    alvo = banco.pegar(col, String(corpo.substitui));
     if (!alvo) return { status: 404, erro: 'Registro não encontrado.' };
-    if (banco.lista('pontos').some(p => p.substitui === alvo.id)) return { status: 409, erro: 'Esse registro já foi corrigido. Corrija o registro mais novo.' };
+    if (banco.lista(col).some(p => p.substitui === alvo.id)) return { status: 409, erro: 'Esse registro já foi corrigido. Corrija o registro mais novo.' };
   }
   const funcionarioId = alvo ? alvo.funcionarioId : String(corpo.funcionarioId || '');
   if (!banco.pegar('funcionarios', funcionarioId)) return { status: 404, erro: 'Funcionário não encontrado.' };
-  const ponto = { id: idPonto(), funcionarioId, origem: 'rh', justificativa, por: u.usuario, alteradoEm: new Date().toISOString() };
-  if (alvo) ponto.substitui = alvo.id;
-  if (alvo && corpo.anulado === true) ponto.anulado = true;
+  const registro = { id: idPonto(c.pre), funcionarioId, origem: 'rh', justificativa, por: u.usuario, alteradoEm: new Date().toISOString() };
+  if (alvo) registro.substitui = alvo.id;
+  if (alvo && corpo.anulado === true) registro.anulado = true;
   else {
-    if (!['entrada', 'saida'].includes(corpo.tipo) || !dataOk(corpo.data) || !horaOk(corpo.hora)) return { status: 400, erro: 'Confira se é entrada ou saída, a data e a hora.' };
-    Object.assign(ponto, { tipo: corpo.tipo, data: corpo.data, hora: corpo.hora });
+    if (!c.ok(corpo[c.campo]) || !dataOk(corpo.data) || !horaOk(corpo.hora)) return { status: 400, erro: c.erro };
+    Object.assign(registro, { [c.campo]: corpo[c.campo], data: corpo.data, hora: corpo.hora });
     // a foto e o local continuam sendo os do toque no celular
-    if (alvo) for (const k of ['foto', 'lat', 'lon', 'precisao']) if (alvo[k] != null) ponto[k] = alvo[k];
+    if (alvo) for (const k of ['foto', 'lat', 'lon', 'precisao']) if (alvo[k] != null) registro[k] = alvo[k];
   }
-  return { ponto };
+  return { registro };
 }
-// registros que valem: sem os que foram corrigidos (outro aponta para eles) e sem os anulados
+// registros que valem (pontos ou marcações): sem os que foram corrigidos (outro aponta para eles) e sem os anulados
 function pontosQueValem(pontos) {
   const trocados = new Set(pontos.map(p => p.substitui).filter(Boolean));
   return pontos.filter(p => !trocados.has(p.id) && !p.anulado);
@@ -297,7 +304,14 @@ function estadoPonto(f) {
   const hoje = noFuso(new Date()).data; // um registro do RH com data no futuro não conta
   const meus = pontosQueValem(bancos.rh.lista('pontos')).filter(p => p.funcionarioId === f.id && p.data <= hoje).sort(ordemPonto);
   const ult = meus[meus.length - 1] || null;
-  return { nome: f.nome, ultimo: ult && { tipo: ult.tipo, data: ult.data, hora: ult.hora }, proximo: ult && ult.tipo === 'entrada' && ult.data === hoje ? 'saida' : 'entrada', agora: Date.now() };
+  const est = { nome: f.nome, ultimo: ult && { tipo: ult.tipo, data: ult.data, hora: ult.hora }, proximo: ult && ult.tipo === 'entrada' && ult.data === hoje ? 'saida' : 'entrada', agora: Date.now() };
+  // motorista com controle de jornada: a situação de agora (depois da Entrada de hoje)
+  if (f.controlaJornada === true) {
+    const deHoje = l => l.filter(p => p.funcionarioId === f.id && p.data === hoje);
+    est.controlaJornada = true;
+    est.jornada = est.proximo === 'saida' ? jornada.situacaoAgora(deHoje(meus), deHoje(pontosQueValem(bancos.rh.lista('marcacoes')))) : null;
+  }
+  return est;
 }
 // Dois toques em menos de 1 minuto (outra aba, resposta perdida no 3G) não viram entrada e saída.
 // PONTO_INTERVALO_S só existe para os testes baterem entrada e saída seguidas.
@@ -316,7 +330,7 @@ async function rotaPonto(req, res, rota, metodo) {
   const ses = sessaoPonto(req);
   if (qual === '' && metodo === 'GET') return html(res, 200, ses ? paginaPonto(Object.assign(estadoPonto(ses.f), { trocar: !!ses.acesso.trocar })) : paginaPontoEntrar());
   if (qual === 'checklist' && metodo === 'GET') return ses && !ses.acesso.trocar && bancos.frota ? html(res, 200, paginaChecklist(checklist.estadoChecklist(dadosChecklist(), ses.f))) : redirecionar(res, '/ponto/');
-  const acao = metodo === 'POST' && ['entrar', 'senha', 'sair', 'registrar', 'checklist'].includes(qual) ? qual : null;
+  const acao = metodo === 'POST' && ['entrar', 'senha', 'sair', 'registrar', 'checklist', 'marcar'].includes(qual) ? qual : null;
   if (!acao) {
     req.resume();
     // o link pessoal da fase 1 (/ponto/<token>) não vale mais: manda usar o app
@@ -370,6 +384,7 @@ async function rotaPonto(req, res, rota, metodo) {
   }
   if (ses.acesso.trocar) { req.resume(); return json(res, 403, { erro: 'Troque a senha antes de bater o ponto.' }); }
   if (acao === 'checklist') return enviarChecklist(req, res, ses.f);
+  if (acao === 'marcar') return marcarJornada(req, res, ses.f);
   const f = ses.f;
   const tipoFoto = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
   const lat = numeroAte(req.headers['x-lat'], 90), lon = numeroAte(req.headers['x-lon'], 180), precisao = numeroAte(req.headers['x-precisao'], 1e7);
@@ -394,6 +409,31 @@ async function rotaPonto(req, res, rota, metodo) {
   if (!(await gravou(bancos.rh))) { arquivosDe.rh.apagarDeVez(foto.id); return json(res, 500, NAO_GRAVOU); }
   avisar('rh', op);
   return json(res, 200, { ok: true, tipo, data, hora, nome: f.nome, proximo: tipo === 'entrada' ? 'saida' : 'entrada' });
+}
+
+/* ---------- Jornada do motorista (app do ponto → RH) ----------
+   Só quem tem "controla jornada" no cadastro, entre a Entrada de hoje e a Saída: a situação (Dirigindo,
+   Espera…) com a hora do servidor e o GPS, sem foto. Mesmos limites do ponto: um toque por minuto e um
+   teto por dia. A conta fica em jornada.js. */
+const MARCACOES_POR_DIA = 40;
+async function marcarJornada(req, res, f) {
+  if (f.controlaJornada !== true) { req.resume(); return json(res, 403, { erro: 'O controle de jornada não está ligado para você. Fale com o RH.' }); }
+  const corpo = (await lerJSONCorpo(req, 10000)) || {}, situacao = String(corpo.situacao || '');
+  if (!Object.hasOwn(jornada.SITUACOES, situacao)) return json(res, 400, { erro: 'Situação inválida. Abra o app de novo.' });
+  const lat = numeroAte(corpo.lat, 90), lon = numeroAte(corpo.lon, 180), precisao = numeroAte(corpo.precisao, 1e7);
+  if (lat == null || lon == null) return json(res, 400, { erro: 'Sem a localização a situação não é marcada. Permita a localização e tente de novo.' });
+  // daqui até aplicar não há await: o segundo de dois toques ao mesmo tempo já vê o primeiro
+  const agora = new Date(), { data, hora } = noFuso(agora);
+  if (estadoPonto(f).proximo !== 'saida') return json(res, 409, { erro: 'Registre a entrada antes de marcar a situação.' });
+  const doCelular = bancos.rh.lista('marcacoes').filter(m => m.funcionarioId === f.id && m.origem === 'celular');
+  const ult = doCelular.reduce((a, m) => (!a || m.em > a.em ? m : a), null);
+  if (ult && agora - Date.parse(ult.em) < INTERVALO_PONTO) return json(res, 409, { erro: `Você já marcou ${jornada.SITUACOES[ult.situacao]} às ${ult.hora}. Para marcar de novo, espere um minuto.` });
+  if (doCelular.filter(m => m.data === data).length >= MARCACOES_POR_DIA) return json(res, 429, { erro: 'Hoje já são muitas marcações pelo celular. Fale com o RH.' });
+  const m = { id: idPonto('mc-'), funcionarioId: f.id, situacao, data, hora, em: agora.toISOString(), lat, lon, precisao: precisao == null || precisao < 0 ? null : Math.round(precisao), origem: 'celular' };
+  const op = bancos.rh.aplicar({ tipo: 'set', col: 'marcacoes', obj: m });
+  if (!(await gravou(bancos.rh))) return json(res, 500, NAO_GRAVOU);
+  avisar('rh', op);
+  return json(res, 200, { ok: true, situacao, data, hora });
 }
 
 /* ---------- Checklist antes da operação (app do ponto → DECONTO) ----------
@@ -535,13 +575,19 @@ async function rotear(req, res) {
     derrubarCelulares(fid);
     return json(res, 200, { ok: true, senha });
   }
-  if (sis.id === 'rh' && metodo === 'POST' && resto[0] === 'pontos' && resto.length === 1) {
-    const r = correcaoDoRH(banco, await lerJSONCorpo(req, 10000), u);
+  if (sis.id === 'rh' && metodo === 'POST' && (resto[0] === 'pontos' || resto[0] === 'marcacoes') && resto.length === 1) {
+    const r = correcaoDoRH(banco, resto[0], await lerJSONCorpo(req, 10000), u);
     if (r.erro) return json(res, r.status, { erro: r.erro });
-    const op = banco.aplicar({ tipo: 'set', col: 'pontos', obj: r.ponto });
+    const op = banco.aplicar({ tipo: 'set', col: resto[0], obj: r.registro });
     if (!(await gravou(banco))) return json(res, 500, NAO_GRAVOU);
     avisar(sis.id, op);
-    return json(res, 200, { ok: true, ponto: r.ponto });
+    return json(res, 200, { ok: true, [resto[0] === 'pontos' ? 'ponto' : 'marcacao']: r.registro });
+  }
+  // a tela Jornada: a conta do mês (?mes=AAAA-MM) de cada motorista, feita aqui com jornada.js
+  if (sis.id === 'rh' && resto[0] === 'jornada' && resto.length === 1 && metodo === 'GET') {
+    const mes = url.searchParams.get('mes') || '';
+    return json(res, 200, jornada.jornadaDoMes({ funcionarios: banco.lista('funcionarios'), pontos: pontosQueValem(banco.lista('pontos')), marcacoes: pontosQueValem(banco.lista('marcacoes')), config: banco.pegar('config', 'jornada') },
+      /^\d{4}-(0[1-9]|1[0-2])$/.test(mes) ? mes : noFuso(new Date()).data.slice(0, 7)));
   }
 
   // pendência do checklist: o que o motorista mandou não muda; "resolvido" (sem manutenção) leva o porquê, quem e quando
