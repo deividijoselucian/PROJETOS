@@ -7,7 +7,7 @@ module.exports = [
     id: 'frota', numero: 1, nome: 'DECONTO', pronto: true,
     descricao: 'Frota: km do dia, abastecimento, manutenção, documentos com vencimento, multas, acessórios de içamento e relatório.',
     pagina: 'frota.html', arquivos: true, extras: [], cor: '#1C47B5',
-    cols: ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'checklists', 'pendencias', 'multas', 'acessorios'],
+    cols: ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'checklists', 'pendencias', 'multas', 'acessorios', 'sinistros'],
     // checklist antes da operação: só o servidor grava (o motorista manda pelo app do ponto; "resolvido" pela rota própria)
     soServidor: ['checklists', 'pendencias'],
   },

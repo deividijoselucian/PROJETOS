@@ -6,6 +6,7 @@
      dinheiro saiu na compra), abastecimentos no posto do DECONTO (o do tanque foi pago na compra)
      e compras do Estoque;
    - a pagar, aberta até ser paga: multas do DECONTO que a empresa paga.
+   - sinistros do DECONTO: a franquia (a pagar) e o valor a receber, abertos até a data no sinistro.
    Despesa automática marcada "a prazo": registro em financeiro.contas com o mesmo id
    (auto:<sistema>:<col>:<id>) e "origem"; o valor continua vindo da origem. */
 
@@ -23,7 +24,7 @@ function maisDias(data, n) { const d = new Date(data + 'T00:00:00Z'); d.setUTCDa
 
 const SEM_EMPRESA = 'Sem empresa';
 const CATEGORIA_DO_ESTOQUE = { 'Combustível': 'Combustível', EPI: 'Outros', Outros: 'Outros' }; // o resto é peça
-const LINK = { 'operacao:km': '/operacao/#operacao', 'operacao:manutencoes': '/operacao/#manutencao', 'frota:manutencoes': '/frota/#manutencao', 'frota:abastecimentos': '/frota/#abastecer', 'frota:multas': '/frota/#multas', 'estoque:movimentos': '/estoque/' };
+const LINK = { 'operacao:km': '/operacao/#operacao', 'operacao:manutencoes': '/operacao/#manutencao', 'frota:manutencoes': '/frota/#manutencao', 'frota:abastecimentos': '/frota/#abastecer', 'frota:multas': '/frota/#multas', 'frota:sinistros': '/frota/#sinistros', 'estoque:movimentos': '/estoque/' };
 
 // situação, data e valor pagos e o prazo (só das abertas): o mesmo para lançadas e automáticas
 function fechar(c, hoje) {
@@ -116,6 +117,16 @@ function calcularFinanceiro(dados, hoje) {
     auto('frota', 'multas', m, { tipo: 'pagar', valor, descricao: ['Multa', texto(m.infracao), placa(v)].filter(Boolean).join(' · '), empresa: empresaDe(v), categoria: 'Multas', pessoa: texto(m.orgao),
       vencimento: m.vencimento, situacao: m.situacao === 'paga' ? 'paga' : 'aberta', pagoEm: m.pagoEm, valorPago: m.valorPago });
   }
+  // sinistro: a franquia (a pagar) e o que o terceiro ou a seguradora paga (a receber), abertas até ter a data no próprio sinistro.
+  // Duas contas do mesmo registro: o id leva ":franquia" ou ":receber" (o conserto já entra como manutenção)
+  for (const s of lista(fr.sinistros).filter(valido)) {
+    const v = s.veiculoTipo === 'semirreboque' ? semiPorId.get(s.veiculoId) : camPorId.get(s.veiculoId), franquia = positivo(s.franquia), receber = positivo(s.valorReceber);
+    const conta = (sufixo, extra) => auto('frota', 'sinistros', { id: s.id + sufixo, data: s.data }, Object.assign({ empresa: empresaDe(v), categoria: 'Sinistros' }, extra));
+    if (franquia != null) conta(':franquia', { tipo: 'pagar', valor: franquia, descricao: ['Sinistro', 'franquia', placa(v)].filter(Boolean).join(' · '), pessoa: '',
+      vencimento: dataOk(s.franquiaVence) ? s.franquiaVence : s.data, situacao: dataOk(s.franquiaPagaEm) ? 'paga' : 'aberta', pagoEm: s.franquiaPagaEm, valorPago: franquia });
+    if (receber != null) conta(':receber', { tipo: 'receber', valor: receber, descricao: ['Sinistro', 'a receber', placa(v)].filter(Boolean).join(' · '), pessoa: texto(s.terceiro),
+      vencimento: dataOk(s.previsaoReceber) ? s.previsaoReceber : maisDias(s.data, PRAZO_RECEBER_DIAS), situacao: dataOk(s.recebidoEm) ? 'paga' : 'aberta', pagoEm: s.recebidoEm, valorPago: receber });
+  }
   for (const x of lista(est.movimentos).filter(valido)) {
     const q = positivo(x.qtd), vu = positivo(x.valorUnit), mat = mats.get(x.materialId) || {};
     if (x.tipo !== 'entrada' || q == null || vu == null) continue;
@@ -167,7 +178,7 @@ function avisoPainel(contas) {
 }
 
 // gravações dos outros sistemas que mudam as contas (as do próprio Financeiro já chegam a quem ouve)
-const MEXE_NO_FINANCEIRO = { frota: ['abastecimentos', 'manutencoes', 'multas', 'caminhoes', 'semirreboques'], operacao: ['km', 'manutencoes', 'caminhoes', 'obras'], estoque: ['movimentos', 'materiais'] };
+const MEXE_NO_FINANCEIRO = { frota: ['abastecimentos', 'manutencoes', 'multas', 'sinistros', 'caminhoes', 'semirreboques'], operacao: ['km', 'manutencoes', 'caminhoes', 'obras'], estoque: ['movimentos', 'materiais'] };
 function mexeNoFinanceiro(sisId, msg) {
   const cols = MEXE_NO_FINANCEIRO[sisId];
   return !!cols && !!msg && (msg.tipo === 'lote' ? lista(msg.ops) : [msg]).some(o => cols.includes(o.col));

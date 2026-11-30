@@ -417,6 +417,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     <a class="aba" role="tab" href="#frota" data-aba="frota">Frota</a>
     <a class="aba" role="tab" href="#checklist" data-aba="checklist" hidden>Checklist</a>
     <a class="aba" role="tab" href="#acessorios" data-aba="acessorios">Acessórios</a>
+    <a class="aba" role="tab" href="#sinistros" data-aba="sinistros">Sinistros</a>
   </nav>
 </header>
 
@@ -629,6 +630,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
         <div class="campo" data-so-caminhao><label for="man-pkm">Próxima com quantos km</label><input type="text" id="man-pkm" name="proximaKm" data-tipo="int" inputmode="numeric" autocomplete="off"><span class="dica">Ex.: troca de óleo: km de hoje + 30.000</span></div>
         <div class="campo"><label for="man-pdata">Próxima na data</label><input type="date" id="man-pdata" name="proximaData"><span class="dica">Deixe em branco se não tiver.</span></div>
         <div class="campo largo" id="man-plano-box" hidden><span class="rot">Itens do plano feitos nesta manutenção</span><div class="filtros" id="man-plano"></div><span class="dica">Marcar zera o ciclo do item na aba Preventiva.</span></div>
+        <div class="campo"><label for="man-sinistro">Sinistro</label><select id="man-sinistro" name="sinistroId" data-lista="sinistros"></select><span class="dica">Se é o conserto de um sinistro: o custo aparece na aba Sinistros.</span></div>
       </div>
       <div class="pecas-box">
         <div class="pecas-cab"><span class="rot">Peças</span><button class="btn ghost small" type="button" data-acao="add-peca">+ Peça</button></div>
@@ -1072,6 +1074,59 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
       </form>
     </section>
   </section>
+
+  <!-- SINISTROS -->
+  <section class="vista" id="v-sinistros" data-vista="sinistros" hidden>
+    <div class="cab"><div class="bloco" style="gap:4px"><h1 class="h1">Sinistros</h1><p class="hint">Acidente, avaria ou roubo de cada veículo. O conserto se lança na Manutenção, escolhendo o sinistro. A franquia e o valor a receber entram sozinhos no Financeiro.</p></div></div>
+    <form class="ficha" id="f-sinistro" novalidate data-col="sinistros">
+      <div class="ficha-cab">
+        <h2 class="h2" data-novo="Lançar sinistro" data-editar="Corrigir sinistro">Lançar sinistro</h2>
+        <button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a correção</button>
+      </div>
+      <div class="campos">
+        <div class="campo"><label for="si-veic">Caminhão ou semirreboque</label><select id="si-veic" name="veiculo" data-lista="veiculos"></select></div>
+        <div class="campo"><label for="si-data">Data</label><input type="date" id="si-data" name="data"></div>
+        <div class="campo"><label for="si-hora">Hora</label><input type="time" id="si-hora" name="hora"></div>
+        <div class="campo"><label for="si-mot">Motorista</label><select id="si-mot" name="motoristaId" data-lista="mot-opc"></select><span class="dica" id="si-mot-dica"></span></div>
+        <div class="campo largo"><label for="si-local">Local</label><input type="text" id="si-local" name="local" autocomplete="off" placeholder="Rodovia, km, cidade"></div>
+        <div class="campo"><label for="si-tipo">Tipo</label><select id="si-tipo" name="tipo"></select></div>
+        <div class="campo largo"><label for="si-desc">O que aconteceu</label><input type="text" id="si-desc" name="descricao" autocomplete="off"></div>
+        <div class="campo largo"><label for="si-terceiro">Terceiro envolvido</label><input type="text" id="si-terceiro" name="terceiro" autocomplete="off" placeholder="Nome, placa, telefone"></div>
+        <div class="campo"><label for="si-bo">Nº do boletim de ocorrência</label><input type="text" id="si-bo" name="boletim" autocomplete="off"></div>
+        <div class="campo largo"><label class="check" for="si-seguro"><input type="checkbox" id="si-seguro" name="seguro"><span>Seguro acionado</span></label></div>
+        <div class="campo" data-si-seguro hidden><label for="si-num">Nº do sinistro na seguradora</label><input type="text" id="si-num" name="numeroSinistro" autocomplete="off"></div>
+        <div class="campo" data-si-seguro hidden><label for="si-franquia">Franquia (R$)</label><input type="text" id="si-franquia" name="franquia" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+        <div class="campo" data-si-seguro hidden><label for="si-franquia-venc">Franquia vence em</label><input type="date" id="si-franquia-venc" name="franquiaVence"><span class="dica">Em branco: a data do sinistro.</span></div>
+        <div class="campo" data-si-seguro hidden><label for="si-franquia-paga">Franquia paga em</label><input type="date" id="si-franquia-paga" name="franquiaPagaEm"><span class="dica">Em branco: ainda não foi paga.</span></div>
+        <div class="campo"><label for="si-receber">A receber do terceiro ou da seguradora (R$)</label><input type="text" id="si-receber" name="valorReceber" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+        <div class="campo"><label for="si-previsao">Previsão de recebimento</label><input type="date" id="si-previsao" name="previsaoReceber"><span class="dica">Em branco: 30 dias depois do sinistro.</span></div>
+        <div class="campo"><label for="si-recebido">Recebido em</label><input type="date" id="si-recebido" name="recebidoEm"><span class="dica">Em branco: ainda não foi recebido.</span></div>
+        <div class="campo"><label for="si-sit">Situação</label><select id="si-sit" name="situacao"></select></div>
+        <div class="campo largo">
+          <label for="si-arquivo">Foto ou PDF do sinistro</label>
+          <input type="file" id="si-arquivo" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.jpg,.jpeg,.png,.webp,.gif,.pdf">
+          <span class="dica">Um arquivo por sinistro: para guardar o boletim e as fotos, junte tudo num PDF.</span>
+          <div class="arq-atual" hidden></div>
+        </div>
+      </div>
+      <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar sinistro" data-editar="Salvar a correção">Salvar sinistro</button><p class="f-msg" role="status"></p></div>
+    </form>
+
+    <section class="bloco">
+      <div class="bloco-cab">
+        <div><h2 class="h2">Sinistros lançados</h2><p class="hint" id="si-resumo"></p></div>
+        <div class="filtros">
+          <label class="sr" for="fsi-sit">Situação</label><select id="fsi-sit"></select>
+          <label class="sr" for="fsi-mot">Motorista</label><select id="fsi-mot" data-lista="filtro-motoristas" data-vazio="Todos os motoristas"></select>
+          <label class="sr" for="fsi-veic">Veículo</label><select id="fsi-veic" data-lista="filtro-veiculos" data-vazio="Todos os veículos"></select>
+          <label for="fsi-ini">De</label><input type="date" id="fsi-ini" style="width:auto">
+          <label for="fsi-fim">até</label><input type="date" id="fsi-fim" style="width:auto">
+          <button class="btn small" type="button" data-acao="sinistros-excel">Baixar no Excel (.xlsx)</button>
+        </div>
+      </div>
+      <div class="tabela-box"><table class="tabela" id="t-sinistros"></table></div>
+    </section>
+  </section>
 </main>
 
 <datalist id="lista-lugares"></datalist>
@@ -1095,7 +1150,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
    no próprio navegador (localStorage), com cópia em .json.
    ==================================================================== */
 
-const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'multas', 'acessorios'];
+const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'multas', 'acessorios', 'sinistros'];
 // só no Painel Deconto, gravadas só pelo servidor (o checklist do app do ponto): ficam fora das cópias e dos exemplos
 const COLS_SERVIDOR = ['checklists', 'pendencias'];
 const D = {};
@@ -1133,8 +1188,8 @@ const SIT_MOT = { ativo: 'Ativo', afastado: 'De férias ou afastado', desligado:
 const PILL_SIT = { rodando: 'ok', parado: '', oficina: 'warn', fora: '', ativo: 'ok', afastado: 'warn', desligado: '' };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const FORM_DA_COL = { dias: 'f-dia', abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', multas: 'f-multa', acessorios: 'f-aces' };
-const VISTA_DO_FORM = { 'f-dia': 'dia', 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-multa': 'multas', 'f-aces': 'acessorios' };
+const FORM_DA_COL = { dias: 'f-dia', abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', multas: 'f-multa', acessorios: 'f-aces', sinistros: 'f-sinistro' };
+const VISTA_DO_FORM = { 'f-dia': 'dia', 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-multa': 'multas', 'f-aces': 'acessorios', 'f-sinistro': 'sinistros' };
 
 /* ---------- utilidades ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1768,6 +1823,7 @@ function render() {
   else if (UI.aba === 'checklist') renderChecklist();
   else if (UI.aba === 'multas') renderMultas();
   else if (UI.aba === 'acessorios') renderAcessorios();
+  else if (UI.aba === 'sinistros') renderSinistros();
   renderMelhorias(); // aba Preventiva e os blocos de vencimentos, consumo e configurações
 }
 
@@ -1814,6 +1870,7 @@ function htmlLista(tipo, el) {
       + '<optgroup label="Caminhões">' + opcoes(camAtivos().map(c => ['caminhao:' + c.id, rotuloCam(c)])) + '</optgroup>'
       + '<optgroup label="Semirreboques">' + opcoes(semisAtivos().map(s => ['semirreboque:' + s.id, rotuloSemi(s)])) + '</optgroup>';
     case 'donos-doc': return htmlLista('veiculos', el) + '<optgroup label="Motoristas (cursos)">' + opcoes(motsAtivos().map(m => ['motorista:' + m.id, m.nome])) + '</optgroup>';
+    case 'sinistros': return '<option value="">Nenhum</option>' + opcoes(todos('sinistros').sort((a, b) => (b.data || '').localeCompare(a.data || '')).map(s => [s.id, rotuloSinistro(s)]));
     case 'filtro-motoristas': return `<option value="">${esc(vazio)}</option>` + opcoes(todos('motoristas').sort(porNome).map(m => [m.id, m.nome]));
     case 'filtro-caminhoes': return `<option value="">${esc(vazio)}</option>` + opcoes(todos('caminhoes').filter(c => naCat('caminhao', c)).sort(porPlaca).map(c => [c.id, rotuloCam(c) + (c.situacao === 'fora' ? ' (fora da frota)' : '')]));
     case 'filtro-veiculos': return `<option value="">${esc(vazio)}</option>`
@@ -1920,6 +1977,7 @@ function calcAlertas() {
   out.push(...alertasMelhorias()); // preventiva, cursos dos motoristas e consumo
   out.push(...alertasMultas()); // indicação do condutor, boleto e pontos
   out.push(...alertasAcessorios()); // inspeção e validade dos acessórios de içamento
+  out.push(...alertasSinistros()); // franquia a pagar e valor a receber
   const atuais = docsAtuais();
   for (const d of D.documentos.values()) {
     if (!atuais.has(d.id) || !d.vencimento) continue;
@@ -3986,6 +4044,7 @@ const PADROES = {
   'f-mot': () => ({ categoria: 'E', situacao: 'ativo' }),
   'f-multa': () => ({ quemPaga: 'empresa', situacao: 'aguardando' }),
   'f-aces': () => ({ tipo: TIPOS_ACES[0], periodicidade: 90, situacao: 'uso' }),
+  'f-sinistro': () => ({ situacao: 'aberto' }),
 };
 function limparForm(f, manter) {
   const base = PADROES[f.id]();
@@ -4000,6 +4059,7 @@ function limparForm(f, manter) {
   if (f.id === 'f-doc') { delete f.dataset.substitui; $('#doc-arquivo').value = ''; $('#doc-arquivo-limpar').hidden = true; mostrarArquivoAtual(null); ajustarDoc(); }
   if (f.id === 'f-multa') { $('#mu-arquivo').value = ''; mostrarArquivoAtual(null, f); delete $('#mu-mot').dataset.sugerido; $('#mu-mot-dica').textContent = ''; ajustarMulta(); }
   if (f.id === 'f-aces') { $('#ac-arquivo').value = ''; mostrarArquivoAtual(null, f); }
+  if (f.id === 'f-sinistro') { $('#si-arquivo').value = ''; mostrarArquivoAtual(null, f); delete $('#si-mot').dataset.sugerido; $('#si-mot-dica').textContent = ''; ajustarSinistro(); }
 }
 function msgForm(f, txt, tipo) { const m = $('.f-msg', f); m.textContent = txt; m.className = 'f-msg ' + (tipo || ''); }
 function marcarErro(f, nome, txt) {
@@ -4086,6 +4146,8 @@ async function salvarForm(f) {
     o.pecas = pecas;
     o.planoItens = vt === 'caminhao' ? itensPlanoMarcados() : []; // itens da Preventiva que esta manutenção zera
     o.valor = centavos(o.servico + pecas.reduce((t, p) => t + custoPeca(p), 0)); // o total: é o que os relatórios usam
+    const sin = o.sinistroId && D.sinistros.get(o.sinistroId);
+    if (sin && sin.veiculoId !== vid) return marcarErro(f, 'sinistroId', 'Esse sinistro é de outro veículo.');
     aviso = `Manutenção salva: ${o.tipo}, ${fR(o.valor)}.`;
     manter = ['data'];
   } else if (col === 'caminhoes' || col === 'semirreboques') {
@@ -4155,13 +4217,22 @@ async function salvarForm(f) {
     if (isNaN(o.periodicidade) || o.periodicidade < 1) return marcarErro(f, 'periodicidade', 'Escreva a cada quantos dias tem inspeção, como 90.');
     if (!antigo) o.inspecoes = [];
     aviso = `Acessório salvo: ${o.tipo} ${o.identificacao}.`;
+  } else if (col === 'sinistros') {
+    if (!o.veiculo) return marcarErro(f, 'veiculo', 'Escolha o caminhão ou o semirreboque.');
+    if (!o.data) return marcarErro(f, 'data', 'Escolha a data do sinistro.');
+    if (!TIPO_SINISTRO[o.tipo]) return marcarErro(f, 'tipo', 'Escolha o tipo do sinistro.');
+    if (!o.seguro) { o.numeroSinistro = ''; o.franquia = null; o.franquiaVence = ''; o.franquiaPagaEm = ''; }
+    for (const [k, txt] of [['franquia', 'A franquia'], ['valorReceber', 'O valor a receber']]) if (o[k] != null && (isNaN(o[k]) || o[k] < 0)) return marcarErro(f, k, txt + ' tem que ser só números, como 2.500,00.');
+    [o.veiculoTipo, o.veiculoId] = o.veiculo.split(':');
+    delete o.veiculo;
+    aviso = `Sinistro salvo: ${nomeVeic(o.veiculoTipo, o.veiculoId)}, ${fmtData(o.data)}.`;
   }
   // foto ou PDF do formulário (documento ou multa)
   const campoArq = $('input[type="file"]', f), arq = campoArq && campoArq.files && campoArq.files[0];
   if (arq && !tipoDoArquivo(arq)) { msgForm(f, msgArquivo({ code: 'unsupported_type' }), 'erro'); return; }
   if (arq && arq.size > LIMITE_ARQ) { msgForm(f, msgArquivo({ code: 'too_large' }), 'erro'); return; }
 
-  const id = editando || novoId({ dias: 'dia', abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', multas: 'mul', acessorios: 'ace' }[col]);
+  const id = editando || novoId({ dias: 'dia', abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', multas: 'mul', acessorios: 'ace', sinistros: 'sin' }[col]);
   const reg = Object.assign({}, antigo || {}, o, { id });
   if (!antigo) reg.criadoEm = new Date().toISOString();
   delete reg.exemplo;
@@ -4209,7 +4280,7 @@ function editar(col, id) {
   if (UI.aba !== vista) { location.hash = vista; mostrarAba(vista); }
   f.hidden = false;
   const dados = Object.assign({}, reg);
-  if (col === 'manutencoes' || col === 'documentos' || col === 'multas') dados.veiculo = reg.veiculoTipo + ':' + reg.veiculoId;
+  if (col === 'manutencoes' || col === 'documentos' || col === 'multas' || col === 'sinistros') dados.veiculo = reg.veiculoTipo + ':' + reg.veiculoId;
   // manutenção de antes das peças: o valor que tinha era tudo, vira o serviço
   if (col === 'manutencoes' && dados.servico == null) dados.servico = reg.valor;
   limparForm(f);
@@ -4221,6 +4292,7 @@ function editar(col, id) {
   if (col === 'documentos') { ajustarDoc(); mostrarArquivoAtual(reg); }
   if (col === 'multas') { ajustarMulta(); mostrarArquivoAtual(reg, f); }
   if (col === 'acessorios') mostrarArquivoAtual(reg, f);
+  if (col === 'sinistros') { ajustarSinistro(); mostrarArquivoAtual(reg, f); }
   f.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const primeiro = $('input, select', f);
   if (primeiro) primeiro.focus({ preventScroll: true });
@@ -4925,7 +4997,7 @@ function mostrarAba(aba) {
 }
 function rotear() {
   const h = (location.hash || '').replace('#', '');
-  mostrarAba(['painel', 'dia', 'abastecer', 'manutencao', 'preventiva', 'documentos', 'multas', 'relatorio', 'frota', 'checklist', 'acessorios'].includes(h) ? h : 'painel');
+  mostrarAba(['painel', 'dia', 'abastecer', 'manutencao', 'preventiva', 'documentos', 'multas', 'relatorio', 'frota', 'checklist', 'acessorios', 'sinistros'].includes(h) ? h : 'painel');
 }
 
 function ligarEventos() {
@@ -4980,6 +5052,7 @@ function ligarEventos() {
       case 'ver-alertas': e.preventDefault(); location.hash = 'painel'; mostrarAba('painel'); setTimeout(() => { const b = $('#bloco-alertas'); if (b && !b.hidden) b.scrollIntoView({ block: 'start' }); }, 50); break;
       case 'abrir-arquivo': abrirArquivo(alvo[0], alvo[1]); break;
       case 'multas-excel': baixarMultasExcel(); break;
+      case 'sinistros-excel': baixarSinistrosExcel(); break;
       case 'novo-seguro': {
         const f = novoDocPara(b.dataset.veic, { tipo: 'Seguro do veículo', pagamento: 'avista' });
         msgForm(f, 'Seguro: coloque o vencimento (fim da vigência) e salve. Seguradora, apólice e valor são opcionais.', '');
@@ -5317,15 +5390,16 @@ function motoristaSugerido(veiculo, data) {
   }
   return c.motoristaId ? { id: c.motoristaId, fonte: 'Sugerido: motorista fixo — confira.' } : null;
 }
-/* muda o motorista quando muda o veículo ou a data, a não ser que a pessoa já tenha escolhido outro */
-function sugerirMotorista() {
-  const sel = $('#mu-mot');
+/* muda o motorista quando muda o veículo ou a data, a não ser que a pessoa já tenha escolhido outro
+   (p: o prefixo dos campos, 'mu' na multa e 'si' no sinistro) */
+function sugerirMotorista(p = 'mu') {
+  const sel = $(`#${p}-mot`);
   if (sel.value && sel.value !== sel.dataset.sugerido) return;
-  const s = motoristaSugerido($('#mu-veic').value, $('#mu-data').value);
+  const s = motoristaSugerido($(`#${p}-veic`).value, $(`#${p}-data`).value);
   if (s) garantirOpcao(sel, s.id);
   sel.value = s ? s.id : '';
   sel.dataset.sugerido = sel.value;
-  $('#mu-mot-dica').textContent = s ? s.fonte : '';
+  $(`#${p}-mot-dica`).textContent = s ? s.fonte : '';
 }
 /* data e valor pagos só na multa paga; o prazo de indicação assim que tem a chegada da notificação */
 function ajustarMulta() {
@@ -5585,6 +5659,93 @@ document.addEventListener('click', e => {
 document.addEventListener('submit', e => { if (e.target.id === 'f-insp') { e.preventDefault(); salvarInspecao(); } });
 document.addEventListener('change', e => { if (['fac-tipo', 'fac-cam', 'fac-sit'].includes(e.target.id)) { UI.confirmar = null; render(); } });
 
+/* ====================================================================
+   SINISTROS
+   Acidente, avaria ou roubo de cada veículo, com o motorista (a mesma sugestão das multas), o seguro,
+   a franquia e o que o terceiro ou a seguradora vai pagar. O conserto é lançado como manutenção com o
+   sinistro (sinistroId): entra nos relatórios e no Financeiro uma vez só. A franquia (a pagar) e o valor
+   a receber o servidor põe sozinho no Financeiro (painel/servidor/financeiro.js); ficam pagos e
+   recebidos pelas datas do próprio sinistro.
+   ==================================================================== */
+const TIPO_SINISTRO = { colisao: 'Colisão', tombamento: 'Tombamento', munck: 'Avaria no munck', terceiro: 'Dano a terceiro', carga: 'Dano à carga', roubo: 'Roubo ou furto', outro: 'Outro' };
+const SIT_SINISTRO = { aberto: 'Aberto', conserto: 'Em conserto', seguradora: 'Com a seguradora', encerrado: 'Encerrado' };
+const PRAZO_RECEBER_SINISTRO = 30; // o mesmo do servidor: sem previsão, 30 dias depois do sinistro
+const vencFranquia = s => s.franquiaVence || s.data;
+const previsaoReceber = s => s.previsaoReceber || somaDias(s.data, PRAZO_RECEBER_SINISTRO);
+const nomeSinistro = s => `sinistro de ${fmtData(s.data)} do ${nomeVeic(s.veiculoTipo, s.veiculoId)}`;
+const rotuloSinistro = s => [fmtData(s.data), nomeVeic(s.veiculoTipo, s.veiculoId), TIPO_SINISTRO[s.tipo]].filter(Boolean).join(' · ');
+/* custo: franquia + consertos (as manutenções com o sinistro) − o que vai receber */
+function custoSinistro(s) {
+  const mans = todos('manutencoes').filter(m => m.sinistroId === s.id), conserto = soma(mans, m => m.valor);
+  return { mans, conserto, total: centavos((s.franquia || 0) + conserto - (s.valorReceber || 0)) };
+}
+/* número e franquia só com o seguro acionado */
+function ajustarSinistro() { $$('#f-sinistro [data-si-seguro]').forEach(el => { el.hidden = !$('#si-seguro').checked; }); }
+function alertasSinistros() {
+  const out = [], h = hojeISO();
+  for (const s of D.sinistros.values()) {
+    if (!multaNaCat(s)) continue; // serve a qualquer registro com veículo
+    for (const [data, txt] of [[s.franquia > 0 && !s.franquiaPagaEm ? vencFranquia(s) : '', 'Franquia do ' + nomeSinistro(s)], [s.valorReceber > 0 && !s.recebidoEm ? previsaoReceber(s) : '', 'Valor a receber do ' + nomeSinistro(s)]]) {
+      if (!data) continue;
+      const dd = difDias(h, data);
+      if (dd < 0) out.push({ nivel: 'vencido', ordem: dd, txt: `${txt}: venceu em ${fmtData(data)}.` });
+      else if (dd <= 7) out.push({ nivel: 'breve', ordem: dd, txt: `${txt}: vence ${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : 'em ' + dd + ' dias'} (${fmtData(data)}).` });
+    }
+  }
+  return out;
+}
+function sinistrosDaTela() {
+  const fs = $('#fsi-sit').value, fm = $('#fsi-mot').value, fv = $('#fsi-veic').value, fi = $('#fsi-ini').value, ff = $('#fsi-fim').value;
+  return todos('sinistros').filter(s => multaNaCat(s) && (!fs || s.situacao === fs) && (!fm || s.motoristaId === fm) && (!fv || s.veiculoTipo + ':' + s.veiculoId === fv) && (!fi || s.data >= fi) && (!ff || s.data <= ff))
+    .sort((a, b) => (b.data || '').localeCompare(a.data || '') || (b.hora || '').localeCompare(a.hora || ''));
+}
+function renderSinistros() {
+  ajustarSinistro();
+  const lista = sinistrosDaTela();
+  $('#si-resumo').textContent = lista.length ? `${plural(lista.length, 'sinistro', 'sinistros')}, custo de ${fR(soma(lista, s => custoSinistro(s).total))}.` : '';
+  tabela('#t-sinistros', [['Data'], ['Veículo'], ['Motorista'], ['Sinistro'], ['Custo', 'n'], ['Franquia e a receber'], ['Situação'], ['Arquivo'], ['', 'n']], lista.map(s => {
+    const c = custoSinistro(s);
+    // a conta do custo, uma parte por linha (a célula de número não quebra linha)
+    const conta = [s.franquia > 0 && ['+', 'franquia ' + fR(s.franquia)], c.mans.length && ['+', `conserto ${fR(c.conserto)} (${plural(c.mans.length, 'manutenção', 'manutenções')})`], s.valorReceber > 0 && ['−', 'a receber ' + fR(s.valorReceber)]]
+      .filter(Boolean).map(([op, txt], i) => `<div class="fraco">${esc((i || op === '−' ? op + ' ' : '') + txt)}</div>`).join('');
+    const prazos = [s.franquia > 0 ? (s.franquiaPagaEm ? `<span class="pill ok">${esc('Franquia paga em ' + fmtData(s.franquiaPagaEm))}</span>` : pillPrazo(vencFranquia(s), 'Franquia vence')) : '',
+      s.valorReceber > 0 ? (s.recebidoEm ? `<span class="pill ok">${esc('Recebido em ' + fmtData(s.recebidoEm))}</span>` : pillPrazo(previsaoReceber(s), 'A receber em')) : ''];
+    return `<tr><td class="d">${esc(fmtData(s.data))}${s.hora ? `<div class="fraco">${esc(s.hora)}</div>` : ''}</td>
+      <td>${esc(nomeVeic(s.veiculoTipo, s.veiculoId))}</td><td>${s.motoristaId ? esc(nomeMot(s.motoristaId)) : '<span class="sem">—</span>'}</td>
+      <td class="det"><span class="forte">${esc(TIPO_SINISTRO[s.tipo] || 'Sinistro')}</span><div class="fraco">${esc([s.descricao, s.local, s.boletim ? 'BO ' + s.boletim : '', s.terceiro ? 'terceiro: ' + s.terceiro : '', s.seguro ? 'seguro acionado' + (s.numeroSinistro ? ' nº ' + s.numeroSinistro : '') : ''].filter(Boolean).join(' · '))}</div></td>
+      <td class="n">${fR(c.total)}${conta}</td>
+      <td>${prazos.filter(Boolean).join(' ')}</td>
+      <td><span class="pill ${s.situacao === 'encerrado' ? 'ok' : ''}">${esc(SIT_SINISTRO[s.situacao] || '')}</span></td>
+      <td>${celArquivo(s, 'sinistros')}</td><td class="acoes">${acoesHTML('sinistros', s.id)}</td></tr>`;
+  }), null, D.sinistros.size ? 'Nenhum sinistro com este filtro.' : 'Nenhum sinistro lançado.');
+}
+/* planilha dos sinistros que estão na tela (com os filtros) */
+function planilhaSinistros() {
+  const t = v => ({ v: v == null ? '' : v, s: XS.txt }), dt = v => ({ d: v || '', s: XS.data }), r = v => ({ v: v == null ? '' : v, s: XS.moeda });
+  const colunas = ['Data', 'Hora', 'Veículo', 'Motorista', 'Tipo', 'Local', 'O que aconteceu', 'Terceiro envolvido', 'Nº do BO', 'Seguro acionado', 'Nº na seguradora', 'Franquia', 'Franquia vence', 'Franquia paga em',
+    'Conserto (manutenções)', 'A receber', 'Previsão de recebimento', 'Recebido em', 'Custo', 'Situação'];
+  const linhas = sinistrosDaTela().map(s => {
+    const c = custoSinistro(s);
+    return [dt(s.data), t(s.hora), { v: nomeVeic(s.veiculoTipo, s.veiculoId), s: XS.forte }, t(nomeMot(s.motoristaId)), t(TIPO_SINISTRO[s.tipo] || ''), t(s.local), t(s.descricao), t(s.terceiro), t(s.boletim), t(s.seguro ? 'Sim' : 'Não'), t(s.numeroSinistro),
+      r(s.franquia), dt(s.franquia > 0 ? vencFranquia(s) : ''), dt(s.franquiaPagaEm), r(c.conserto), r(s.valorReceber), dt(s.valorReceber > 0 ? previsaoReceber(s) : ''), dt(s.recebidoEm), r(c.total), t(SIT_SINISTRO[s.situacao] || '')];
+  });
+  return montarXlsx([{ nome: 'Sinistros', cabecalho: 3, ultimaLinhaFiltro: linhas.length + 4, larguras: [12, 7, 11, 22, 16, 28, 40, 28, 16, 9, 16, 12, 12, 12, 14, 12, 14, 12, 12, 16],
+    linhas: [[{ v: 'Sinistros', s: XS.titulo }], [{ v: 'DECONTO · ' + emitido().toLowerCase() + ' · ' + plural(linhas.length, 'sinistro', 'sinistros'), s: XS.fraco }], [], colunas.map(v => ({ v, s: XS.cab })), ...linhas] }]);
+}
+async function baixarSinistrosExcel() {
+  let arq;
+  try { arq = planilhaSinistros(); } catch (e) { toast('Não consegui montar a planilha.', true); return; }
+  if (await baixar('sinistros-' + hojeISO() + '.xlsx', arq, XLSX_TIPO)) toast('Planilha dos sinistros salva.');
+}
+document.addEventListener('change', e => {
+  const id = e.target.id;
+  if (id === 'si-veic' || id === 'si-data') sugerirMotorista('si');
+  else if (id === 'si-mot') $('#si-mot-dica').textContent = '';
+  else if (id === 'si-seguro') ajustarSinistro();
+  else if (['fsi-sit', 'fsi-mot', 'fsi-veic', 'fsi-ini', 'fsi-fim'].includes(id)) { UI.confirmar = null; render(); }
+});
+
+
 function montarListasFixas() {
   const preencher = (sel, itens) => { $(sel).innerHTML = itens.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(''); };
   preencher('#cam-tipo', TIPOS_CAM.map(t => [t, t]));
@@ -5606,7 +5767,10 @@ function montarListasFixas() {
   preencher('#ac-sit', Object.entries(SIT_ACES));
   preencher('#fac-sit', [['', 'Todas as situações'], ...Object.entries(SIT_ACES)]);
   preencher('#in-res', Object.entries(RES_INSP));
-  ['f-dia', 'f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-multa', 'f-aces'].forEach(id => limparForm(document.getElementById(id)));
+  preencher('#si-tipo', [['', 'Escolha o tipo'], ...Object.entries(TIPO_SINISTRO)]);
+  preencher('#si-sit', Object.entries(SIT_SINISTRO));
+  preencher('#fsi-sit', [['', 'Todas as situações'], ...Object.entries(SIT_SINISTRO)]);
+  ['f-dia', 'f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-multa', 'f-aces', 'f-sinistro'].forEach(id => limparForm(document.getElementById(id)));
 }
 
 async function iniciar() {
