@@ -131,6 +131,7 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
     <a href="#funcionarios" data-aba="funcionarios">Funcionários</a>
     <a href="#relatorio" data-aba="relatorio">Relatório do mês</a>
     <a href="#jornada" data-aba="jornada">Jornada</a>
+    <a href="#bancohoras" data-aba="bancohoras">Banco de horas</a>
   </nav>
 
   <section id="v-registros" aria-label="Registros">
@@ -192,6 +193,39 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
       </form>
     </details>
   </section>
+
+  <section id="v-bancohoras" class="nao-imprime" aria-label="Banco de horas" hidden>
+    <div class="filtros">
+      <label>Mês <input type="month" id="b-mes"></label>
+      <div class="botoes"><button class="btn" type="button" data-acao="banco-excel">Baixar Excel</button></div>
+    </div>
+    <p class="hint">Saldo = horas trabalhadas (a mesma conta do Relatório do mês) menos a jornada do cadastro de cada dia: de segunda a sexta, e no sábado só se a jornada disser, como "8:00 + sáb 4:00". Conta do primeiro registro de cada funcionário até ontem. Feriado e atestado não entram sozinhos: lance um ajuste.</p>
+    <div id="b-avisos"></div>
+    <div id="b-conteudo" class="lista"></div>
+    <form class="bloco" id="f-banco" novalidate>
+      <h2>Lançamento</h2>
+      <div class="campos">
+        <label>Funcionário <select id="b-func"></select></label>
+        <label>Dia <input type="date" id="b-data"></label>
+        <label>Tipo <select id="b-tipo"><option value="folga">Folga compensada (tira horas)</option><option value="pago">Horas pagas na folha (tira horas)</option><option value="ajuste+">Ajuste que soma horas</option><option value="ajuste-">Ajuste que tira horas</option></select></label>
+        <label>Horas <input id="b-horas" placeholder="8:00" autocomplete="off"></label>
+      </div>
+      <label>Justificativa (obrigatória) <textarea id="b-just" rows="2"></textarea></label>
+      <p class="hint">O lançamento fica guardado com quem lançou e quando, e não se apaga: se errar, lance um ajuste ao contrário.</p>
+      <div class="botoes"><button class="btn" type="submit">Lançar</button><button class="btn sec" type="button" data-acao="banco-zerar">Zerar o saldo (horas pagas)</button></div>
+    </form>
+    <details class="bloco" id="b-config">
+      <summary>Configurações: limites do aviso</summary>
+      <form id="f-banco-limites" novalidate>
+        <div class="campos">
+          <label>Aviso quando o saldo passar de <input id="b-acima" autocomplete="off"></label>
+          <label>ou quando o funcionário dever mais de <input id="b-abaixo" autocomplete="off"></label>
+        </div>
+        <p class="hint">Em horas, como 40:00.</p>
+        <div class="botoes"><button class="btn" type="submit">Salvar limites</button></div>
+      </form>
+    </details>
+  </section>
 </main>
 
 <dialog id="d-cor" aria-labelledby="co-titulo">
@@ -229,8 +263,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // acessos: quem já tem senha do app do ponto ({ id, trocar }; a senha fica só no servidor, embaralhada)
 // marcacoes: as situações da jornada do motorista; config: os limites dos alertas (config/jornada)
-const COLS = ['funcionarios', 'pontos', 'acessos', 'marcacoes', 'config'];
-const D = { funcionarios: new Map(), pontos: new Map(), acessos: new Map(), marcacoes: new Map(), config: new Map() };
+const COLS = ['funcionarios', 'pontos', 'acessos', 'marcacoes', 'config', 'bancohoras'];
+const D = { funcionarios: new Map(), pontos: new Map(), acessos: new Map(), marcacoes: new Map(), config: new Map(), bancohoras: new Map() };
 const todos = c => [...D[c].values()];
 const FUSO = 'America/Sao_Paulo'; // o dia do ponto é o de Xanxerê, como no servidor
 const hojeISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -461,7 +495,7 @@ function editarFunc(id) {
   $('#fu-nome').value = f.nome || '';
   $('#fu-cpf').value = fmtCPF(f.cpf);
   $('#fu-cargo').value = f.cargo || '';
-  $('#fu-jornada').value = f.jornadaMin ? fmtHoras(f.jornadaMin) : '';
+  $('#fu-jornada').value = textoJornada(f);
   $('#fu-sit').value = f.situacao === 'desligado' ? 'desligado' : 'ativo';
   $('#fu-motorista').checked = f.controlaJornada === true;
   $('#fu-titulo').textContent = 'Editar ' + f.nome;
@@ -501,13 +535,13 @@ async function copiarSenha() {
 $('#d-senha').addEventListener('close', () => { $('#se-senha').textContent = ''; }); // a senha não fica na página
 $('#f-func').addEventListener('submit', e => { e.preventDefault(); umEnvio(e.target, salvarFunc); });
 async function salvarFunc() {
-  const nome = $('#fu-nome').value.trim(), cpf = $('#fu-cpf').value.replace(/\D/g, ''), jornadaMin = lerJornada($('#fu-jornada').value);
+  const nome = $('#fu-nome').value.trim(), cpf = $('#fu-cpf').value.replace(/\D/g, ''), semana = lerJornadaSemana($('#fu-jornada').value), jornadaMin = semana && semana.dia;
   if (!nome) return toast('Escreva o nome do funcionário.', true);
   // o CPF é o login do app; ex-funcionário da fase 1 sem CPF continua editável
   if (cpf.length !== 11 && (cpf || $('#fu-sit').value === 'ativo')) return toast('Escreva o CPF (11 números): é com ele que o funcionário entra no app do ponto.', true);
   if (!jornadaMin) return toast('Escreva a jornada do dia em horas, como 8:48.', true);
   const id = editando || novoId('fu-'), antes = D.funcionarios.get(id), agora = new Date().toISOString();
-  const obj = Object.assign({ criadoEm: agora }, antes, { id, nome, cpf, cargo: $('#fu-cargo').value.trim(), jornadaMin, situacao: $('#fu-sit').value, controlaJornada: $('#fu-motorista').checked, alteradoEm: agora });
+  const obj = Object.assign({ criadoEm: agora }, antes, { id, nome, cpf, cargo: $('#fu-cargo').value.trim(), jornadaMin, sabadoMin: semana.sabado, situacao: $('#fu-sit').value, controlaJornada: $('#fu-motorista').checked, alteradoEm: agora });
   try {
     await api('PUT', 'api/dados/funcionarios/' + encodeURIComponent(id), obj);
     D.funcionarios.set(id, obj);
@@ -523,7 +557,7 @@ function renderFuncionarios() {
   $('#t-func').innerHTML = fs.length
     ? '<thead><tr><th>Nome</th><th>Cargo</th><th class="num">Jornada</th><th>Situação</th><th>App do ponto</th></tr></thead><tbody>' + fs.map(f => {
       const ativo = f.situacao !== 'desligado', id = esc(f.id), tem = D.acessos.has(f.id);
-      return `<tr><td><strong>${esc(f.nome)}</strong><br><span class="hint">${esc(fmtCPF(f.cpf))}</span></td><td>${esc(f.cargo)}</td><td class="num">${f.jornadaMin ? fmtHoras(f.jornadaMin) : ''}</td>`
+      return `<tr><td><strong>${esc(f.nome)}</strong><br><span class="hint">${esc(fmtCPF(f.cpf))}</span></td><td>${esc(f.cargo)}</td><td class="num">${textoJornada(f)}</td>`
         + `<td>${ativo ? '<span class="pill ok">Ativo</span>' : '<span class="pill">Desligado</span>'}</td><td><div class="acoes">`
         + (ativo ? `<button type="button" class="btn${tem ? ' sec' : ''} mini" data-acao="senha" data-id="${id}">${tem ? 'Trocar senha' : 'Senha inicial'}</button>`
           + (tem ? `<button type="button" class="btn sec mini" data-acao="sair-celulares" data-id="${id}">Sair de todos os celulares</button>` : '') : '')
@@ -794,6 +828,152 @@ async function baixarExcelJornada() {
   baixar(arq, 'jornada-' + mes + '.xlsx');
 }
 
+/* ---------- Banco de horas ----------
+   Saldo de cada dia = as horas do dia (diaDe, a mesma conta do Relatório do mês) menos a jornada do cadastro
+   daquele dia, do primeiro registro do funcionário até ontem (hoje ainda está aberto; desligado: até o último
+   registro). Mais os lançamentos (col bancohoras: minutos com sinal, justificativa, quem e quando).
+   O saldo não é guardado: a tela calcula. Limites do aviso: config/bancohoras. */
+const TIPO_BANCO = { folga: 'Folga compensada', pago: 'Horas pagas na folha', ajuste: 'Ajuste' };
+let bancoLimitesEditados = false;
+// "8:00 + sáb 4:00" (ou "8:00 e sábado 4:00") → { dia: 480, sabado: 240 }; sem sábado, sabado: 0
+function lerJornadaSemana(t) {
+  const m = String(t || '').trim().toLowerCase().match(/^(.+?)\s*(?:[+,;]|e)?\s*s[áa]b(?:ado)?\.?\s*(.*)$/);
+  const dia = lerJornada(m ? m[1] : t), sabado = m ? lerJornada(m[2]) : 0;
+  return dia && sabado !== null ? { dia, sabado } : null;
+}
+const textoJornada = f => (f.jornadaMin ? fmtHoras(f.jornadaMin) + (f.sabadoMin ? ' + sáb ' + fmtHoras(f.sabadoMin) : '') : '');
+// horas sem o teto de 24 h do lerJornada: "40", "40:00" ou "2h30" → minutos
+function lerHoras(t) {
+  const m = String(t || '').trim().toLowerCase().match(/^(\d{1,4})(?:\s*[:h]\s*(\d{2}))?\s*h?$/);
+  const min = m ? Number(m[1]) * 60 + Number(m[2] || 0) : 0;
+  return m && Number(m[2] || 0) < 60 && min > 0 ? min : null;
+}
+const fmtSaldo = m => (m > 0 ? '+' : m < 0 ? '-' : '') + fmtHoras(Math.abs(m));
+const limitesBanco = () => Object.assign({ acima: 40 * 60, abaixo: 10 * 60 }, D.config.get('bancohoras')); // o padrão até o RH salvar
+const foraDoLimite = (m, L) => m > L.acima || m < -L.abaixo;
+const nomeFuncionario = id => (D.funcionarios.get(id) || {}).nome || '';
+// o que o dia deve: a jornada de segunda a sexta; no sábado, só a do cadastro; domingo nada
+function devidoNoDia(f, data) {
+  const s = new Date(data + 'T12:00:00Z').getUTCDay();
+  return s === 0 ? 0 : s === 6 ? f.sabadoMin || 0 : f.jornadaMin || 0;
+}
+const diaSeguinte = d => new Date(Date.parse(d + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10);
+const lancamentosDoMes = mes => todos('bancohoras').filter(l => String(l.data).startsWith(mes)).sort((a, b) => String(a.data).localeCompare(String(b.data)) || String(a.em).localeCompare(String(b.em)));
+// quem aparece no mês é quem aparece no Relatório do mês (relatorioMes)
+function bancoDeHoras(mes) {
+  const troca = trocas(), hoje = hojeISO(), fimMes = diasDoMes(mes).pop(), ini = new Map(), fim = new Map();
+  for (const p of D.pontos.values()) {
+    if (!p.data || p.anulado || troca.has(p.id)) continue;
+    const k = p.funcionarioId;
+    if (!ini.has(k) || p.data < ini.get(k)) ini.set(k, p.data);
+    if (!fim.has(k) || p.data > fim.get(k)) fim.set(k, p.data);
+  }
+  const lancs = todos('bancohoras');
+  return relatorioMes(mes).map(({ f }) => {
+    const x = { f, trabalhadas: 0, devidas: 0, lancamentos: 0, acumulado: 0 };
+    const ate = f.situacao === 'desligado' && fim.get(f.id) < fimMes ? fim.get(f.id) : fimMes;
+    for (let d = ini.get(f.id); d && d <= ate && d < hoje; d = diaSeguinte(d)) {
+      const t = diaDe(f.id, d, troca).minutos, v = devidoNoDia(f, d);
+      x.acumulado += t - v;
+      if (d.startsWith(mes)) { x.trabalhadas += t; x.devidas += v; }
+    }
+    for (const l of lancs) {
+      if (l.funcionarioId !== f.id || !(l.data <= fimMes)) continue;
+      x.acumulado += Number(l.minutos) || 0;
+      if (String(l.data).startsWith(mes)) x.lancamentos += Number(l.minutos) || 0;
+    }
+    return x;
+  });
+}
+function renderBanco() {
+  if (!$('#b-mes').value) $('#b-mes').value = hojeISO().slice(0, 7);
+  if (!$('#b-data').value) $('#b-data').value = hojeISO();
+  const mes = $('#b-mes').value, B = bancoDeHoras(mes), L = limitesBanco(), sel = $('#b-func'), v = sel.value;
+  if (!bancoLimitesEditados) { $('#b-acima').value = fmtHoras(L.acima); $('#b-abaixo').value = fmtHoras(L.abaixo); }
+  sel.innerHTML = '<option value="">Escolha</option>' + todos('funcionarios').sort(porNome).map(f => `<option value="${esc(f.id)}">${esc(f.nome)}</option>`).join('');
+  sel.value = D.funcionarios.has(v) ? v : '';
+  const fora = B.filter(x => foraDoLimite(x.acumulado, L)), num = v => `<td class="num">${v}</td>`;
+  $('#b-avisos').innerHTML = fora.length ? `<p class="alerta">Saldo acima de +${fmtHoras(L.acima)} ou abaixo de -${fmtHoras(L.abaixo)}: ${fora.map(x => esc(x.f.nome) + ' (' + fmtSaldo(x.acumulado) + ')').join(', ')}.</p>` : '';
+  const resumo = `<section class="bloco"><h2>Banco de horas de ${nomeMes(mes)}</h2><div class="rolar"><table class="tabela" id="b-resumo"><thead><tr><th>Funcionário</th><th class="num">Jornada</th><th class="num">Horas trabalhadas</th><th class="num">Jornada devida</th><th class="num">Saldo do mês</th><th class="num">Lançamentos</th><th class="num">Saldo acumulado</th></tr></thead><tbody>`
+    + (B.map(x => `<tr data-func="${esc(x.f.id)}"${foraDoLimite(x.acumulado, L) ? ' class="marcado"' : ''}><td><strong>${esc(x.f.nome)}</strong></td>${num(textoJornada(x.f))}${num(fmtHoras(x.trabalhadas))}${num(fmtHoras(x.devidas))}`
+      + `${num(fmtSaldo(x.trabalhadas - x.devidas))}${num(fmtSaldo(x.lancamentos))}${num(fmtSaldo(x.acumulado))}</tr>`).join('') || '<tr><td colspan="7" class="vazio">Nenhum funcionário.</td></tr>')
+    + '</tbody></table></div></section>';
+  const lanc = `<section class="bloco"><h2>Lançamentos de ${nomeMes(mes)}</h2><div class="rolar"><table class="tabela" id="b-lanc"><thead><tr><th>Dia</th><th>Funcionário</th><th>Tipo</th><th class="num">Horas</th><th>Justificativa</th><th>Lançado por</th></tr></thead><tbody>`
+    + (lancamentosDoMes(mes).map(l => `<tr><td>${esc(dataBR(String(l.data)))}</td><td>${esc(nomeFuncionario(l.funcionarioId))}</td><td>${esc(TIPO_BANCO[l.tipo] || l.tipo)}</td>${num(fmtSaldo(Number(l.minutos) || 0))}`
+      + `<td>${esc(l.justificativa)}</td><td>${esc(l.por)} <span class="hint">${l.em ? esc(fmtQuando(l.em)) : ''}</span></td></tr>`).join('') || '<tr><td colspan="6" class="vazio">Nenhum lançamento neste mês.</td></tr>')
+    + '</tbody></table></div></section>';
+  $('#b-conteudo').innerHTML = resumo + lanc;
+}
+$('#f-banco').addEventListener('submit', e => { e.preventDefault(); umEnvio(e.target, lancarBanco); });
+async function lancarBanco() {
+  const funcionarioId = $('#b-func').value, data = $('#b-data').value, horas = lerHoras($('#b-horas').value), justificativa = $('#b-just').value.trim(), t = $('#b-tipo').value;
+  if (!D.funcionarios.has(funcionarioId)) return toast('Escolha o funcionário.', true);
+  if (!data) return toast('Preencha o dia.', true);
+  if (!horas) return toast('Escreva as horas, como 8:00.', true);
+  if (!justificativa) return toast('Escreva a justificativa: ela fica guardada junto com o lançamento.', true);
+  const obj = { id: novoId('bh-'), funcionarioId, data, tipo: t.startsWith('ajuste') ? 'ajuste' : t, minutos: t === 'ajuste+' ? horas : -horas, justificativa, por: window.PAINEL.usuario, em: new Date().toISOString() };
+  try {
+    await api('PUT', 'api/dados/bancohoras/' + encodeURIComponent(obj.id), obj);
+    D.bancohoras.set(obj.id, obj);
+    $('#b-horas').value = '';
+    $('#b-just').value = '';
+    toast('Lançamento gravado.');
+    render();
+  } catch (er) { toast(er.message, true); }
+}
+// Zerar: horas pagas na folha com o saldo acumulado do mês do lançamento; a pessoa confere e lança
+function zerarBanco() {
+  const fid = $('#b-func').value, data = $('#b-data').value || hojeISO();
+  if (!D.funcionarios.has(fid)) return toast('Escolha o funcionário.', true);
+  const x = bancoDeHoras(data.slice(0, 7)).find(y => y.f.id === fid), saldo = x ? x.acumulado : 0;
+  if (saldo <= 0) return toast('O saldo de ' + nomeFuncionario(fid) + ' é ' + fmtSaldo(saldo) + ': não há horas para pagar.', true);
+  $('#b-tipo').value = 'pago';
+  $('#b-horas').value = fmtHoras(saldo);
+  $('#b-just').focus();
+}
+$('#f-banco-limites').addEventListener('input', () => { bancoLimitesEditados = true; });
+$('#f-banco-limites').addEventListener('submit', e => { e.preventDefault(); umEnvio(e.target, salvarLimitesBanco); });
+async function salvarLimitesBanco() {
+  const obj = { id: 'bancohoras', acima: lerHoras($('#b-acima').value), abaixo: lerHoras($('#b-abaixo').value) };
+  if (!obj.acima || !obj.abaixo) return toast('Escreva cada limite em horas, como 40:00.', true);
+  try {
+    await api('PUT', 'api/dados/config/bancohoras', obj);
+    D.config.set(obj.id, obj);
+    bancoLimitesEditados = false;
+    toast('Limites salvos.');
+    render();
+  } catch (er) { toast(er.message, true); }
+}
+// Excel do mês: Resumo e Lançamentos; saldo com sinal vai como texto (o Excel não mostra hora negativa)
+function planilhaBanco(mes) {
+  const B = bancoDeHoras(mes), L = limitesBanco(), sub = 'Banco de horas, controle interno · ' + emitido();
+  const cab = l => l.map(v => ({ v, s: XS.cab })), txt = v => ({ v, s: XS.txt });
+  const resumo = { nome: 'Resumo', larguras: [30, 18, 14, 14, 12, 12, 14], linhas: [
+    [{ v: 'Banco de horas de ' + nomeMes(mes), s: XS.titulo }], [{ v: sub, s: XS.fraco }], [],
+    cab(['Funcionário', 'Jornada', 'Horas trabalhadas', 'Jornada devida', 'Saldo do mês', 'Lançamentos', 'Saldo acumulado']),
+    ...B.map(x => [{ v: x.f.nome, s: XS.forte }, txt(textoJornada(x.f)), xH(x.trabalhadas), xH(x.devidas), txt(fmtSaldo(x.trabalhadas - x.devidas)), txt(fmtSaldo(x.lancamentos)),
+      { v: fmtSaldo(x.acumulado), s: foraDoLimite(x.acumulado, L) ? XS.marcado : XS.txt }]),
+  ] };
+  const lanc = { nome: 'Lançamentos', larguras: [12, 30, 22, 10, 40, 14, 18], linhas: [
+    [{ v: 'Lançamentos de ' + nomeMes(mes), s: XS.titulo }], [{ v: sub, s: XS.fraco }], [],
+    cab(['Data', 'Funcionário', 'Tipo', 'Horas', 'Justificativa', 'Lançado por', 'Em']),
+    ...lancamentosDoMes(mes).map(l => [{ d: l.data }, txt(nomeFuncionario(l.funcionarioId)), txt(TIPO_BANCO[l.tipo] || l.tipo), txt(fmtSaldo(Number(l.minutos) || 0)), txt(l.justificativa), txt(l.por), txt(l.em ? fmtQuando(l.em) : '')]),
+  ] };
+  return montarXlsx([resumo, lanc]);
+}
+function baixarExcelBanco() {
+  const mes = $('#b-mes').value || hojeISO().slice(0, 7);
+  let arq;
+  try { arq = planilhaBanco(mes); } catch (e) { toast('Não consegui montar a planilha.', true); return; }
+  baixar(arq, 'banco-de-horas-' + mes + '.xlsx');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-acao]');
+  if (b && b.dataset.acao === 'banco-excel') baixarExcelBanco();
+  else if (b && b.dataset.acao === 'banco-zerar') zerarBanco();
+});
+$('#b-mes').addEventListener('change', render);
+
 /* ---------- tela ---------- */
 let toastTimer = null;
 function toast(t, erro) {
@@ -803,7 +983,7 @@ function toast(t, erro) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.className = 'toast'; }, 5000);
 }
-const ABAS = ['registros', 'funcionarios', 'relatorio', 'jornada'];
+const ABAS = ['registros', 'funcionarios', 'relatorio', 'jornada', 'bancohoras'];
 const abaAtual = () => (ABAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'registros');
 function opcoesFuncionario() {
   const sel = $('#r-func'), v = sel.value;
@@ -821,6 +1001,7 @@ function render() {
   if (a === 'registros') renderRegistros();
   else if (a === 'funcionarios') renderFuncionarios();
   else if (a === 'jornada') renderJornada();
+  else if (a === 'bancohoras') renderBanco();
   else renderRelatorio();
   mostrarEstado();
 }

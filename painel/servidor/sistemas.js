@@ -25,7 +25,8 @@ module.exports = [
     // soServidor: só o servidor grava (o ponto e as marcações de jornada do celular, e a correção com justificativa).
     // config: os limites dos alertas da jornada (config/jornada, jornada.js).
     // As senhas e as sessões do app do ponto ficam fora daqui (data/ponto-senhas.json e ponto-sessoes.json).
-    cols: ['funcionarios', 'pontos', 'marcacoes', 'config'], soServidor: ['pontos', 'marcacoes'],
+    // bancohoras: os lançamentos do banco de horas (folga, horas pagas, ajuste), gravados pela página
+    cols: ['funcionarios', 'pontos', 'marcacoes', 'config', 'bancohoras'], soServidor: ['pontos', 'marcacoes'],
   },
   {
     id: 'financeiro', numero: 4, nome: 'Financeiro', pronto: true,
