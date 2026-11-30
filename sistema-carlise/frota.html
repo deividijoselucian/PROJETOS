@@ -572,6 +572,18 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
       <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar abastecimento" data-editar="Salvar a correção">Salvar abastecimento</button><p class="f-msg" role="status"></p></div>
     </form>
 
+    <section class="bloco" id="bloco-consumo">
+      <div class="bloco-cab"><div><h2 class="h2">Consumo por caminhão</h2><p class="hint" id="consumo-hint"></p></div></div>
+      <div class="tabela-box"><table class="tabela" id="t-consumo"></table></div>
+      <figure class="graf">
+        <div class="bloco-cab">
+          <figcaption><strong>Consumo de cada tanque</strong><span>km/l de um tanque cheio até o outro.</span></figcaption>
+          <div class="filtros"><label class="sr" for="cons-cam">Caminhão do gráfico</label><select id="cons-cam" data-lista="filtro-caminhoes" data-vazio="Escolha o caminhão"></select></div>
+        </div>
+        <div class="grafico-box" id="gr-consumo"></div>
+      </figure>
+    </section>
+
     <section class="bloco">
       <div class="bloco-cab">
         <div><h2 class="h2">Abastecimentos</h2><p class="hint" id="ab-resumo"></p></div>
@@ -4267,6 +4279,41 @@ function renderVencimentos() {
     null, todosV.length ? 'Nada com este filtro.' : 'Nada com vencimento cadastrado ainda.');
 }
 
+/* ---------- consumo por caminhão ---------- */
+/* tanques do caminhão (de tanque cheio a tanque cheio), o último, a média dos tanques dos 90 dias
+   antes dele (sem ele), quanto pior ficou e o L/h do munck nos últimos 90 dias */
+function consumoCam(camId) {
+  const cons = consumos();
+  const ciclos = todos('abastecimentos').filter(a => a.caminhaoId === camId && cons.has(a.id)).sort((a, b) => a.km - b.km || (a.data < b.data ? -1 : 1))
+    .map(a => { const k = cons.get(a.id); return { id: a.id, data: a.data, km: k.km, litros: k.litros, kml: k.kml }; });
+  const ultimo = ciclos[ciclos.length - 1] || null;
+  const hist = ultimo ? ciclos.slice(0, -1).filter(x => x.data >= somaDias(ultimo.data, -90)) : [];
+  const media = hist.length ? soma(hist, x => x.km) / soma(hist, x => x.litros) : null;
+  const pior = media ? (media - ultimo.kml) / media : null;
+  const h = hojeISO(), desde = somaDias(h, -90), horas = horasMunck(camId, desde, h);
+  const litros = soma(todos('abastecimentos').filter(a => a.caminhaoId === camId && ehDiesel(a) && a.data > desde && a.data <= h), a => a.litros);
+  return { ciclos, ultimo, media, nHist: hist.length, pior, alerta: hist.length >= 3 && pior >= percentuais().desvio / 100 - 1e-9, lh: horas > 0 ? { litros, horas, lh: litros / horas } : null };
+}
+const pct = f => nf0.format(Math.round(Math.abs(f) * 100)) + '%';
+function renderConsumo() {
+  $('#consumo-hint').textContent = `km/l de um tanque cheio até o outro. Avisa quando o último tanque fica ${percentuais().desvio}% pior que a média dos 90 dias antes dele (com pelo menos 3 tanques).`;
+  const linhas = camAtivos().map(c => ({ c, r: consumoCam(c.id) })).filter(x => x.r.ultimo || x.r.lh);
+  tabela('#t-consumo', [['Caminhão'], ['Último tanque', 'n'], ['Média antes (90 dias)', 'n'], ['Diferença', 'n'], ['Munck (90 dias)', 'n'], ['Situação']],
+    linhas.map(({ c, r }) => `<tr>
+      <td>${celVeiculoCam(c, '')}</td>
+      <td class="n">${r.ultimo ? `${fKml(r.ultimo.kml)}<div class="fraco">${esc(fmtData(r.ultimo.data))}</div>` : '—'}</td>
+      <td class="n">${r.media ? `${fKml(r.media)}<div class="fraco">${plural(r.nHist, 'tanque', 'tanques')}</div>` : '—'}</td>
+      <td class="n">${r.pior == null ? '—' : r.pior > 0 ? pct(r.pior) + ' pior' : pct(r.pior) + ' melhor'}</td>
+      <td class="n">${r.lh ? `${nf1.format(r.lh.lh)} L/h<div class="fraco">${fL(r.lh.litros)} em ${fH(r.lh.horas)}</div>` : '—'}</td>
+      <td>${r.alerta ? `<span class="pill bad">${pct(r.pior)} pior que a média</span>` : !r.ultimo ? '' : r.nHist < 3 ? '<span class="pill info">Poucos tanques para comparar</span>' : '<span class="pill ok">Normal</span>'}</td></tr>`),
+    null, 'Nenhum tanque cheio a tanque cheio ainda. Marque "Completou o tanque" nos abastecimentos.');
+  // gráfico: o caminhão escolhido, ou o primeiro com alerta, ou o primeiro com dois tanques
+  const sel = $('#cons-cam');
+  if (!sel.value) sel.value = (linhas.find(x => x.r.alerta) || linhas.find(x => x.r.ciclos.length > 1) || { c: {} }).c.id || '';
+  const r = sel.value ? consumoCam(sel.value) : { ciclos: [] };
+  graficoLinha($('#gr-consumo'), { pontos: r.ciclos.map(x => ({ data: x.data, v: x.kml, dica: `${fmtData(x.data)}\n${fKml(x.kml)}\n${fKm(x.km)} com ${fL(x.litros)}` })), cor: 'var(--s-comb)', titulo: 'Consumo de cada tanque', vazio: sel.value ? 'Este caminhão ainda não tem dois tanques cheios.' : 'Escolha o caminhão.' });
+}
+
 /* ---------- avisos no Painel ---------- */
 function alertasMelhorias() {
   const out = [], h = hojeISO(), atuais = docsAtuais();
@@ -4283,12 +4330,17 @@ function alertasMelhorias() {
     const s = situacaoItem(c, item);
     if (s.nivel === 'vencida' || s.nivel === 'breve') out.push({ nivel: s.nivel === 'vencida' ? 'vencido' : 'breve', ordem: s.nivel === 'vencida' ? -100 * s.frac : 100 * (1 - s.frac), txt: `${item.nome} do ${mostraPlaca(c.placa)}: ${s.partes.map(x => x.txt).join(', ')}.` });
   }
+  for (const c of camAtivos()) {
+    const r = consumoCam(c.id);
+    if (r.alerta) out.push({ nivel: 'aviso', ordem: -100 * r.pior, txt: `Consumo do ${mostraPlaca(c.placa)} no último tanque (${fmtData(r.ultimo.data)}): ${fKml(r.ultimo.kml)}, ${pct(r.pior)} pior que a média (${fKml(r.media)}).` });
+  }
   return out;
 }
 
 function renderMelhorias() {
   if (UI.aba === 'preventiva') renderPreventiva();
   else if (UI.aba === 'documentos') renderVencimentos();
+  else if (UI.aba === 'abastecer') renderConsumo();
 }
 function ligarMelhorias() {
   document.addEventListener('click', e => {
@@ -4304,7 +4356,7 @@ function ligarMelhorias() {
   document.addEventListener('change', e => {
     const id = e.target.id;
     if (id === 'pv-cam') { limparForm($('#f-pv')); UI.confirmar = null; render(); }
-    else if (['fp-cam', 'fp-sit', 'fv-quem', 'fv-sit'].includes(id)) render();
+    else if (['fp-cam', 'fp-sit', 'fv-quem', 'fv-sit', 'cons-cam'].includes(id)) render();
     else if (id === 'doc-veic') ajustarDoc();
   });
   document.addEventListener('submit', e => {

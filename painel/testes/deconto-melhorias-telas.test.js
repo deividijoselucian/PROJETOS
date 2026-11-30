@@ -343,3 +343,70 @@ teste('laudo do munck do caminhão com PDF e aviso de vencido', async () => {
   await p.evaluate(() => { location.hash = 'painel'; });
   await esperarTexto(p, '#alertas', 'Laudo do munck/guindauto (ART) do LMA5E01 venceu');
 });
+
+// ---------- Consumo ----------
+let nAb = 0;
+const abastecer = (ctx, camId, data, km, litros, cheio = true) => gravar(ctx, 'frota', 'abastecimentos', { id: 'ab-cs-' + (++nAb), data, caminhaoId: camId, motoristaId: '', km, combustivel: 'Diesel S10', litros, valor: litros * 6, posto: 'Posto', tanqueCheio: cheio });
+/* um tanque cheio de base e depois um ciclo de 1.000 km para cada litragem, a cada 10 dias até hoje − 2 */
+async function ciclos(ctx, camId, litros) {
+  let km = 20000, d = -2 - 10 * litros.length;
+  await abastecer(ctx, camId, dia(d), km, 300);
+  for (const l of litros) { d += 10; km += 1000; await abastecer(ctx, camId, dia(d), km, l); }
+}
+const consumo = (p, camId) => p.evaluate(id => { const r = consumoCam(id); return { n: r.ciclos.length, kml: r.ultimo && r.ultimo.kml, media: r.media, nHist: r.nHist, pior: r.pior, alerta: r.alerta, lh: r.lh }; }, camId);
+teste('consumo: km/l entre dois "completou o tanque" (o parcial do meio soma os litros)', async () => {
+  const ctx = await logado();
+  await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-cs1', 'CSA6F01'));
+  await abastecer(ctx, 'cam-cs1', dia(-10), 10000, 280);
+  await abastecer(ctx, 'cam-cs1', dia(-8), 10500, 100, false);
+  await abastecer(ctx, 'cam-cs1', dia(-5), 11000, 300);
+  const p = await abrir(ctx, '/frota/#abastecer');
+  const r = await consumo(p, 'cam-cs1');
+  assert.strictEqual(r.n, 1);
+  assert.strictEqual(r.kml, 2.5, '1.000 km com 400 L');
+  await esperarTexto(p, '#t-consumo', 'CSA6F01');
+  assert.match(semEspaco(await p.textContent('#t-consumo')), /CSA6F01.*2,50 km\/l/);
+});
+
+teste('consumo: alerta com 20% pior e no mínimo 3 tanques; gráfico do caminhão', async () => {
+  const ctx = await logado();
+  for (const [id, placa] of [['cam-cs2', 'CSA6F02'], ['cam-cs3', 'CSA6F03'], ['cam-cs4', 'CSA6F04']]) await gravar(ctx, 'frota', 'caminhoes', caminhao(id, placa));
+  await ciclos(ctx, 'cam-cs2', [400, 400, 400, 500]); // 2,50 três vezes e o último 2,00: 20% pior
+  await ciclos(ctx, 'cam-cs3', [400, 400, 500]);      // só 2 tanques antes
+  await ciclos(ctx, 'cam-cs4', [400, 400, 400, 488]); // 2,05: 18% pior
+  const p = await abrir(ctx, '/frota/#abastecer');
+  const dois = await consumo(p, 'cam-cs2');
+  assert.deepStrictEqual([dois.kml, dois.media, dois.nHist, dois.alerta], [2, 2.5, 3, true]);
+  assert.strictEqual((await consumo(p, 'cam-cs3')).alerta, false, 'menos de 3 tanques de histórico');
+  const quatro = await consumo(p, 'cam-cs4');
+  assert.strictEqual(quatro.alerta, false, '18% não chega a 20%');
+  assert.ok(quatro.pior > 0.17 && quatro.pior < 0.19);
+  await esperarTexto(p, '#t-consumo', 'CSA6F02');
+  assert.match(semEspaco(await p.textContent('#t-consumo')), /CSA6F02.*2,00 km\/l.*2,50 km\/l.*20% pior/);
+  await p.selectOption('#cons-cam', 'cam-cs2');
+  await p.waitForFunction(() => document.querySelectorAll('#gr-consumo .ponto').length === 4);
+  await p.evaluate(() => { location.hash = 'painel'; });
+  await esperarTexto(p, '#alertas', 'Consumo do CSA6F02 no último tanque');
+  const al = semEspaco(await p.textContent('#alertas'));
+  assert.match(al, /CSA6F02.*2,00 km\/l, 20% pior que a média \(2,50 km\/l\)/);
+  assert.doesNotMatch(al, /Consumo do CSA6F03|Consumo do CSA6F04/);
+});
+
+teste('consumo: L/h do munck com horas nos últimos 90 dias; sem o Controle não tem L/h', async () => {
+  const ctx = await logado();
+  await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-cs5', 'CSA6F05'));
+  await abastecer(ctx, 'cam-cs5', dia(-120), 5000, 999);
+  await abastecer(ctx, 'cam-cs5', dia(-20), 6000, 200);
+  await abastecer(ctx, 'cam-cs5', dia(-10), 7000, 200);
+  await gravar(ctx, 'operacao', 'km', operacao('op-cs1', 'cam-cs5', dia(-15), 12));
+  await gravar(ctx, 'operacao', 'km', operacao('op-cs2', 'cam-cs5', dia(-5), 8));
+  await gravar(ctx, 'operacao', 'km', operacao('op-cs0', 'cam-cs5', dia(-100), 50)); // fora dos 90 dias
+  const p = await abrirComControle(ctx, '/frota/#abastecer');
+  const r = await consumo(p, 'cam-cs5');
+  assert.deepStrictEqual(r.lh, { litros: 400, horas: 20, lh: 20 });
+  await esperarTexto(p, '#t-consumo', '20,0 L/h');
+  const ctx2 = await logado();
+  await ctx2.route('**/operacao/api/dados', x => x.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
+  const q = await abrir(ctx2, '/frota/#abastecer');
+  assert.strictEqual((await consumo(q, 'cam-cs5')).lh, null);
+});
