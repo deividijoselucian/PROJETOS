@@ -1,5 +1,6 @@
 'use strict';
 /* Páginas do Painel Deconto: login, tela inicial com os sistemas e a moldura de cada sistema. */
+const { SITUACOES } = require('./jornada');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const MARCA = '<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="0.5" y="0.5" width="33" height="33" rx="7" fill="#1F3E9C"/><circle cx="17" cy="17" r="10.6" fill="none" stroke="#FFFFFF" stroke-width="4.2"/><path d="M18.6 9.6L12.6 18.2H16.4L15.2 24.6L21.6 15.4H17.8Z" fill="#F2C230"/></svg>';
@@ -198,6 +199,11 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .ck-nok { display: flex; flex-direction: column; gap: 8px; }
 .ck-mini { width: 112px; height: 84px; object-fit: cover; border-radius: 8px; }
 .camera.traseira video { transform: none; }
+/* jornada do motorista: a situação de agora em destaque */
+.situacoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.situacoes .btn { min-height: 56px; padding: 8px; }
+.situacoes .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+#jor-agora { font-weight: 700; }
 `;
 /* O que o ponto e o checklist usam igual: o local do GPS na hora, como liberar a câmera ou o local,
    e o quadro da câmera agora, com ~1024 px no lado maior. */
@@ -312,7 +318,7 @@ ${BARRA_PONTO}
     <p class="hint" id="ultimo"></p>
     <section class="bloco" id="aviso" hidden>
       <h2>Aviso de privacidade</h2>
-      <p>Ao registrar o ponto, este celular manda para o RH da Deconto uma foto sua e o local daquele momento. No checklist do caminhão, manda para o escritório (DECONTO) as fotos dos itens Não OK e o local daquele momento. Nada é enviado fora disso, e a Deconto usa só para conferir o ponto e o checklist (LGPD).</p>
+      <p>Ao registrar o ponto, este celular manda para o RH da Deconto uma foto sua e o local daquele momento. No checklist do caminhão, manda para o escritório (DECONTO) as fotos dos itens Não OK e o local daquele momento.${estado.controlaJornada ? ' Como você controla a jornada, cada toque na situação (Dirigindo, Espera e as outras) manda para o RH o local daquele momento, sem foto.' : ''} Nada é enviado fora disso, e a Deconto usa só para conferir o ponto e o checklist (LGPD).</p>
       <div><button class="btn" type="button" id="entendi">Entendi</button></div>
     </section>
     <button class="btn bater entrada" type="button" id="bater" hidden>Registrar entrada</button>
@@ -325,6 +331,12 @@ ${BARRA_PONTO}
       <strong id="comp-tipo"></strong>
       <p id="comp-det"></p>
     </section>
+    ${estado.controlaJornada ? `<section class="bloco" id="jornada" hidden aria-label="Jornada">
+      <h2>Jornada</h2>
+      <p id="jor-agora"></p>
+      <div class="situacoes">${Object.entries(SITUACOES).map(([k, nome]) => `<button class="btn sec" type="button" data-situacao="${k}" aria-pressed="false">${esc(nome)}</button>`).join('')}</div>
+      <p class="hint">Toque na situação sempre que ela mudar. Vai a hora do servidor e o local, sem foto.</p>
+    </section>` : ''}
     <p class="hint">Ao tocar no botão, a câmera da frente abre para a foto e o celular pega o local na hora.</p>
     <div><a class="btn sec" href="/ponto/checklist" id="ir-checklist">Checklist do caminhão</a></div>
   </div>
@@ -341,11 +353,25 @@ function tic() {
   var d = new Date(Date.now() + dif);
   $('hora').textContent = d.toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit', second: '2-digit' });
   $('dia').textContent = d.toLocaleDateString('pt-BR', { timeZone: FUSO, weekday: 'long', day: '2-digit', month: 'long' });
+  tempoJornada();
 }
 function mostrar() {
   $('bater').textContent = P.proximo === 'saida' ? 'Registrar saída' : 'Registrar entrada';
   $('bater').className = 'btn bater ' + P.proximo;
   $('ultimo').textContent = P.ultimo ? 'Último registro: ' + NOME_TIPO[P.ultimo.tipo] + ' em ' + dataBR(P.ultimo.data) + ' às ' + P.ultimo.hora + '.' : 'Nenhum registro ainda.';
+  if (!P.controlaJornada) return;
+  // os botões de situação: só depois da Entrada de hoje (e do aviso de privacidade)
+  $('jornada').hidden = !aviso || P.proximo !== 'saida';
+  document.querySelectorAll('[data-situacao]').forEach(function (b) { b.setAttribute('aria-pressed', String(!!P.jornada && b.dataset.situacao === P.jornada.situacao)); });
+  tempoJornada();
+}
+var nomeSituacao = function (k) { var b = document.querySelector('[data-situacao="' + k + '"]'); return b ? b.textContent : k; };
+function tempoJornada() {
+  if (!P.controlaJornada) return;
+  if (!P.jornada) { $('jor-agora').textContent = ''; return; }
+  // shortcut: hora de Xanxerê fixa em -03:00 (sem horário de verão desde 2019); se voltar, mandar o "em" do servidor
+  var m = Math.max(0, Math.floor((Date.now() + dif - Date.parse(P.jornada.data + 'T' + P.jornada.hora + ':00-03:00')) / 60000));
+  $('jor-agora').textContent = 'Agora: ' + nomeSituacao(P.jornada.situacao) + ' desde ' + P.jornada.hora + ' (há ' + (m >= 60 ? Math.floor(m / 60) + ' h ' : '') + (m % 60) + ' min)';
 }
 function msg(t, erro) { $('msg').textContent = t; $('msg').className = 'msg' + (erro ? ' erro' : ''); }
 ${JS_CAMERA}
@@ -365,7 +391,8 @@ $('aviso').hidden = aviso;
 $('bater').hidden = !aviso;
 $('entendi').addEventListener('click', function () {
   try { localStorage.setItem('ponto-aviso-lido', '1'); } catch (e) { /* mostra de novo na próxima vez */ }
-  $('aviso').hidden = true; $('bater').hidden = false; $('bater').focus();
+  aviso = true;
+  $('aviso').hidden = true; $('bater').hidden = false; mostrar(); $('bater').focus();
 });
 // a foto é sempre ao vivo, da câmera da frente: não há como escolher uma da galeria
 $('bater').addEventListener('click', async function () {
@@ -416,12 +443,41 @@ $('tirar').addEventListener('click', async function () {
     }
     P.proximo = d.proximo;
     P.ultimo = { tipo: d.tipo, data: d.data, hora: d.hora };
+    P.jornada = d.tipo === 'entrada' ? { situacao: 'parado', data: d.data, hora: d.hora } : null; // até o primeiro toque, trabalho parado
     mostrar();
     msg('');
     $('comp-tipo').textContent = NOME_TIPO[d.tipo] + ' registrada às ' + d.hora;
     $('comp-det').textContent = d.nome + ' · ' + dataBR(d.data) + ' · hora do servidor';
     $('comprovante').hidden = false;
   } finally { $('bater').disabled = false; }
+});
+// situação da jornada: o local do GPS na hora, sem foto; a hora que vale é a do servidor
+if (P.controlaJornada) $('jornada').addEventListener('click', async function (e) {
+  var b = e.target.closest('[data-situacao]'), botoes = document.querySelectorAll('[data-situacao]');
+  if (!b) return;
+  msg('');
+  $('comprovante').hidden = true;
+  botoes.forEach(function (x) { x.disabled = true; });
+  try {
+    msg('Pegando o local…');
+    var pos;
+    try { pos = await local(); } catch (er) {
+      msg(er && er.code === 1 ? 'Sem a localização a situação não é marcada: o local não foi liberado para o app do ponto.' + comoLiberar('Local', 'Localização') : 'Sem a localização a situação não é marcada, e não consegui pegar o local. Ligue o GPS (Localização), vá para um lugar aberto e tente de novo.', true);
+      return;
+    }
+    msg('Enviando…');
+    var r, d;
+    try {
+      r = await fetch('/ponto/marcar', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ situacao: b.dataset.situacao, lat: pos.coords.latitude, lon: pos.coords.longitude, precisao: Math.round(pos.coords.accuracy || 0) }) });
+      d = await r.json().catch(function () { return {}; });
+    } catch (er) { msg('Não deu para confirmar se a marcação chegou (sem internet?). Abra o app de novo e confira a situação de agora antes de tentar outra vez.', true); return; }
+    if (r.status === 401 || r.status === 403) { location.replace('/ponto/'); return; } // saiu deste celular, tem de trocar a senha ou o RH desligou a jornada
+    if (!r.ok) { msg(d.erro || 'A situação não foi marcada. Tente de novo.', true); return; }
+    P.jornada = { situacao: d.situacao, data: d.data, hora: d.hora };
+    mostrar();
+    msg(nomeSituacao(d.situacao) + ' marcado às ' + d.hora + ' (hora do servidor).');
+  } finally { botoes.forEach(function (x) { x.disabled = false; }); }
 });
 $('f-trocar').addEventListener('submit', async function (e) {
   e.preventDefault();

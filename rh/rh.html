@@ -93,10 +93,21 @@ dialog form { display: flex; flex-direction: column; gap: 12px; }
 .endereco { overflow-wrap: anywhere; }
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: calc(100vw - 32px); background: var(--barra); color: var(--barra-ink); padding: 10px 16px; border-radius: 10px; font-weight: 600; opacity: 0; visibility: hidden; transition: opacity 0.2s; z-index: 10; }
 .toast.show { opacity: 1; visibility: visible; } .toast.erro { background: var(--bad); color: #fff; }
+/* Jornada: a barra do dia, da Entrada à Saída, com uma cor por situação */
+.faixa-dia { position: relative; width: 100%; height: 22px; border-radius: 6px; background: var(--sunk); overflow: hidden; }
+.faixa-dia > span { position: absolute; top: 0; bottom: 0; }
+.faixa-horas { display: flex; justify-content: space-between; width: 100%; font-size: 0.8rem; color: var(--muted); }
+.s-direcao { background: #1C47B5; } .s-parado { background: #B26A00; } .s-espera { background: #7C3AED; } .s-refeicao { background: #0B7550; } .s-descanso { background: #8A94A6; }
+.legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.88rem; color: var(--muted); }
+.legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.jor-totais { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 0.92rem; margin: 0; }
+.jor-totais b { font-variant-numeric: tabular-nums; }
+.jor-dia .pill { white-space: normal; } /* alertas longos quebram a linha no celular */
+details.bloco summary { cursor: pointer; font-weight: 700; }
 .so-impressao { display: none; }
 @media print {
   body { background: #fff; color: #000; font-size: 11pt; }
-  .barra, .topo, .abas, #v-registros, #v-funcionarios, .filtros, .toast, dialog, .nao-imprime { display: none !important; }
+  .barra, .topo, .abas, #v-registros, #v-funcionarios, #v-jornada, .filtros, .toast, dialog, .nao-imprime { display: none !important; }
   #v-relatorio { display: flex !important; }
   .wrap { padding: 0; max-width: none; }
   .so-impressao { display: block; }
@@ -119,6 +130,7 @@ dialog form { display: flex; flex-direction: column; gap: 12px; }
     <a href="#registros" data-aba="registros">Registros</a>
     <a href="#funcionarios" data-aba="funcionarios">Funcionários</a>
     <a href="#relatorio" data-aba="relatorio">Relatório do mês</a>
+    <a href="#jornada" data-aba="jornada">Jornada</a>
   </nav>
 
   <section id="v-registros" aria-label="Registros">
@@ -140,6 +152,7 @@ dialog form { display: flex; flex-direction: column; gap: 12px; }
         <label>Cargo <input id="fu-cargo" autocomplete="off"></label>
         <label>Jornada do dia <input id="fu-jornada" placeholder="8:48" autocomplete="off"></label>
         <label>Situação <select id="fu-sit"><option value="ativo">Ativo</option><option value="desligado">Desligado</option></select></label>
+        <label class="check"><input type="checkbox" id="fu-motorista"> Motorista — controla jornada</label>
       </div>
       <div class="botoes"><button class="btn" type="submit">Salvar</button><button class="btn sec" type="button" data-acao="cancelar-func" id="fu-cancelar" hidden>Cancelar</button></div>
     </form>
@@ -154,6 +167,31 @@ dialog form { display: flex; flex-direction: column; gap: 12px; }
     </div>
     <div id="m-conteudo" class="lista"></div>
   </section>
+
+  <section id="v-jornada" aria-label="Jornada" hidden>
+    <div class="filtros">
+      <label>Mês <input type="month" id="j-mes"></label>
+      <div class="botoes"><button class="btn" type="button" data-acao="excel-jornada">Baixar Excel</button></div>
+    </div>
+    <p class="hint">Jornada do motorista (Lei 13.103): quem tem "Motorista — controla jornada" no cadastro marca a situação no app do ponto. Jornada = direção + trabalho parado + espera; hora extra é o que passa de 8 h.</p>
+    <p class="legenda"><span><i class="s-direcao"></i>Dirigindo</span><span><i class="s-parado"></i>Trabalhando parado</span><span><i class="s-espera"></i>Espera</span><span><i class="s-refeicao"></i>Refeição</span><span><i class="s-descanso"></i>Descanso</span></p>
+    <div id="j-conteudo" class="lista"></div>
+    <details class="bloco" id="j-config">
+      <summary>Configurações: limites dos alertas</summary>
+      <form id="f-limites" novalidate>
+        <div class="campos">
+          <label>Direção contínua até <input id="li-direcaoContinua" autocomplete="off"></label>
+          <label>Descanso ou refeição de pelo menos <input id="li-descanso" autocomplete="off"></label>
+          <label>em cada (horas de direção) <input id="li-cadaDirecao" autocomplete="off"></label>
+          <label>Refeição de pelo menos <input id="li-refeicao" autocomplete="off"></label>
+          <label>Hora extra até <input id="li-horaExtra" autocomplete="off"></label>
+          <label>Entre a Saída e a Entrada seguinte, pelo menos <input id="li-interjornada" autocomplete="off"></label>
+        </div>
+        <p class="hint">Em horas, como 5:30. Hora extra: 2:00 pela lei, até 4:00 com convenção coletiva.</p>
+        <div class="botoes"><button class="btn" type="submit">Salvar limites</button></div>
+      </form>
+    </details>
+  </section>
 </main>
 
 <dialog id="d-cor" aria-labelledby="co-titulo">
@@ -161,7 +199,7 @@ dialog form { display: flex; flex-direction: column; gap: 12px; }
     <h2 id="co-titulo">Corrigir registro</h2>
     <p class="hint" id="co-sobre"></p>
     <div class="campos">
-      <label>Tipo <select id="co-tipo"><option value="entrada">Entrada</option><option value="saida">Saída</option></select></label>
+      <label><span id="co-tipo-nome">Tipo</span> <select id="co-tipo"></select></label>
       <label>Dia <input type="date" id="co-data"></label>
       <label>Hora <input type="time" id="co-hora"></label>
     </div>
@@ -190,8 +228,9 @@ dialog form { display: flex; flex-direction: column; gap: 12px; }
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // acessos: quem já tem senha do app do ponto ({ id, trocar }; a senha fica só no servidor, embaralhada)
-const COLS = ['funcionarios', 'pontos', 'acessos'];
-const D = { funcionarios: new Map(), pontos: new Map(), acessos: new Map() };
+// marcacoes: as situações da jornada do motorista; config: os limites dos alertas (config/jornada)
+const COLS = ['funcionarios', 'pontos', 'acessos', 'marcacoes', 'config'];
+const D = { funcionarios: new Map(), pontos: new Map(), acessos: new Map(), marcacoes: new Map(), config: new Map() };
 const todos = c => [...D[c].values()];
 const FUSO = 'America/Sao_Paulo'; // o dia do ponto é o de Xanxerê, como no servidor
 const hojeISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -203,6 +242,9 @@ const fmtHoras = m => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0')
 const fmtCPF = c => (/^\d{11}$/.test(c || '') ? c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : c || '');
 const fmtQuando = iso => { const d = new Date(iso); return d.toLocaleDateString('pt-BR', { timeZone: FUSO }) + ' ' + d.toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' }); };
 const NOME_TIPO = { entrada: 'Entrada', saida: 'Saída' };
+const SITUACAO = { direcao: 'Dirigindo', parado: 'Trabalhando parado', espera: 'Espera', refeicao: 'Refeição', descanso: 'Descanso' }; // as de painel/servidor/jornada.js
+const nomeDe = (col, p) => (col === 'pontos' ? NOME_TIPO[p.tipo] : SITUACAO[p.situacao]);
+const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 const porNome = (a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR');
 const novoId = p => p + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
 // "8:48", "8h48" ou "8" → minutos
@@ -276,9 +318,9 @@ function mostrarEstado() {
 /* Índice feito uma vez por desenho da tela: troca = quem corrigiu cada registro (id do original →
    registro novo); porDia = registros de cada funcionário em cada dia (um ano de registros de 50
    pessoas levava segundos sem ele). */
-function trocas() {
+function trocas(col = 'pontos') {
   const troca = new Map(), porDia = new Map();
-  for (const p of D.pontos.values()) {
+  for (const p of D[col].values()) {
     if (p.substitui) troca.set(p.substitui, p);
     if (p.anulado || !p.data) continue;
     const k = p.funcionarioId + '|' + p.data;
@@ -306,20 +348,21 @@ function diaDe(fid, data, troca = trocas()) {
 }
 
 /* ---------- Registros ---------- */
-function linhaRegistro(p, troca) {
-  const novo = troca.get(p.id), orig = p.substitui ? D.pontos.get(p.substitui) : null;
+// um registro do ponto (col 'pontos') ou uma marcação da jornada (col 'marcacoes')
+function linhaRegistro(p, troca, col = 'pontos') {
+  const novo = troca.get(p.id), orig = p.substitui ? D[col].get(p.substitui) : null;
   const notas = [];
   if (p.origem === 'rh') {
     let n = (orig ? 'Corrigido' : 'Incluído') + ' por ' + p.por + ' em ' + fmtQuando(p.alteradoEm) + ': ' + p.justificativa;
-    if (orig) n += ' · era ' + orig.hora + (orig.tipo !== p.tipo ? ' (' + NOME_TIPO[orig.tipo].toLowerCase() + ')' : '') + (orig.data !== p.data ? ' de ' + dataBR(orig.data) : '');
+    if (orig) n += ' · era ' + orig.hora + (nomeDe(col, orig) !== nomeDe(col, p) ? ' (' + nomeDe(col, orig).toLowerCase() + ')' : '') + (orig.data !== p.data ? ' de ' + dataBR(orig.data) : '');
     notas.push(n);
   }
   if (novo) notas.push((novo.anulado ? 'Desconsiderado' : 'Corrigido') + ' por ' + novo.por + ' em ' + fmtQuando(novo.alteradoEm) + ': ' + novo.justificativa);
   const foto = p.foto && p.foto.id ? `<a class="foto" href="api/arquivos/${esc(p.foto.id)}" target="_blank" rel="noopener"><img src="api/arquivos/${esc(p.foto.id)}" alt="Foto do registro das ${esc(p.hora)}" width="56" height="56"></a>` : '';
   const mapa = p.lat != null && p.lon != null
     ? ` · <a href="https://www.google.com/maps?q=${esc(p.lat)},${esc(p.lon)}" target="_blank" rel="noopener">ver no mapa</a>${p.precisao ? ` <span class="hint">(±${esc(p.precisao)} m)</span>` : ''}` : '';
-  return `<li class="reg ${esc(p.tipo)}${novo ? ' riscado' : ''}">${foto}<div class="reg-txt"><div><span class="tipo">${NOME_TIPO[p.tipo]}</span> <b>${esc(p.hora)}</b>${mapa}</div>${notas.map(n => `<small>${esc(n)}</small>`).join('')}</div>`
-    + (novo ? '' : `<button type="button" class="btn sec mini" data-acao="corrigir" data-id="${esc(p.id)}">Corrigir</button>`) + '</li>';
+  return `<li class="reg ${esc(p.tipo || 'marcacao')}${novo ? ' riscado' : ''}">${foto}<div class="reg-txt"><div><span class="tipo">${esc(nomeDe(col, p))}</span> <b>${esc(p.hora)}</b>${mapa}</div>${notas.map(n => `<small>${esc(n)}</small>`).join('')}</div>`
+    + (novo ? '' : `<button type="button" class="btn sec mini" data-acao="corrigir" data-col="${col}" data-id="${esc(p.id)}">Corrigir</button>`) + '</li>';
 }
 function blocoDia(f, data, r, troca) {
   const linhas = r.regs.map(p => linhaRegistro(p, troca)).join('') || '<li class="sem">Sem registro neste dia.</li>';
@@ -359,15 +402,19 @@ function renderRegistros() {
 }
 
 /* ---------- correção e inclusão ---------- */
-let corAlvo = null; // { substitui } para corrigir, { funcionarioId, data } para incluir
+// col: 'pontos' (entrada ou saída) ou 'marcacoes' (a situação da jornada); o mesmo diálogo e a mesma regra
+let corAlvo = null; // { col, substitui } para corrigir, { col, funcionarioId, data } para incluir
 function abrirCorrecao(alvo) {
   corAlvo = alvo;
-  const p = alvo.substitui ? D.pontos.get(alvo.substitui) : null;
+  const col = alvo.col, ponto = col === 'pontos';
+  const p = alvo.substitui ? D[col].get(alvo.substitui) : null;
   const f = D.funcionarios.get(p ? p.funcionarioId : alvo.funcionarioId);
-  const r = p ? null : diaDe(alvo.funcionarioId, alvo.data);
-  $('#co-titulo').textContent = p ? 'Corrigir registro' : 'Incluir registro';
-  $('#co-sobre').textContent = (f ? f.nome : '') + (p ? ' · ' + NOME_TIPO[p.tipo] + ' de ' + dataBR(p.data) + ' às ' + p.hora : '');
-  $('#co-tipo').value = p ? p.tipo : (r.marcas.length && r.marcas[r.marcas.length - 1].tipo === 'entrada' ? 'saida' : 'entrada');
+  const r = p || !ponto ? null : diaDe(alvo.funcionarioId, alvo.data);
+  $('#co-titulo').textContent = (p ? 'Corrigir ' : 'Incluir ') + (ponto ? 'registro' : 'marcação');
+  $('#co-sobre').textContent = (f ? f.nome : '') + (p ? ' · ' + nomeDe(col, p) + ' de ' + dataBR(p.data) + ' às ' + p.hora : '');
+  $('#co-tipo-nome').textContent = ponto ? 'Tipo' : 'Situação';
+  $('#co-tipo').innerHTML = Object.entries(ponto ? NOME_TIPO : SITUACAO).map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('');
+  $('#co-tipo').value = p ? (ponto ? p.tipo : p.situacao) : !ponto ? 'direcao' : (r.marcas.length && r.marcas[r.marcas.length - 1].tipo === 'entrada' ? 'saida' : 'entrada');
   $('#co-data').value = p ? p.data : alvo.data;
   $('#co-hora').value = p ? p.hora : '';
   $('#co-anular').checked = false;
@@ -388,10 +435,11 @@ async function gravarCorrecao() {
   const justificativa = $('#co-just').value.trim(), anular = !$('#co-anular-l').hidden && $('#co-anular').checked;
   if (!justificativa) { $('#co-msg').textContent = 'Escreva a justificativa: ela fica guardada junto com a mudança.'; return; }
   if (!anular && (!$('#co-data').value || !$('#co-hora').value)) { $('#co-msg').textContent = 'Preencha o dia e a hora.'; return; }
-  const corpo = Object.assign({}, corAlvo, { justificativa }, anular ? { anulado: true } : { tipo: $('#co-tipo').value, data: $('#co-data').value, hora: $('#co-hora').value.slice(0, 5) });
+  const { col, ...alvo } = corAlvo;
+  const corpo = Object.assign(alvo, { justificativa }, anular ? { anulado: true } : { [col === 'pontos' ? 'tipo' : 'situacao']: $('#co-tipo').value, data: $('#co-data').value, hora: $('#co-hora').value.slice(0, 5) });
   try {
-    const d = await api('POST', 'api/pontos', corpo);
-    D.pontos.set(d.ponto.id, d.ponto);
+    const d = await api('POST', 'api/' + col, corpo), reg = d.ponto || d.marcacao;
+    D[col].set(reg.id, reg);
     $('#d-cor').close();
     toast(anular ? 'Registro desconsiderado. O original continua guardado.' : corAlvo.substitui ? 'Registro corrigido. O original continua guardado.' : 'Registro incluído.');
     render();
@@ -415,6 +463,7 @@ function editarFunc(id) {
   $('#fu-cargo').value = f.cargo || '';
   $('#fu-jornada').value = f.jornadaMin ? fmtHoras(f.jornadaMin) : '';
   $('#fu-sit').value = f.situacao === 'desligado' ? 'desligado' : 'ativo';
+  $('#fu-motorista').checked = f.controlaJornada === true;
   $('#fu-titulo').textContent = 'Editar ' + f.nome;
   $('#fu-cancelar').hidden = false;
   $('#fu-nome').focus();
@@ -458,7 +507,7 @@ async function salvarFunc() {
   if (cpf.length !== 11 && (cpf || $('#fu-sit').value === 'ativo')) return toast('Escreva o CPF (11 números): é com ele que o funcionário entra no app do ponto.', true);
   if (!jornadaMin) return toast('Escreva a jornada do dia em horas, como 8:48.', true);
   const id = editando || novoId('fu-'), antes = D.funcionarios.get(id), agora = new Date().toISOString();
-  const obj = Object.assign({ criadoEm: agora }, antes, { id, nome, cpf, cargo: $('#fu-cargo').value.trim(), jornadaMin, situacao: $('#fu-sit').value, alteradoEm: agora });
+  const obj = Object.assign({ criadoEm: agora }, antes, { id, nome, cpf, cargo: $('#fu-cargo').value.trim(), jornadaMin, situacao: $('#fu-sit').value, controlaJornada: $('#fu-motorista').checked, alteradoEm: agora });
   try {
     await api('PUT', 'api/dados/funcionarios/' + encodeURIComponent(id), obj);
     D.funcionarios.set(id, obj);
@@ -648,11 +697,101 @@ function baixarExcel() {
   const mes = $('#m-mes').value || hojeISO().slice(0, 7);
   let arq;
   try { arq = planilhaMes(mes); } catch (e) { toast('Não consegui montar a planilha.', true); return; }
+  baixar(arq, 'ponto-' + mes + '.xlsx');
+}
+function baixar(arq, nome) {
   const url = URL.createObjectURL(arq), a = document.createElement('a');
-  a.href = url; a.download = 'ponto-' + mes + '.xlsx'; a.rel = 'noopener';
+  a.href = url; a.download = nome; a.rel = 'noopener';
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2000);
   toast('Planilha salva.');
+}
+
+/* ---------- Jornada do motorista ----------
+   A conta (faixas, totais e alertas de cada dia) é do servidor (GET api/jornada?mes=, painel/servidor/jornada.js):
+   a tela só desenha. Qualquer gravação no RH pede a conta de novo. */
+const TOTAIS = [['direcao', 'Direção'], ['parado', 'Trabalho parado'], ['espera', 'Espera'], ['refeicao', 'Refeição'], ['descanso', 'Descanso'], ['jornada', 'Jornada'], ['extra', 'Hora extra']];
+const LIMITES = ['direcaoContinua', 'descanso', 'cadaDirecao', 'refeicao', 'horaExtra', 'interjornada'];
+let J = null, pedidoJ = 0, esperaJ = null, limitesEditados = false;
+const buscarJornada = mes => api('GET', 'api/jornada?mes=' + encodeURIComponent(mes));
+function pedirJornada() {
+  clearTimeout(esperaJ);
+  esperaJ = setTimeout(async () => {
+    const n = ++pedidoJ;
+    let d;
+    try { d = await buscarJornada($('#j-mes').value); } catch (e) { return; } // sem conexão: o aviso do topo já diz
+    if (n !== pedidoJ) return; // um pedido mais novo (outro mês) já saiu
+    J = d;
+    if (abaAtual() === 'jornada') desenharJornada();
+  }, 250);
+}
+function renderJornada() {
+  if (!$('#j-mes').value) $('#j-mes').value = hojeISO().slice(0, 7);
+  desenharJornada();
+  pedirJornada();
+}
+function diaJornada(m, d, troca) {
+  const ini = d.faixas.length ? d.faixas[0].ini : 0, fim = d.faixas.length ? d.faixas[d.faixas.length - 1].fim : 0, tam = Math.max(1, fim - ini);
+  const barra = d.faixas.length ? `<div class="faixa-dia" role="img" aria-label="${esc(d.faixas.map(f => SITUACAO[f.situacao] + ' ' + hhmm(f.ini) + ' a ' + hhmm(f.fim)).join('; '))}">`
+    + d.faixas.map(f => `<span class="s-${esc(f.situacao)}" style="left:${(f.ini - ini) / tam * 100}%;width:${(f.fim - f.ini) / tam * 100}%" title="${esc(SITUACAO[f.situacao] + ' ' + hhmm(f.ini) + ' a ' + hhmm(f.fim))}"></span>`).join('')
+    + `</div><div class="faixa-horas"><span>${hhmm(ini)}</span><span>${hhmm(fim)}</span></div>` : '';
+  const regs = troca.dia(m.id, d.data).slice().sort(ordemHora);
+  return `<article class="dia jor-dia" data-dia="${esc(d.data)}"><header><div><strong>${diaSemana(d.data)}, ${dataBR(d.data)}</strong></div>`
+    + `<div class="soma">${d.alertas.map(a => `<span class="pill bad">${esc(a)}</span>`).join('') || '<span class="pill ok">sem alerta</span>'}</div></header>${barra}`
+    + `<p class="jor-totais">${TOTAIS.map(([k, n]) => `<span>${n} <b>${fmtHoras(d.totais[k])}</b></span>`).join(' ')}</p>`
+    + `<ul class="marcas">${regs.map(p => linhaRegistro(p, troca, 'marcacoes')).join('') || '<li class="sem">Nenhuma marcação neste dia.</li>'}</ul>`
+    + `<button type="button" class="btn sec mini" data-acao="incluir" data-col="marcacoes" data-id="${esc(m.id)}" data-dia="${esc(d.data)}">Incluir marcação</button></article>`;
+}
+function desenharJornada() {
+  const mes = $('#j-mes').value;
+  if (!J || J.mes !== mes) { $('#j-conteudo').innerHTML = '<p class="vazio">Calculando…</p>'; return; }
+  if (!limitesEditados) LIMITES.forEach(k => { $('#li-' + k).value = fmtHoras(J.limites[k]); });
+  const num = v => `<td class="num">${v}</td>`, troca = trocas('marcacoes');
+  const resumo = `<section class="bloco"><h2>Jornada de ${nomeMes(mes)}</h2><div class="rolar"><table class="tabela" id="j-resumo"><thead><tr><th>Motorista</th><th class="num">Horas normais</th><th class="num">Horas extras</th><th class="num">Espera</th><th class="num">Direção</th><th class="num">Alertas</th></tr></thead><tbody>`
+    + (J.motoristas.map(m => `<tr data-func="${esc(m.id)}"><td><strong>${esc(m.nome)}</strong></td>${num(fmtHoras(m.mes.normais))}${num(fmtHoras(m.mes.extras))}${num(fmtHoras(m.mes.espera))}${num(fmtHoras(m.mes.direcao))}${num(m.mes.alertas)}</tr>`).join('')
+      || '<tr><td colspan="6" class="vazio">Nenhum motorista: marque "Motorista — controla jornada" no cadastro do funcionário.</td></tr>')
+    + '</tbody></table></div></section>';
+  const blocos = J.motoristas.map(m => `<section class="bloco jor-func" data-func="${esc(m.id)}"><h2>${esc(m.nome)}</h2>`
+    + (m.dias.map(d => diaJornada(m, d, troca)).join('') || '<p class="vazio">Nenhum dia com entrada neste mês.</p>') + '</section>').join('');
+  $('#j-conteudo').innerHTML = resumo + blocos;
+}
+$('#f-limites').addEventListener('input', () => { limitesEditados = true; });
+$('#f-limites').addEventListener('submit', e => { e.preventDefault(); umEnvio(e.target, salvarLimites); });
+async function salvarLimites() {
+  const obj = { id: 'jornada' };
+  for (const k of LIMITES) {
+    obj[k] = lerJornada($('#li-' + k).value);
+    if (!obj[k]) { $('#li-' + k).focus(); return toast('Escreva cada limite em horas, como 5:30.', true); }
+  }
+  try {
+    await api('PUT', 'api/dados/config/jornada', obj);
+    limitesEditados = false;
+    toast('Limites salvos.');
+    pedirJornada();
+  } catch (er) { toast(er.message, true); }
+}
+// Excel do mês: Resumo e uma aba por motorista, cada dia com os totais em [h]:mm e os alertas
+async function planilhaJornada(mes) {
+  const j = await buscarJornada(mes), sub = 'Jornada do motorista (Lei 13.103), controle interno · ' + emitido();
+  const cab = l => l.map(v => ({ v, s: XS.cab }));
+  const resumo = { nome: 'Resumo', larguras: [30, 14, 14, 12, 12, 10], linhas: [
+    [{ v: 'Jornada de ' + nomeMes(mes), s: XS.titulo }], [{ v: sub, s: XS.fraco }], [],
+    cab(['Motorista', 'Horas normais', 'Horas extras', 'Espera', 'Direção', 'Alertas']),
+    ...j.motoristas.map(m => [{ v: m.nome, s: XS.forte }, xH(m.mes.normais), xH(m.mes.extras), xH(m.mes.espera), xH(m.mes.direcao), { v: m.mes.alertas, s: m.mes.alertas ? XS.marcado : XS.txt }]),
+  ] };
+  const abas = j.motoristas.map(m => ({ nome: m.nome, larguras: [12, 7, 10, 12, 10, 10, 10, 10, 11, 48], linhas: [
+    [{ v: m.nome + ' · jornada de ' + nomeMes(mes), s: XS.titulo }], [{ v: sub, s: XS.fraco }], [],
+    cab(['Data', 'Dia', ...TOTAIS.map(t => t[1]), 'Alertas']),
+    ...m.dias.map(d => [{ d: d.data }, { v: diaSemana(d.data), s: XS.txt }, ...TOTAIS.map(([k]) => xH(d.totais[k])), { v: d.alertas.join('; '), s: d.alertas.length ? XS.marcado : XS.txt }]),
+    [{ v: 'Total do mês', s: XS.totalTxt }, { v: '', s: XS.totalTxt }, ...TOTAIS.map(([k]) => xH(m.dias.reduce((t, d) => t + d.totais[k], 0), XS.horaTotal)), { v: '', s: XS.totalTxt }],
+  ] }));
+  return montarXlsx([resumo, ...abas]);
+}
+async function baixarExcelJornada() {
+  const mes = $('#j-mes').value || hojeISO().slice(0, 7);
+  let arq;
+  try { arq = await planilhaJornada(mes); } catch (e) { toast('Não consegui montar a planilha.', true); return; }
+  baixar(arq, 'jornada-' + mes + '.xlsx');
 }
 
 /* ---------- tela ---------- */
@@ -664,7 +803,7 @@ function toast(t, erro) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.className = 'toast'; }, 5000);
 }
-const ABAS = ['registros', 'funcionarios', 'relatorio'];
+const ABAS = ['registros', 'funcionarios', 'relatorio', 'jornada'];
 const abaAtual = () => (ABAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'registros');
 function opcoesFuncionario() {
   const sel = $('#r-func'), v = sel.value;
@@ -681,6 +820,7 @@ function render() {
   opcoesFuncionario();
   if (a === 'registros') renderRegistros();
   else if (a === 'funcionarios') renderFuncionarios();
+  else if (a === 'jornada') renderJornada();
   else renderRelatorio();
   mostrarEstado();
 }
@@ -688,8 +828,8 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-acao]');
   if (!b) return;
   const { acao, id } = b.dataset;
-  if (acao === 'corrigir') abrirCorrecao({ substitui: id });
-  else if (acao === 'incluir') abrirCorrecao({ funcionarioId: id, data: b.dataset.dia });
+  if (acao === 'corrigir') abrirCorrecao({ col: b.dataset.col || 'pontos', substitui: id });
+  else if (acao === 'incluir') abrirCorrecao({ col: b.dataset.col || 'pontos', funcionarioId: id, data: b.dataset.dia });
   else if (acao === 'fechar-cor') $('#d-cor').close();
   else if (acao === 'ver-dia') { $('#r-dia').value = b.dataset.dia; $('#r-func').value = ''; render(); }
   else if (acao === 'senha') senhaApp(id);
@@ -700,9 +840,10 @@ document.addEventListener('click', e => {
   else if (acao === 'cancelar-func') limparFunc();
   else if (acao === 'imprimir') window.print();
   else if (acao === 'excel') baixarExcel();
+  else if (acao === 'excel-jornada') baixarExcelJornada();
   else if (acao === 'sair') api('POST', '/api/sair', {}).catch(() => {}).then(() => { location.href = '/entrar'; });
 });
-['#r-dia', '#r-func', '#m-mes'].forEach(s => $(s).addEventListener('change', render));
+['#r-dia', '#r-func', '#m-mes', '#j-mes'].forEach(s => $(s).addEventListener('change', render));
 window.addEventListener('hashchange', render);
 if (window.PAINEL) {
   $('#quem-nome').textContent = window.PAINEL.nome || window.PAINEL.usuario || '';

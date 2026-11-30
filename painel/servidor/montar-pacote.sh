@@ -20,6 +20,8 @@ cp "$AQUI/icones/icone-192.png" "$AQUI/icones/icone-512.png" "$DEST/icones/"
 cp "$AQUI/estoque.js" "$DEST/"
 # Checklist antes da operação: as regras (a tela fica em paginas.js)
 cp "$AQUI/checklist.js" "$DEST/"
+# Jornada do motorista: a conta do dia (a tela fica em paginas.js e no rh.html)
+cp "$AQUI/jornada.js" "$DEST/"
 cp "$RAIZ/estoque/estoque.html" "$DEST/publico/estoque.html"
 # Financeiro: o cálculo das contas e a página
 cp "$AQUI/financeiro.js" "$DEST/"

@@ -22,9 +22,10 @@ module.exports = [
     id: 'rh', numero: 3, nome: 'RH', pronto: true,
     descricao: 'Ponto pelo celular com foto e local, registros de cada dia e relatório do mês para a contabilidade.',
     pagina: 'rh.html', arquivos: true, extras: [], cor: '#0B7550',
-    // soServidor: só o servidor grava (o ponto do celular e a correção com justificativa).
+    // soServidor: só o servidor grava (o ponto e as marcações de jornada do celular, e a correção com justificativa).
+    // config: os limites dos alertas da jornada (config/jornada, jornada.js).
     // As senhas e as sessões do app do ponto ficam fora daqui (data/ponto-senhas.json e ponto-sessoes.json).
-    cols: ['funcionarios', 'pontos'], soServidor: ['pontos'],
+    cols: ['funcionarios', 'pontos', 'marcacoes', 'config'], soServidor: ['pontos', 'marcacoes'],
   },
   {
     id: 'financeiro', numero: 4, nome: 'Financeiro', pronto: true,
