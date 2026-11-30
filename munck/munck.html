@@ -301,6 +301,21 @@ button.seg { border: 0; background: transparent; }
 @media (prefers-reduced-motion: no-preference) { .toast { animation: sobe 0.18s ease-out; } @keyframes sobe { from { opacity: 0; transform: translate(-50%, 8px); } } }
 @media (pointer: coarse) { .lnk { min-height: 44px; padding: 10px 8px; } .btn.small, .filtros select { min-height: 44px; } .add { opacity: 0.7; } }
 @media (max-width: 560px) { .h1 { font-size: 1.6rem; } .ficha { padding: 14px; } .tabela th, .tabela td { padding: 8px; } }
+
+/* Orçamento impresso (Imprimir/PDF): no papel, só a proposta, preto no branco em qualquer tema */
+#orc-impressao { display: none; }
+@media print {
+  body.imprimir-orc > :not(#orc-impressao), body.imprimir-orc::before { display: none !important; }
+  body.imprimir-orc { background: #FFFFFF; }
+  body.imprimir-orc #orc-impressao { display: block; color: #000000; font-size: 11pt; }
+  #orc-impressao h1 { font-family: var(--display); font-size: 22pt; border-bottom: 2px solid #000000; padding-bottom: 6pt; margin-bottom: 4pt; }
+  #orc-impressao h2 { font-family: var(--display); font-size: 14pt; margin: 16pt 0 4pt; }
+  #orc-impressao table { border-collapse: collapse; width: 100%; }
+  #orc-impressao th, #orc-impressao td { text-align: left; padding: 4pt 6pt; border-bottom: 1px solid #BBBBBB; vertical-align: top; }
+  #orc-impressao th { width: 32%; font-weight: 600; }
+  #orc-impressao .total td, #orc-impressao .total th { font-weight: 700; border-bottom: 2px solid #000000; }
+  #orc-impressao p { margin-top: 10pt; }
+}
 </style>
 
 <header class="barra">
@@ -330,6 +345,7 @@ button.seg { border: 0; background: transparent; }
     <a class="aba" role="tab" href="#manutencao" data-aba="manutencao">Manutenção <span class="cont" id="cont-man" hidden></span></a>
     <a class="aba" role="tab" href="#relatorio" data-aba="relatorio">Relatório</a>
     <a class="aba" role="tab" href="#cadastro" data-aba="cadastro">Caminhões e motoristas</a>
+    <a class="aba" role="tab" href="#orcamentos" data-aba="orcamentos">Orçamentos</a>
   </nav>
 </header>
 
@@ -386,6 +402,7 @@ button.seg { border: 0; background: transparent; }
         <div class="campo"><label for="ag-serv">O que vai fazer</label><input id="ag-serv" name="servico" list="lista-servicos" autocomplete="off" placeholder="Ex.: Içar transformador"></div>
         <div class="campo"><label for="ag-sit">Situação</label><select id="ag-sit" name="situacao"></select></div>
         <div class="campo largo"><label for="ag-obs">Observação</label><input id="ag-obs" name="obs" autocomplete="off"></div>
+        <input type="hidden" name="orcamentoId">
       </div>
       <div class="calc" id="ag-calc" aria-live="polite"></div>
       <div class="acoes-linha">
@@ -660,6 +677,45 @@ button.seg { border: 0; background: transparent; }
     </section>
   </section>
 
+  <!-- ORÇAMENTOS -->
+  <section class="vista" id="v-orcamentos" data-vista="orcamentos" hidden>
+    <div class="cab">
+      <div><h1 class="h1">Orçamentos</h1><p class="hint">Proposta para o cliente: preço por hora, hora mínima e deslocamento, ou valor fixo. Aprovado, vira agendamento.</p></div>
+      <button class="btn" type="button" data-acao="abrir-form" data-form="f-orc">Novo orçamento</button>
+    </div>
+    <form class="ficha" id="f-orc" data-col="orcamentos" novalidate hidden>
+      <div class="ficha-cab">
+        <h2 class="h2" data-novo="Novo orçamento" data-editar="Editando orçamento">Novo orçamento</h2>
+        <button class="lnk" type="button" data-acao="fechar-form">Fechar</button>
+      </div>
+      <div class="campos">
+        <div class="campo"><label for="orc-cliente">Cliente</label><input id="orc-cliente" name="cliente" list="lista-clientes" autocomplete="off"></div>
+        <div class="campo"><label for="orc-contato">Contato</label><input id="orc-contato" name="contato" autocomplete="off" placeholder="Nome e telefone"></div>
+        <div class="campo"><label for="orc-serv">Serviço</label><input id="orc-serv" name="servico" list="lista-servicos" autocomplete="off" placeholder="Ex.: Içar transformador"></div>
+        <div class="campo"><label for="orc-cam">Caminhão</label><select id="orc-cam" name="caminhaoId" data-lista="caminhoes"></select><span class="dica">Opcional.</span></div>
+        <div class="campo"><label for="orc-dest-a">Destino A</label><input id="orc-dest-a" name="destinoA" data-sugere="destino" role="combobox" aria-autocomplete="list" aria-controls="sug-destino" aria-expanded="false" autocomplete="off" placeholder="De onde sai"></div>
+        <div class="campo"><label for="orc-dest-b">Destino B</label><input id="orc-dest-b" name="destinoB" data-sugere="destino" role="combobox" aria-autocomplete="list" aria-controls="sug-destino" aria-expanded="false" autocomplete="off" placeholder="Para onde vai"></div>
+        <div class="campo"><label for="orc-data">Data prevista</label><input type="date" id="orc-data" name="data"></div>
+        <div class="campo"><label for="orc-preco">Preço por hora (R$)</label><input id="orc-preco" name="precoHora" data-tipo="moeda" inputmode="decimal" autocomplete="off" placeholder="Ex.: 300,00"></div>
+        <div class="campo"><label for="orc-min">Hora mínima</label><input id="orc-min" name="horaMinima" data-tipo="dec" inputmode="decimal" autocomplete="off" placeholder="Ex.: 3"></div>
+        <div class="campo"><label for="orc-desl">Deslocamento (R$)</label><input id="orc-desl" name="deslocamento" data-tipo="moeda" inputmode="decimal" autocomplete="off" placeholder="0,00"><span class="dica">Valor fixo da ida e volta.</span></div>
+        <div class="campo"><label for="orc-fixo">Valor fixo (R$)</label><input id="orc-fixo" name="valorFixo" data-tipo="moeda" inputmode="decimal" autocomplete="off"><span class="dica">Opcional. No lugar da conta por hora.</span></div>
+        <div class="campo"><label for="orc-validade">Proposta válida até</label><input type="date" id="orc-validade" name="validade"></div>
+        <div class="campo"><label for="orc-sit">Situação</label><select id="orc-sit" name="situacao"><option value="rascunho">Rascunho</option><option value="enviado">Enviado ao cliente</option><option value="aprovado">Aprovado</option><option value="recusado">Recusado</option></select></div>
+        <div class="campo largo"><label for="orc-obs">Observação</label><input id="orc-obs" name="obs" autocomplete="off"><span class="dica">Sai na proposta impressa.</span></div>
+      </div>
+      <div class="acoes-linha">
+        <button class="btn" type="submit" data-novo="Salvar orçamento" data-editar="Salvar alteração">Salvar orçamento</button>
+        <button class="btn ghost" type="button" data-acao="cancelar-edicao" hidden>Cancelar edição</button>
+        <span class="f-msg" role="status"></span>
+      </div>
+    </form>
+    <section class="bloco">
+      <div class="bloco-cab"><div><h2 class="h2">Orçamentos</h2><p class="hint">Vencido: rascunho ou enviado depois da validade.</p></div></div>
+      <div class="tabela-box"><table class="tabela" id="t-orc"></table></div>
+    </section>
+  </section>
+
   <datalist id="lista-servicos"></datalist>
   <datalist id="lista-clientes"></datalist>
   <ul id="sug-destino" class="sugestoes" role="listbox" hidden></ul>
@@ -667,6 +723,7 @@ button.seg { border: 0; background: transparent; }
   <datalist id="lista-pecas"></datalist>
 </main>
 <div class="toast" id="toast" role="status" hidden></div>
+<div id="orc-impressao"></div>
 
 <script>
 'use strict';
@@ -677,7 +734,7 @@ button.seg { border: 0; background: transparent; }
    dados ficam na conta (capability db); aberto como arquivo, no navegador.
    ==================================================================== */
 
-const COLS = ['caminhoes', 'motoristas', 'obras', 'agenda', 'km', 'manutencoes', 'documentos', 'config'];
+const COLS = ['caminhoes', 'motoristas', 'obras', 'agenda', 'km', 'manutencoes', 'documentos', 'config', 'orcamentos'];
 const D = {};
 COLS.forEach(c => { D[c] = new Map(); });
 
@@ -689,9 +746,9 @@ const CATEGORIAS_CNH = ['B', 'C', 'D', 'E', 'AC', 'AD', 'AE'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const SEMANA_LONGA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
-const ABAS = ['painel', 'agenda', 'operacao', 'documento', 'manutencao', 'relatorio', 'cadastro'];
-const FORM_DA_COL = { caminhoes: 'f-cam', motoristas: 'f-mot', agenda: 'f-ag', km: 'f-km', manutencoes: 'f-man', documentos: 'f-doc' };
-const VISTA_DO_FORM = { 'f-cam': 'cadastro', 'f-mot': 'cadastro', 'f-ag': 'agenda', 'f-km': 'operacao', 'f-man': 'manutencao', 'f-doc': 'documento' };
+const ABAS = ['painel', 'agenda', 'operacao', 'documento', 'manutencao', 'relatorio', 'cadastro', 'orcamentos'];
+const FORM_DA_COL = { caminhoes: 'f-cam', motoristas: 'f-mot', agenda: 'f-ag', km: 'f-km', manutencoes: 'f-man', documentos: 'f-doc', orcamentos: 'f-orc' };
+const VISTA_DO_FORM = { 'f-cam': 'cadastro', 'f-mot': 'cadastro', 'f-ag': 'agenda', 'f-km': 'operacao', 'f-man': 'manutencao', 'f-doc': 'documento', 'f-orc': 'orcamentos' };
 const TIPOS_MANUT = ['Troca de óleo e filtros', 'Revisão preventiva', 'Pneus', 'Freios', 'Suspensão', 'Elétrica', 'Motor', 'Câmbio e embreagem', 'Funilaria e pintura',
   'Munck: sistema hidráulico', 'Munck: cabo de aço e gancho', 'Munck: lubrificação e graxa', 'Munck: inspeção e laudo (NR-11/NR-12)', 'Munck: reparo na estrutura', 'Corretiva (quebra)', 'Outro'];
 const NOME_APP = 'Controle de Operação';
@@ -1239,6 +1296,7 @@ function render() {
   else if (UI.aba === 'manutencao') { renderManut(); calcMan(); }
   else if (UI.aba === 'relatorio') renderRelatorio();
   else if (UI.aba === 'cadastro') renderCadastro();
+  else if (UI.aba === 'orcamentos') renderOrcamentos();
 }
 function renderEstado() {
   const el = $('#estado');
@@ -1668,6 +1726,7 @@ function calcKm() {
     const ag = agendaDe(o.caminhaoId, o.data)[0];
     if (ag) out.push(`<span class="info">Agendado em ${esc(fmtDataCurta(o.data))}: ${esc(descServ(ag) || ag.servico || 'serviço')}.</span>`);
   }
+  out.push(valorPeloOrcamento(o));
   $('#km-calc').innerHTML = out.join('');
 }
 /* preenche o que der: motorista, cliente e destinos do agendamento do dia; km e horímetro iniciais do último lançamento */
@@ -1706,6 +1765,88 @@ function sugerirAg() {
   if (c) autoValor(f.elements.motoristaId, c.motoristaId || '');
   calcAg();
 }
+
+/* ====================================================================
+   ORÇAMENTOS: a proposta para o cliente; aprovado, vira agendamento (com orcamentoId)
+   ==================================================================== */
+const SIT_ORC = { rascunho: 'Rascunho', enviado: 'Enviado', aprovado: 'Aprovado', recusado: 'Recusado', vencido: 'Vencido' };
+const PILL_ORC = { rascunho: '', enviado: 'info', aprovado: 'ok', recusado: 'bad', vencido: 'warn' };
+const nfH = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+/* "vencido" não é guardado: rascunho ou enviado com a validade já passada */
+const sitOrc = o => (o.situacao === 'rascunho' || o.situacao === 'enviado') && o.validade && o.validade < hojeISO() ? 'vencido' : (o.situacao || 'rascunho');
+const horasCobradas = (o, horas) => Math.max(horas || 0, o.horaMinima || 0);
+/* o valor fixo fica no lugar da conta por hora; o deslocamento soma nos dois */
+const valorOrc = (o, horas) => centavos((o.valorFixo != null ? o.valorFixo : horasCobradas(o, horas) * (o.precoHora || 0)) + (o.deslocamento || 0));
+function contaOrc(o, horas) {
+  if (o.valorFixo != null) return 'valor fixo' + (o.deslocamento ? ' + deslocamento ' + fR(o.deslocamento) : '');
+  return `${nfH.format(horasCobradas(o, horas))} h × ${fR(o.precoHora || 0)}${o.horaMinima ? `, mínimo ${nfH.format(o.horaMinima)} h` : ''}${o.deslocamento ? ', + deslocamento ' + fR(o.deslocamento) : ''}`;
+}
+const orcAgendado = o => todos('agenda').find(a => a.orcamentoId === o.id && agValido(a));
+function renderOrcamentos() {
+  const lista = todos('orcamentos').sort((a, b) => (b.criadoEm || '').localeCompare(a.criadoEm || ''));
+  const linhas = lista.map(o => {
+    const sit = sitOrc(o), ag = orcAgendado(o), alvo = 'orcamentos:' + esc(o.id);
+    const extra = `<button class="lnk" type="button" data-acao="orc-imprimir" data-alvo="${alvo}">Imprimir</button>`
+      + (sit === 'aprovado' && !ag ? `<button class="lnk" type="button" data-acao="orc-agendar" data-alvo="${alvo}">Agendar</button>` : '');
+    const conta = o.valorFixo != null ? 'Valor fixo' : fR(o.precoHora) + ' por hora' + (o.horaMinima ? ', mínimo ' + nfH.format(o.horaMinima) + ' h' : '');
+    return `<tr>
+      <td class="d">${o.data ? esc(fmtData(o.data)) : '<span class="sem">—</span>'}</td>
+      <td><span class="forte">${esc(o.cliente)}</span>${o.contato ? `<div class="fraco">${esc(o.contato)}</div>` : ''}</td>
+      <td>${esc(o.servico || '')}${rotaDe(o) ? `<div class="fraco">${esc(rotaDe(o))}</div>` : ''}</td>
+      <td class="n forte">${esc(fR(valorOrc(o, 0)))}<div class="fraco">${esc(conta)}</div></td>
+      <td class="d">${o.validade ? esc(fmtData(o.validade)) : '<span class="sem">—</span>'}</td>
+      <td><span class="pill ${PILL_ORC[sit] || ''}">${esc(SIT_ORC[sit] || '')}</span>${ag ? `<div class="fraco">Agendado para ${esc(fmtData(ag.data))}</div>` : ''}</td>
+      <td class="acoes">${acoesHTML('orcamentos', o.id, extra)}</td></tr>`;
+  });
+  tabela('#t-orc', [['Data prevista'], ['Cliente'], ['Serviço e destinos'], ['Valor', 'n'], ['Válido até'], ['Situação'], ['', 'n']], linhas, '', 'Nenhum orçamento ainda. Use “Novo orçamento”.');
+}
+/* Imprimir/PDF: monta a proposta e abre a tela de impressão do navegador (como o relatório do DECONTO) */
+function imprimirOrc(id) {
+  const o = D.orcamentos.get(id);
+  if (!o) return;
+  const c = cam(o.caminhaoId);
+  const linha = (rot, v, cls) => v ? `<tr${cls ? ` class="${cls}"` : ''}><th scope="row">${esc(rot)}</th><td>${esc(v)}</td></tr>` : '';
+  // para o cliente vai o munck e a capacidade, não a placa
+  const camTxt = c ? [c.munck || [c.marca, c.modelo].filter(Boolean).join(' '), c.capacidade ? nfH.format(c.capacidade) + ' t' : '', c.alcance ? 'alcance de ' + nfH.format(c.alcance) + ' m' : ''].filter(Boolean).join(', ') : '';
+  const fixo = o.valorFixo != null;
+  $('#orc-impressao').innerHTML = `<h1>Orçamento</h1><p>${esc(emitido())}</p>
+    <h2>Serviço</h2><table>${linha('Cliente', o.cliente)}${linha('Contato', o.contato)}${linha('Serviço', o.servico)}${linha('Caminhão', camTxt)}${linha('De onde para onde', rotaDe(o))}${linha('Data prevista', fmtData(o.data))}</table>
+    <h2>Valor</h2><table>${fixo ? linha('Valor do serviço', fR(o.valorFixo)) : linha('Preço por hora', fR(o.precoHora)) + linha('Hora mínima', o.horaMinima ? nfH.format(o.horaMinima) + ' h' : '')}${linha('Deslocamento', o.deslocamento ? fR(o.deslocamento) : '')}${linha(fixo ? 'Total' : 'Total com a hora mínima', fR(valorOrc(o, 0)), 'total')}</table>
+    ${fixo ? '' : '<p>Passando da hora mínima, cada hora a mais pelo preço por hora.</p>'}${o.obs ? `<p>${esc(o.obs)}</p>` : ''}${o.validade ? `<p><strong>Proposta válida até ${esc(fmtData(o.validade))}.</strong></p>` : ''}`;
+  document.body.classList.add('imprimir-orc');
+  setTimeout(() => {
+    try { window.print(); } catch (e) { /* sem impressão aqui */ }
+    setTimeout(() => { document.body.classList.remove('imprimir-orc'); }, 500);
+  }, 60);
+}
+/* Aprovado → Agendar: abre o agendamento já preenchido; a pessoa confere o caminhão e a hora e salva */
+function agendarOrc(id) {
+  const o = D.orcamentos.get(id);
+  if (!o) return;
+  abrirForm('f-ag', { data: o.data || hojeISO(), caminhaoId: o.caminhaoId || '', cliente: o.cliente || '', destinoA: o.destinoA || '', destinoB: o.destinoB || '',
+    servico: o.servico || '', obs: o.contato ? 'Contato: ' + o.contato : '', orcamentoId: o.id });
+}
+/* na operação de um serviço que veio de orçamento: a conta com as horas do horímetro; a pessoa confere e põe no valor */
+function valorPeloOrcamento(o) {
+  if (!o.caminhaoId || !o.data) return '';
+  const ag = agendaDe(o.caminhaoId, o.data).find(a => D.orcamentos.has(a.orcamentoId));
+  if (!ag) return '';
+  const orc = D.orcamentos.get(ag.orcamentoId);
+  const h = o.usouMunck === 'sim' && o.horimetroInicial != null && o.horimetroFinal != null ? o.horimetroFinal - o.horimetroInicial : 0;
+  const horas = h > 0 ? h : 0, v = valorOrc(orc, horas);
+  return `<span class="info">Valor pelo orçamento: ${esc(fR(v))} (${esc(contaOrc(orc, horas))})</span><button class="lnk" type="button" data-acao="orc-usar-valor" data-valor="${v}">Pôr no valor</button>`;
+}
+// botões dos orçamentos: ouvinte próprio, fora do switch de ligarEventos()
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-acao^="orc-"]');
+  if (!b) return;
+  const id = (b.dataset.alvo || '').split(':')[1];
+  if (b.dataset.acao === 'orc-imprimir') imprimirOrc(id);
+  else if (b.dataset.acao === 'orc-agendar') agendarOrc(id);
+  else if (b.dataset.acao === 'orc-usar-valor') { const v = $('#km-valor'); v.value = nf2.format(Number(b.dataset.valor)); delete v.dataset.auto; calcKm(); }
+});
+// o campo não perde o foco no "Pôr no valor": o change dele redesenharia o botão antes do clique
+document.addEventListener('mousedown', e => { if (e.target.closest('[data-acao="orc-usar-valor"]')) e.preventDefault(); });
 /* ====================================================================
    Gráficos (SVG desenhado aqui, sem biblioteca; os mesmos do DECONTO)
    ==================================================================== */
@@ -2188,6 +2329,7 @@ const PADROES = {
   'f-mot': () => ({ categoria: 'E', situacao: 'ativo' }),
   'f-man': () => ({ data: hojeISO(), tipo: TIPOS_MANUT[0] }),
   'f-doc': () => ({ temSeguro: 'nao' }),
+  'f-orc': () => ({ situacao: 'rascunho', validade: somaDias(hojeISO(), 15) }),
 };
 function limparForm(f, manter) {
   const base = PADROES[f.id]();
@@ -2337,9 +2479,14 @@ async function salvarForm(f) {
     if (!o.nome) return marcarErro(f, 'nome', 'Escreva o nome do motorista.');
     if (o.situacao === 'desligado') { const c = todos('caminhoes').find(x => x.motoristaId === editando); if (c) ops.push(['set', 'caminhoes', Object.assign({}, c, { motoristaId: '' })]); }
     aviso = `Motorista ${o.nome} salvo.`;
+  } else if (col === 'orcamentos') {
+    if (!o.cliente) return marcarErro(f, 'cliente', 'Escreva o cliente.');
+    for (const [k, nome] of [['precoHora', 'O preço por hora'], ['horaMinima', 'A hora mínima'], ['deslocamento', 'O deslocamento'], ['valorFixo', 'O valor fixo']]) if (o[k] != null && (isNaN(o[k]) || o[k] < 0)) return marcarErro(f, k, nome + ' tem que ser só números, como 300,00.');
+    if (o.valorFixo == null && !o.precoHora) return marcarErro(f, 'precoHora', 'Escreva o preço por hora ou o valor fixo.');
+    aviso = `Orçamento salvo: ${o.cliente}, ${fR(valorOrc(o, 0))}.`;
   }
 
-  const prefixo = { agenda: 'ag', km: 'km', obras: 'ob', caminhoes: 'cam', motoristas: 'mot', manutencoes: 'man', documentos: 'doc' }[col];
+  const prefixo = { agenda: 'ag', km: 'km', obras: 'ob', caminhoes: 'cam', motoristas: 'mot', manutencoes: 'man', documentos: 'doc', orcamentos: 'orc' }[col];
   const reg = Object.assign({}, antigo || {}, o, { id: editando || novoId(prefixo), criadoEm: (antigo && antigo.criadoEm) || agora, alteradoEm: agora });
   ops.push(['set', col, reg]);
   f.dataset.salvando = '1';
