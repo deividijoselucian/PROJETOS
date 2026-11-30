@@ -151,6 +151,16 @@ select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color
       <div><h2 class="h2">Por caminhão</h2><p class="hint">Os caminhões ativos do DECONTO, os semirreboques com manutenção no mês e os caminhões que só estão no Controle. A empresa é a do cadastro do DECONTO; o caminhão do Controle usa a do mesmo caminhão no DECONTO (pelo cadastro ou pela placa).</p></div>
       <div class="tabela-box"><table class="tabela" id="t-caminhoes"></table></div>
     </section>
+
+    <section class="bloco" id="nota-motorista">
+      <div class="bloco-cab">
+        <div><h2 class="h2">Nota do motorista</h2><p class="hint" id="nm-periodo"></p></div>
+        <div class="filtros"><button class="btn" type="button" data-acao="nota-excel">Baixar no Excel (.xlsx)</button></div>
+      </div>
+      <p class="nota">Começa em 100 e perde 5 por ponto de multa (sem as canceladas), 5 por item reprovado no checklist, 3 por alerta de jornada (só de quem tem a caixa da jornada marcada no RH; o motorista e o funcionário são ligados pelo nome; o dia de hoje ainda não conta) e 10 se o consumo ficou mais de 15% abaixo da média do caminhão. Mínimo 0. Vale para todas as empresas.</p>
+      <p class="nota">Consumo: em cada caminhão, o km dos dias em que ele dirigiu ÷ os litros desses dias (o km do dia ÷ o km/L do trecho de tanque cheio a tanque cheio em que o dia caiu), comparado com o mesmo cálculo de todos os dias do caminhão.</p>
+      <div class="tabela-box"><table class="tabela" id="t-nota"><tbody><tr><td class="vazio-txt">Carregando a jornada do RH…</td></tr></tbody></table></div>
+    </section>
   </div>
 </main>
 
@@ -391,6 +401,7 @@ function render() {
     const veiculo = l => `<span class="placa">${l.placa ? esc(mostraPlaca(normPlaca(l.placa))) : '(apagado)'}</span><div class="fraco">${esc(descVeic(l))}</div>`;
     tc.innerHTML = cabecalho(['Veículo', 'Empresa']) + '<tbody>' + linhas.map(l => `<tr data-chave="${esc(l.chave)}"><td>${veiculo(l)}</td><td data-c="empresa">${esc(l.empresa)}</td>${celulas(somar([l], S.F, UI.mes))}</tr>`).join('') + '</tbody>';
   }
+  notaMotorista();
 }
 
 /* ---------- gráfico de colunas (copiado do DECONTO) ---------- */
@@ -657,5 +668,136 @@ async function iniciar() {
   $('#tudo').hidden = false;
   render();
 }
+
+/* ---------- Nota do motorista: os 3 meses até o mês escolhido, todas as empresas ----------
+   Começa em 100: −5 por ponto de multa (sem as canceladas), −5 por item reprovado no checklist, −3 por
+   alerta de jornada do RH (só com a caixa marcada; ligado pelo nome) e −10 pelo consumo. Mínimo 0. */
+const PONTOS_GRAVIDADE = { leve: 3, media: 4, grave: 5, gravissima: 7 }; // os mesmos das Multas do DECONTO
+const chaveNome = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const NM = { rh: null, jornada: new Map(), ultimo: null }; // o RH e a jornada de cada mês (lidos uma vez) e a última conta (para o Excel)
+async function lerJornada(mes) {
+  const r = await fetch('/rh/api/jornada?mes=' + mes, { credentials: 'same-origin' });
+  if (r.status === 401) { location.href = '/entrar'; throw new Error('sessão'); }
+  if (r.status === 404) return { motoristas: [] }; // RH que não está neste servidor
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+/* jornada de cada linha: null = sem par no RH; false = caixa da jornada desmarcada; número = alertas */
+function calcularNotas(F, R, jornadas, ini, fim, hoje) {
+  const noPeriodo = x => { const d = String((x && x.data) || ''); return d >= ini && d <= fim; };
+  const linhas = new Map(), porNome = new Map();
+  for (const m of lista(F, 'motoristas')) {
+    linhas.set(m.id, { id: m.id, nome: m.nome || '(sem nome)', ativo: m.situacao !== 'desligado', pontos: 0, reprovados: 0, jornada: null, consumo: [], mexeu: false });
+    if (!porNome.has(chaveNome(m.nome))) porNome.set(chaveNome(m.nome), m.id);
+  }
+  const de = id => linhas.get(id), peloNome = nome => linhas.get(porNome.get(chaveNome(nome)));
+  for (const m of lista(F, 'multas')) {
+    const x = de(m.motoristaId);
+    if (!x || m.situacao === 'cancelada' || !noPeriodo(m)) continue;
+    x.pontos += PONTOS_GRAVIDADE[m.gravidade] || 0;
+    x.mexeu = true;
+  }
+  for (const c of lista(F, 'checklists')) {
+    const x = de(c.motoristaId) || peloNome(c.motorista);
+    if (!x || !noPeriodo(c)) continue;
+    x.reprovados += (Array.isArray(c.itens) ? c.itens : []).filter(i => i && i.resp === 'nok').length;
+    x.mexeu = true;
+  }
+  const comCaixa = new Map();
+  for (const f of lista(R, 'funcionarios')) {
+    const x = peloNome(f.nome);
+    if (!x) continue;
+    if (f.controlaJornada === true) { comCaixa.set(f.id, x); x.jornada = x.jornada || 0; }
+    else if (x.jornada === null) x.jornada = false;
+  }
+  for (const J of jornadas) for (const j of (J && J.motoristas) || []) {
+    const x = comCaixa.get(j.id);
+    if (x) for (const d of j.dias || []) if (d.data < hoje) x.jornada += (d.alertas || []).length; // o dia de hoje ainda não acabou
+  }
+  // consumo: os litros de um dia = km do dia ÷ km/L do trecho de tanque cheio a tanque cheio em que o km inicial do dia caiu
+  const tr = trechosDe(F), faixas = new Map(), cams = new Map();
+  for (const a of lista(F, 'abastecimentos')) {
+    const t = tr.get(a.id);
+    if (!t) continue;
+    if (!faixas.has(a.caminhaoId)) faixas.set(a.caminhaoId, []);
+    faixas.get(a.caminhaoId).push({ ini: a.km - t.km, fim: a.km, kml: t.km / t.litros });
+  }
+  const juntar = (mapa, k, km, litros) => { if (!mapa.has(k)) mapa.set(k, { km: 0, litros: 0, mots: new Map() }); const o = mapa.get(k); o.km += km; o.litros += litros; return o; };
+  for (const r of lista(F, 'dias')) {
+    if (!noPeriodo(r)) continue;
+    const x = de(r.motoristaId), km = kmDia(r), k0 = num(r.kmInicial);
+    if (x) x.mexeu = true;
+    const t = km > 0 && (faixas.get(r.caminhaoId) || []).find(f => f.ini <= k0 && k0 < f.fim);
+    if (!t) continue;
+    const c = juntar(cams, r.caminhaoId, km, km / t.kml);
+    if (x) juntar(c.mots, x.id, km, km / t.kml);
+  }
+  const placaDe = new Map(lista(F, 'caminhoes').map(c => [c.id, mostraPlaca(normPlaca(c.placa))]));
+  for (const [camId, c] of cams) for (const [motId, m] of c.mots) {
+    const kml = m.km / m.litros, media = c.km / c.litros;
+    de(motId).consumo.push({ placa: placaDe.get(camId) || '(apagado)', kml, media, abaixo: kml < media * 0.85 });
+  }
+  return [...linhas.values()].filter(x => x.ativo || x.mexeu).map(x => {
+    const d = { multas: 5 * x.pontos, checklist: 5 * x.reprovados, jornada: 3 * (x.jornada || 0), consumo: x.consumo.some(c => c.abaixo) ? 10 : 0 };
+    return Object.assign(x, { descontos: d, nota: Math.max(0, 100 - d.multas - d.checklist - d.jornada - d.consumo) });
+  }).sort((a, b) => b.nota - a.nota || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
+function textosNota(x) {
+  return {
+    multas: x.pontos ? plural(x.pontos, 'ponto', 'pontos') : '—',
+    checklist: x.reprovados ? plural(x.reprovados, 'item reprovado', 'itens reprovados') : '—',
+    jornada: x.jornada === null ? 'Sem par no RH' : x.jornada === false ? 'Caixa da jornada desmarcada no RH' : x.jornada ? plural(x.jornada, 'alerta', 'alertas') : 'Nenhum alerta',
+    consumo: x.consumo.map(c => `${c.placa}: ${fKml(c.kml)}, média ${fKml(c.media)}` + (c.abaixo ? ` (${Math.round((1 - c.kml / c.media) * 100)}% abaixo)` : '')),
+  };
+}
+async function notaMotorista() {
+  const mes = UI.mes, ms = [somaMes(mes, -2), somaMes(mes, -1), mes], tb = $('#t-nota');
+  $('#nm-periodo').textContent = `Os 3 meses até o mês escolhido: ${nomeMes(ms[0])} a ${nomeMes(mes)}.`;
+  let R, J;
+  try {
+    NM.rh = NM.rh || ler('rh');
+    for (const m of ms) if (!NM.jornada.has(m)) NM.jornada.set(m, lerJornada(m));
+    [R, ...J] = await Promise.all([NM.rh, ...ms.map(m => NM.jornada.get(m))]);
+  } catch (e) {
+    NM.rh = null; ms.forEach(m => NM.jornada.delete(m)); // na próxima vez tenta de novo
+    if (mes !== UI.mes) return;
+    NM.ultimo = null;
+    tb.dataset.mes = '';
+    tb.innerHTML = vazia(7, 'Não consegui carregar os dados do RH (a jornada). Confira a internet e recarregue a página.');
+    return;
+  }
+  if (mes !== UI.mes) return; // a pessoa já escolheu outro mês
+  const L = calcularNotas(S.F, R, J, ms[0] + '-01', mes + '-31', hojeISO());
+  NM.ultimo = { mes, ms, L };
+  const menos = n => (n ? ` <b class="neg">−${n}</b>` : '');
+  tb.innerHTML = !L.length ? vazia(7, 'Nenhum motorista no DECONTO.')
+    : '<thead><tr><th scope="col" class="n">#</th><th scope="col">Motorista</th><th scope="col" class="n">Nota</th><th scope="col">Multas</th><th scope="col">Checklist</th><th scope="col">Jornada</th><th scope="col">Consumo</th></tr></thead><tbody>'
+      + L.map((x, i) => {
+        const t = textosNota(x), cel = (k, h) => `<td data-c="${k}">${h}${menos(x.descontos[k])}</td>`;
+        return `<tr data-mot="${esc(x.id)}"><td class="n">${i + 1}º</td><td class="forte">${esc(x.nome)}</td><td class="n forte" data-c="nota">${x.nota}</td>`
+          + cel('multas', esc(t.multas)) + cel('checklist', esc(t.checklist)) + cel('jornada', esc(t.jornada)) + cel('consumo', t.consumo.map(esc).join('<br>') || '—') + '</tr>';
+      }).join('') + '</tbody>';
+  tb.dataset.mes = mes;
+}
+function baixarNota() {
+  const U = NM.ultimo;
+  if (!U) return;
+  const sub = `${mai(nomeMes(U.ms[0]))} a ${nomeMes(U.mes)} · começa em 100: −5 por ponto de multa, −5 por item reprovado no checklist, −3 por alerta de jornada e −10 pelo consumo mais de 15% abaixo da média do caminhão; mínimo 0.`;
+  const linhas = U.L.map((x, i) => {
+    const t = textosNota(x);
+    return [xI(i + 1), xF(x.nome), xI(x.nota), xI(x.pontos), xI(-x.descontos.multas), xI(x.reprovados), xI(-x.descontos.checklist),
+      typeof x.jornada === 'number' ? xI(x.jornada) : xT(t.jornada), xI(-x.descontos.jornada), xT(t.consumo.join('; ') || '—'), xI(-x.descontos.consumo)];
+  });
+  const blob = montarXlsx([abaSimples('Nota do motorista', 'Nota do motorista', sub,
+    ['Posição', 'Motorista', 'Nota', 'Pontos de multa', 'Desconto das multas', 'Itens reprovados', 'Desconto do checklist', 'Alertas de jornada', 'Desconto da jornada', 'Consumo', 'Desconto do consumo'],
+    [9, 28, 8, 10, 12, 10, 12, 16, 12, 50, 12], linhas)]);
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = 'nota-motorista-' + U.mes + '.xlsx'; a.rel = 'noopener';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2000);
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-acao="nota-excel"]')) baixarNota(); });
+
 iniciar();
 </script>
