@@ -878,6 +878,15 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
       <div class="tabela-box"><table class="tabela" id="t-trocas"></table></div>
     </section>
 
+    <section class="bloco" id="sec-config">
+      <div class="bloco-cab"><div><h2 class="h2">Configurações</h2><p class="hint">Quando um item da preventiva passa a “vence em breve” e quando o consumo vira aviso no Painel.</p></div></div>
+      <form class="metas barra-rel" id="f-config" novalidate>
+        <label for="cfg-breve">Preventiva: “em breve” com</label><input type="text" id="cfg-breve" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="90"><span>% do intervalo</span>
+        <label for="cfg-desvio">Consumo: avisar com o último tanque</label><input type="text" id="cfg-desvio" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="20"><span>% pior que a média</span>
+        <button class="btn small ghost" type="submit">Salvar</button>
+      </form>
+    </section>
+
     <section class="bloco" id="sec-dados">
       <div class="bloco-cab"><div><h2 class="h2">Dados</h2><p class="hint" id="dados-onde"></p></div></div>
       <div class="ficha">
@@ -4303,7 +4312,7 @@ function renderConsumo() {
       <td>${celVeiculoCam(c, '')}</td>
       <td class="n">${r.ultimo ? `${fKml(r.ultimo.kml)}<div class="fraco">${esc(fmtData(r.ultimo.data))}</div>` : '—'}</td>
       <td class="n">${r.media ? `${fKml(r.media)}<div class="fraco">${plural(r.nHist, 'tanque', 'tanques')}</div>` : '—'}</td>
-      <td class="n">${r.pior == null ? '—' : r.pior > 0 ? pct(r.pior) + ' pior' : pct(r.pior) + ' melhor'}</td>
+      <td class="n">${r.pior == null ? '—' : pct(r.pior) === '0%' ? 'igual' : pct(r.pior) + (r.pior > 0 ? ' pior' : ' melhor')}</td>
       <td class="n">${r.lh ? `${nf1.format(r.lh.lh)} L/h<div class="fraco">${fL(r.lh.litros)} em ${fH(r.lh.horas)}</div>` : '—'}</td>
       <td>${r.alerta ? `<span class="pill bad">${pct(r.pior)} pior que a média</span>` : !r.ultimo ? '' : r.nHist < 3 ? '<span class="pill info">Poucos tanques para comparar</span>' : '<span class="pill ok">Normal</span>'}</td></tr>`),
     null, 'Nenhum tanque cheio a tanque cheio ainda. Marque "Completou o tanque" nos abastecimentos.');
@@ -4337,10 +4346,31 @@ function alertasMelhorias() {
   return out;
 }
 
+/* ---------- Configurações (aba Frota) ---------- */
+function preencherConfig() {
+  const c = percentuais(), f = $('#f-config'), sig = JSON.stringify(c);
+  if (f.dataset.sig === sig || f.contains(document.activeElement)) return;
+  f.dataset.sig = sig;
+  $('#cfg-breve').value = c.breve;
+  $('#cfg-desvio').value = c.desvio;
+}
+async function salvarConfig() {
+  const breve = lerNumero($('#cfg-breve').value, true), desvio = lerNumero($('#cfg-desvio').value, true);
+  if (!(breve >= 1 && breve <= 99)) { toast('Escreva de 1 a 99 % para o “em breve” da preventiva.', true); $('#cfg-breve').focus(); return; }
+  if (!(desvio >= 1 && desvio <= 90)) { toast('Escreva de 1 a 90 % para o aviso de consumo.', true); $('#cfg-desvio').focus(); return; }
+  try {
+    await gravar('config', { id: 'percentuais', breve, desvio });
+    $('#f-config').dataset.sig = '';
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    toast(`Configurações salvas: em breve com ${breve}% do intervalo; consumo avisa com ${desvio}% pior.`);
+  } catch (e) { toast(msgErro(e), true); }
+}
+
 function renderMelhorias() {
   if (UI.aba === 'preventiva') renderPreventiva();
   else if (UI.aba === 'documentos') renderVencimentos();
   else if (UI.aba === 'abastecer') renderConsumo();
+  else if (UI.aba === 'frota') preencherConfig();
 }
 function ligarMelhorias() {
   document.addEventListener('click', e => {
@@ -4361,6 +4391,7 @@ function ligarMelhorias() {
   });
   document.addEventListener('submit', e => {
     if (e.target.id === 'f-pv') { e.preventDefault(); salvarItemPlano(); }
+    else if (e.target.id === 'f-config') { e.preventDefault(); salvarConfig(); }
   });
 }
 

@@ -20,20 +20,35 @@ com gráficos e o extrato de cada caminhão.
    completou o tanque. Com tanque cheio, calcula o km/l de um tanque ao outro e marca o
    tanque que ficou abaixo da média do caminhão. No Painel Deconto, "Onde abasteceu" escolhe o posto
    ou um tanque do Estoque: os litros saem do tanque e o valor vem pelo preço médio das compras.
+   "Consumo por caminhão": o km/l do último tanque, a média dos tanques dos 90 dias antes dele, a
+   diferença e o L/h do munck nos últimos 90 dias (litros de diesel ÷ horas das operações do Controle,
+   quando houver horas), com um gráfico do km/l de cada tanque. Quando o último tanque fica 20% pior que
+   a média (com pelo menos 3 tanques antes), avisa no Painel.
 4. **Manutenção**: serviço, mão de obra / serviço, peças, oficina, km, e a próxima por km ou por data.
    Cada peça vem "do estoque" (no Painel Deconto; sai do saldo do Estoque) ou é "comprada para esta
    manutenção"; o total (serviço + peças) é o que os relatórios usam. A lista de próximas manutenções
    avisa quando está perto ou vencida. O Painel também avisa tanque abaixo do mínimo e material no mínimo.
-5. **Documentos**: os documentos de cada caminhão e de cada semirreboque, separados por
+   A manutenção também marca os **itens do plano** (aba Preventiva) que ela fez: marcar zera o ciclo do item.
+5. **Preventiva**: o plano de cada caminhão, item por item (troca de óleo, filtros, revisão do munck…),
+   a cada tantos km, dias ou meses e/ou horas de munck; vale o que chegar primeiro. A última vez é a
+   manutenção com o item marcado ou a "última feita em" do plano. Cada item fica em dia, vence em breve
+   (90% do intervalo) ou vencida, com "faltam X km / N dias / H h", e aparece no Painel. As horas de munck
+   são a soma das operações do Controle de Operação do mesmo caminhão (só no Painel Deconto; sem o
+   Controle valem o km e a data). "Copiar este plano" leva os itens para os outros caminhões do mesmo tipo.
+6. **Documentos**: os documentos de cada caminhão e de cada semirreboque, separados por
    veículo: CRLV, IPVA, seguro, RNTRC, aferição do tacógrafo, AET, CIV, CIPP, licença
-   ambiental, rastreador, extintor, laudo de opacidade ou outro. Cada um tem número,
+   ambiental, rastreador, extintor, laudo de opacidade, laudo do munck/guindauto (ART) ou outro. Cada um tem número,
    emissão, vencimento, valor e a foto ou o PDF (até 15 MB). O seguro tem seguradora,
    apólice, vigência e pagamento à vista ou parcelado (parcelas e valor de cada uma; o
    sistema calcula o total ou a parcela que faltar). "Renovar" cadastra o novo e deixa o
    anterior como histórico; só o mais novo conta para o vencimento. Cada veículo mostra
    o que ainda falta cadastrar (caminhão: CRLV, seguro, RNTRC e tacógrafo; semirreboque:
    CRLV). O seguro aparece numa linha em cada veículo: se tem ou não e quando vence.
-6. **Relatório**: indicadores com metas de consumo (km/l) e custo por km, gráficos
+   O mesmo cadastro guarda os **cursos dos motoristas** (escolha o motorista em "Veículo ou motorista"):
+   NR-11 (operador de munck), NR-10 (linha viva), NR-35, direção defensiva, MOPP ou outro, com número,
+   validade e o PDF. A lista **Vencimentos** junta CNH, exame toxicológico, cursos e os documentos dos
+   veículos, do que vence primeiro ao último, com filtro por motorista ou veículo e por situação.
+7. **Relatório**: indicadores com metas de consumo (km/l) e custo por km, gráficos
    (consumo, custo por km, gasto, km, litros e preço do diesel por caminhão, km por dia,
    gasto, litros de diesel, consumo e custo
    mês a mês, km, litros e consumo por motorista, manutenção por serviço, preço do diesel),
@@ -42,11 +57,13 @@ com gráficos e o extrato de cada caminhão.
    semirreboque engatado, e todos os lançamentos em ordem de data, com o gasto
    acumulado. Dá para imprimir (no programa do Windows), baixar o relatório (.html) e
    baixar o extrato (.csv).
-7. **Frota**: caminhões e semirreboques (placa, apelido como "Caçamba 01" ou "Carreta
+8. **Frota**: caminhões e semirreboques (placa, apelido como "Caçamba 01" ou "Carreta
    branca", tipo, marca, modelo, ano de fabricação e modelo, Renavam, chassi, situação dos
    documentos; os tipos incluem caminhonete e automóvel para os carros de apoio), motoristas (CNH e exame
    toxicológico com validade), "Conjuntos agora" para trocar motorista e semirreboque de
    cada caminhão (a troca fica registrada), cópia de segurança e dados de exemplo.
+   Em **Configurações**: com quantos % do intervalo um item da preventiva fica "vence em breve" (padrão
+   90%) e com quantos % pior o consumo avisa (padrão 20%).
 
 **Categorias**: cada caminhão e semirreboque pode ser de Transporte, Rede, Rede Viva ou
 Particular (o semirreboque sem categoria segue o caminhão em que está engatado). O seletor
@@ -74,8 +91,9 @@ categoria escolhida no alto da tela (a coluna Categoria permite filtrar no Excel
 (A4 deitado) com a situação de cada veículo, o próximo vencimento, o que falta cadastrar e
 todos os documentos separados por veículo. O PDF é montado no próprio sistema.
 
-**Avisos**: CNH, exame toxicológico ou documento de veículo vencendo ou vencido, manutenção
-perto (2.000 km ou 15 dias) ou passada, caminhão rodando sem km lançado há 3 dias. A
+**Avisos**: CNH, exame toxicológico, curso de motorista ou documento de veículo vencendo ou vencido, manutenção
+perto (2.000 km ou 15 dias) ou passada, item da preventiva vencendo ou vencido, consumo do último tanque
+pior que a média, caminhão rodando sem km lançado há 3 dias. A
 antecedência é ajustável na aba Documentos: seguro (padrão 45 dias, para dar tempo de cotar
 a renovação) e os outros documentos, CNH e exame (padrão 30 dias). O que estiver vencendo
 aparece no Painel e numa faixa no alto das outras telas; no programa do Windows, com

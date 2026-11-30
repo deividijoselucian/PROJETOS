@@ -410,3 +410,53 @@ teste('consumo: L/h do munck com horas nos últimos 90 dias; sem o Controle não
   const q = await abrir(ctx2, '/frota/#abastecer');
   assert.strictEqual((await consumo(q, 'cam-cs5')).lh, null);
 });
+
+// ---------- Configurações ----------
+teste('Configurações mudam os percentuais da preventiva e do consumo', async () => {
+  const ctx = await logado();
+  await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-cf1', 'CFG7G01', { kmInicial: 108500, preventiva: [
+    { id: 'pv-cf', nome: 'Troca de óleo do motor', km: 10000, unidade: 'meses', ultimaData: dia(-5), ultimaKm: 100000 },
+  ] }));
+  await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-cf2', 'CFG7G02'));
+  await ciclos(ctx, 'cam-cf2', [400, 400, 400, 470]); // último 15% pior
+  const p = await abrir(ctx, '/frota/#frota');
+  assert.strictEqual((await situacoes(p, 'cam-cf1'))['pv-cf'].nivel, 'ok', '85% com o padrão de 90%');
+  assert.strictEqual((await consumo(p, 'cam-cf2')).alerta, false, '15% com o padrão de 20%');
+  assert.strictEqual(await p.inputValue('#cfg-breve'), '90');
+  assert.strictEqual(await p.inputValue('#cfg-desvio'), '20');
+  const salvar = async (breve, desvio) => {
+    await p.fill('#cfg-breve', breve);
+    await p.fill('#cfg-desvio', desvio);
+    await p.evaluate(() => { document.querySelector('#toast').textContent = ''; });
+    await p.click('#f-config button[type="submit"]');
+  };
+  await salvar('80', '10');
+  await esperarToast(p, 'Configurações salvas');
+  const cfg = (await dados(ctx)).config.find(x => x.id === 'percentuais');
+  assert.deepStrictEqual([cfg.breve, cfg.desvio], [80, 10]);
+  assert.strictEqual((await situacoes(p, 'cam-cf1'))['pv-cf'].nivel, 'breve', '85% com 80%');
+  assert.strictEqual((await consumo(p, 'cam-cf2')).alerta, true, '15% com 10%');
+  for (const [b, d] of [['0', '10'], ['150', '10'], ['80', '0']]) {
+    await salvar(b, d);
+    await esperarToast(p, 'Escreva de 1 a');
+  }
+  const cfg2 = (await dados(ctx)).config.find(x => x.id === 'percentuais');
+  assert.deepStrictEqual([cfg2.breve, cfg2.desvio], [80, 10], 'valor errado não grava');
+  await gravar(ctx, 'frota', 'config', { id: 'percentuais', breve: 90, desvio: 20 });
+});
+
+// ---------- celular ----------
+teste('celular 390px: Preventiva, Manutenção, Abastecer, Documentos, Frota e Painel sem rolagem para o lado', async () => {
+  const ctx = await logado({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const p = await abrir(ctx, '/frota/');
+  const larguras = {};
+  for (const aba of ['preventiva', 'manutencao', 'abastecer', 'documentos', 'frota', 'painel']) {
+    await p.evaluate(x => { location.hash = x; }, aba);
+    await p.waitForFunction(x => { const v = document.querySelector('#v-' + x); return !!v && !v.hidden; }, aba);
+    if (aba === 'manutencao') { await p.selectOption('#man-veic', 'caminhao:cam-pv8'); await p.waitForSelector('#man-plano input'); }
+    if (aba === 'abastecer') { await p.selectOption('#cons-cam', 'cam-cs2'); await p.waitForSelector('#gr-consumo svg'); }
+    await p.waitForTimeout(300);
+    larguras[aba] = await p.evaluate(() => document.documentElement.scrollWidth);
+  }
+  assert.deepStrictEqual(Object.entries(larguras).filter(([, w]) => w > 390), [], 'larguras: ' + JSON.stringify(larguras));
+});
