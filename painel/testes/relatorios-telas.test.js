@@ -253,6 +253,34 @@ teste('Relatórios: mês sem lançamento e nome de empresa com < e &', async () 
   assert.strictEqual(nomes[nomes.length - 1], 'Sem empresa');
 });
 
+teste('Relatórios: 12 meses e Excel', async () => {
+  const p = await relatorio(await logado());
+  assert.strictEqual(await p.locator('#t-meses tbody tr').count(), 12, 'doze meses');
+  assert.strictEqual(await p.locator('#t-meses tbody tr').last().getAttribute('data-mes'), '2026-10', 'termina no mês escolhido');
+  assert.strictEqual(await p.locator('#t-meses tbody tr').first().getAttribute('data-mes'), '2025-11', 'começa onze meses antes');
+  assert.strictEqual(await celula(p, '#t-meses tr[data-mes="2026-10"]', 'faturado'), brl(5000));
+  assert.strictEqual(await celula(p, '#t-meses tr[data-mes="2026-10"]', 'resultado'), brl(880));
+  assert.strictEqual(await celula(p, '#t-meses tr[data-mes="2026-09"]', 'km'), '1.000 km');
+  assert.ok(await p.locator('#g-meses svg').count() === 1, 'o gráfico foi desenhado');
+  await p.selectOption('#f-empresa', 'Beta Serviços');
+  assert.strictEqual(await celula(p, '#t-meses tr[data-mes="2026-09"]', 'faturado'), brl(999), 'os 12 meses seguem o filtro de empresa');
+  await p.selectOption('#f-empresa', '');
+
+  const [d] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), p.click('[data-acao="excel"]')]);
+  assert.strictEqual(d.suggestedFilename(), 'relatorios-2026-10.xlsx');
+  const xlsx = fs.readFileSync(await d.path());
+  assert.strictEqual(xlsx.subarray(0, 4).toString('hex'), '504b0304', 'é um zip');
+  const txt = xlsx.toString('utf8');
+  for (const aba of ['Por empresa', 'Por caminhão', '12 meses']) assert.ok(txt.includes(`name="${aba}"`), 'aba ' + aba);
+  for (const x of ['Alfa Transportes', 'Beta Serviços', 'Sem empresa', 'AAA1A11', '<v>1400</v>', '<v>5000</v>', '<v>880</v>', '<v>-200</v>', '<v>2500</v>']) assert.ok(txt.includes(x), 'a planilha tem ' + x);
+});
+
+teste('celular 390px: Relatórios sem rolagem para o lado', async () => {
+  const p = await relatorio(await logado({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }));
+  const largura = await p.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(largura <= 390, 'largura: ' + largura);
+});
+
 teste('Relatórios: sem os dados do Controle a página avisa', async () => {
   const ctx = await logado();
   await ctx.route('**/operacao/api/dados', r => r.abort());
