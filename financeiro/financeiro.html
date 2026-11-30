@@ -414,6 +414,7 @@ function acoesHTML(c) {
   if (c.origem) {
     const link = `<a class="lnk origem" href="${esc(c.origem.link)}">${esc(ORIGEM[c.origem.sistema][1])}</a>`;
     if (ehOperacao(c)) return (c.situacao === 'paga' ? b('desfazer-op', 'Desfazer') : b('pagar', 'Receber')) + link;
+    if (c.origem.col === 'multas') return link; // já tem vencimento; paga-se na própria multa
     if (!c.aPrazo) return b('prazo', 'A prazo') + link;
     return (c.situacao === 'aberta' ? b('pagar', 'Pagar') : '') + b('tirar-prazo', 'Tirar o a prazo') + link;
   }
