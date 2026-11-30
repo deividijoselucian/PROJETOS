@@ -121,8 +121,9 @@ async function checklistPelaAPI(adm, ck, camId, nok = [], modelos = ['caminhao']
   const cfg = (await dados(adm, 'frota')).config.find(x => x.id === 'checklist');
   const itens = cfg.modelos.filter(m => modelos.includes(m.id)).flatMap(m => m.itens.map(i => ({ modelo: m.id, id: i.id, resp: nok.includes(i.id) ? 'nok' : 'ok', comentario: nok.includes(i.id) ? 'Problema: ' + i.texto : '', foto: nok.includes(i.id) ? foto : undefined })));
   const r = await fetch(BASE + '/ponto/checklist', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: ck }, body: JSON.stringify({ id: 'ck-tela' + String(++seqCk).padStart(6, '0'), caminhaoId: camId, km: 200000, horimetro: modelos.includes('munck') ? 300 : undefined, lat: -26.8, lon: -52.4, precisao: 10, itens }) });
-  assert.strictEqual(r.status, 200, await r.text());
-  return r.json();
+  const txt = await r.text();
+  assert.strictEqual(r.status, 200, txt);
+  return JSON.parse(txt);
 }
 let preparado = null;
 async function preparar() {
