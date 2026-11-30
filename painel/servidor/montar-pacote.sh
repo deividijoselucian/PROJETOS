@@ -22,6 +22,8 @@ cp "$AQUI/estoque.js" "$DEST/"
 cp "$AQUI/checklist.js" "$DEST/"
 # Jornada do motorista: a conta do dia (a tela fica em paginas.js e no rh.html)
 cp "$AQUI/jornada.js" "$DEST/"
+# Portal do cliente: o filtro do que o cliente vê (a tela fica em paginas.js)
+cp "$AQUI/portal.js" "$DEST/"
 cp "$RAIZ/estoque/estoque.html" "$DEST/publico/estoque.html"
 # Financeiro: o cálculo das contas e a página
 cp "$AQUI/financeiro.js" "$DEST/"

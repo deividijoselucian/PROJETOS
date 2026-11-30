@@ -19,6 +19,14 @@ Um endereço só, com usuário e senha, onde a equipe entra e escolhe o sistema 
   senhas do app (só embaralhadas) em `data/ponto-senhas.json` e quem está logado em
   `data/ponto-sessoes.json`. Precisa do endereço com https (o celular só libera o GPS e a câmera
   assim).
+- **Portal do cliente** (`https://SEU-ENDEREÇO/cliente/`): o cliente entra com usuário e senha e
+  vê, só para ler, os próximos serviços da agenda e as operações dele (data, placa, de onde para
+  onde, horas, km, valor, pago ou o vencimento). Nunca vê observação, motorista, custos nem outro
+  cliente. O admin cria o acesso no Controle de Operação (Caminhões e motoristas › Acesso dos
+  clientes); a senha é gerada pelo servidor e aparece uma vez só. Desligar o acesso ou gerar senha
+  nova tira o cliente na hora; 8 senhas erradas esperam 15 minutos. Os acessos (só embaralhados)
+  ficam em `data/cliente-acessos.json` e quem está logado em `data/cliente-sessoes.json`, sem
+  cópia por dia.
 
 Cada sistema tem os seus dados, separados. O que alguém lança aparece na hora para quem está com
 o mesmo sistema aberto. Ele roda numa VM da Locaweb do mesmo jeito que a Sinistra: pasta própria,

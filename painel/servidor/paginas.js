@@ -725,4 +725,99 @@ montar();
 `;
 }
 
-module.exports = { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, paginaChecklist, MANIFEST_PONTO, SW_PONTO };
+/* Portal do cliente (/cliente/): entra com o usuário e a senha que a Deconto passou e vê os próximos
+   serviços e as operações dele. A página é sempre a mesma; os dados vêm de /cliente/dados, que o
+   servidor já filtra (portal.js). Sem sessão, mostra o formulário de entrar. */
+const ESTILO_CLIENTE = `
+.cli-wrap .bloco { max-width: none; }
+.tabela-box { overflow-x: auto; }
+.cli-wrap table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+.cli-wrap th, .cli-wrap td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.cli-wrap th { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.cli-wrap .n { text-align: right; font-variant-numeric: tabular-nums; }
+.cli-wrap .pago { color: var(--ok); font-weight: 700; }
+.cli-wrap .vencida { color: var(--bad); font-weight: 700; }
+`;
+function paginaCliente() {
+  return cabeca('Portal do cliente · Deconto').replace('</style>', ESTILO_CLIENTE + '</style>') + `<body>
+<header class="barra"><div class="barra-in"><div class="marca">${MARCA}<div><strong>Deconto</strong><span>Portal do cliente</span></div></div>
+  <div class="quem" id="quem" hidden><span id="cli-nome"></span><button type="button" id="sair">Sair</button></div></div></header>
+<main class="wrap cli-wrap">
+  <form class="bloco" id="f" novalidate hidden style="max-width:420px">
+    <h2>Entrar</h2>
+    <label>Usuário <input id="usuario" autocomplete="username" autocapitalize="none"></label>
+    <label>Senha <input id="senha" type="password" autocomplete="current-password"></label>
+    <button class="btn" id="ir" type="submit">Entrar</button>
+    <p class="msg erro" id="msg" role="status"></p>
+    <p class="hint">O usuário e a senha são passados pela Deconto.</p>
+  </form>
+  <div id="app" hidden style="display:contents">
+    <div><h1 class="h1" id="titulo"></h1><p class="hint">Os serviços marcados e as operações feitas para você. Alguma dúvida sobre um valor: fale com a Deconto.</p></div>
+    <section class="bloco"><h2>Próximos serviços</h2><div class="tabela-box"><table id="t-agenda"></table></div></section>
+    <section class="bloco"><h2>Operações</h2><div class="tabela-box"><table id="t-op"></table></div></section>
+  </div>
+  <p class="msg erro" id="msg-geral" role="status"></p>
+</main>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function dataBR(s) { return s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : ''; }
+var REAL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }), NUM = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+function rota(x) { return [x.destinoA, x.destinoB].filter(Boolean).join(' → '); }
+function tabela(id, cab, linhas, vazio) {
+  $(id).innerHTML = linhas.length
+    ? '<thead><tr>' + cab.map(function (c) { return '<th scope="col"' + (c[1] ? ' class="n"' : '') + '>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' + linhas.join('') + '</tbody>'
+    : '<tbody><tr><td>' + vazio + '</td></tr></tbody>';
+}
+function td(v, n) { return '<td' + (n ? ' class="n"' : '') + '>' + v + '</td>'; }
+function situacao(o, hoje) {
+  if (o.situacao === 'pago') return '<span class="pago">Pago' + (o.recebidoEm ? ' em ' + dataBR(o.recebidoEm) : '') + '</span>';
+  if (o.situacao !== 'aberto') return '';
+  return o.vencimento < hoje ? '<span class="vencida">A pagar · venceu em ' + dataBR(o.vencimento) + '</span>' : 'A pagar · vence em ' + dataBR(o.vencimento);
+}
+function entrar() { $('app').hidden = true; $('quem').hidden = true; $('f').hidden = false; $('usuario').focus(); }
+function mostrar(d) {
+  $('f').hidden = true; $('app').hidden = false; $('quem').hidden = false;
+  $('cli-nome').textContent = d.cliente; $('titulo').textContent = d.cliente;
+  tabela('t-agenda', [['Data'], ['Hora'], ['Caminhão'], ['De onde para onde'], ['Serviço'], ['Situação']], d.agenda.map(function (a) {
+    return '<tr>' + td(esc(dataBR(a.data) + (a.dataFim ? ' a ' + dataBR(a.dataFim) : ''))) + td(esc(a.hora)) + td(esc(a.placa)) + td(esc(rota(a))) + td(esc(a.servico)) + td(a.situacao === 'confirmado' ? 'Confirmado' : 'Agendado') + '</tr>';
+  }), 'Nenhum serviço marcado.');
+  tabela('t-op', [['Data'], ['Caminhão'], ['De onde para onde'], ['Horas', 1], ['Km', 1], ['Valor', 1], ['Situação']], d.operacoes.map(function (o) {
+    return '<tr>' + td(esc(dataBR(o.data))) + td(esc(o.placa)) + td(esc(rota(o))) + td(o.horas ? NUM.format(o.horas) : '', 1) + td(o.km ? NUM.format(o.km) : '', 1) + td(o.valor != null ? REAL.format(o.valor) : '', 1) + td(situacao(o, d.hoje)) + '</tr>';
+  }), 'Nenhuma operação ainda.');
+}
+async function carregar() {
+  $('msg-geral').textContent = '';
+  try {
+    var r = await fetch('/cliente/dados', { credentials: 'same-origin' });
+    if (r.status === 401) return entrar();
+    if (!r.ok) throw new Error();
+    mostrar(await r.json());
+  } catch (e) { $('msg-geral').textContent = 'O servidor não respondeu. Confira a internet e abra de novo.'; }
+}
+$('f').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  var msg = $('msg'), ir = $('ir');
+  msg.textContent = ''; ir.disabled = true;
+  try {
+    var r = await fetch('/cliente/entrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+      body: JSON.stringify({ usuario: $('usuario').value, senha: $('senha').value }) });
+    var d = await r.json().catch(function () { return {}; });
+    if (r.ok) { $('senha').value = ''; await carregar(); }
+    else msg.textContent = d.erro || 'Não consegui entrar. Tente de novo.';
+  } catch (er) { msg.textContent = 'O servidor não respondeu. Confira a internet.'; }
+  ir.disabled = false;
+});
+$('sair').addEventListener('click', async function () {
+  try { await fetch('/cliente/sair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', credentials: 'same-origin' }); } catch (e) { /* sai assim mesmo */ }
+  $('t-agenda').innerHTML = ''; $('t-op').innerHTML = '';
+  entrar();
+});
+carregar();
+</script>
+</body>
+</html>
+`;
+}
+
+module.exports = { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, paginaChecklist, MANIFEST_PONTO, SW_PONTO, paginaCliente };

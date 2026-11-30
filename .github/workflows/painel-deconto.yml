@@ -34,6 +34,7 @@ jobs:
           node --check painel/servidor/financeiro.js
           node --check painel/servidor/checklist.js
           node --check painel/servidor/jornada.js
+          node --check painel/servidor/portal.js
 
       - name: Testes do servidor
         run: |
@@ -44,6 +45,7 @@ jobs:
           node --test painel/testes/checklist-servidor.test.js
           node --test painel/testes/jornada-servidor.test.js
           node --test painel/testes/epi-servidor.test.js
+          node --test painel/testes/portal-servidor.test.js
 
       - name: Montar o pacote
         run: bash painel/servidor/montar-pacote.sh dist
