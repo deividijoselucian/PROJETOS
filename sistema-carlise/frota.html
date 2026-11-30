@@ -416,6 +416,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     <a class="aba" role="tab" href="#relatorio" data-aba="relatorio">Relatório</a>
     <a class="aba" role="tab" href="#frota" data-aba="frota">Frota</a>
     <a class="aba" role="tab" href="#checklist" data-aba="checklist" hidden>Checklist</a>
+    <a class="aba" role="tab" href="#acessorios" data-aba="acessorios">Acessórios</a>
   </nav>
 </header>
 
@@ -1012,6 +1013,65 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
       <div class="tabela-box"><table class="tabela" id="t-ck-cam"></table></div>
     </section>
   </section>
+
+  <!-- ACESSÓRIOS DE IÇAMENTO -->
+  <section class="vista" id="v-acessorios" data-vista="acessorios" hidden>
+    <div class="cab"><div class="bloco" style="gap:4px"><h1 class="h1">Acessórios de içamento</h1><p class="hint">Cintas, manilhas, correntes e o resto que vai no munck: o certificado, a validade e as inspeções. Reprovado na inspeção sai de uso.</p></div></div>
+    <form class="ficha" id="f-aces" novalidate data-col="acessorios">
+      <div class="ficha-cab">
+        <h2 class="h2" data-novo="Cadastrar acessório" data-editar="Corrigir acessório">Cadastrar acessório</h2>
+        <button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a correção</button>
+      </div>
+      <div class="campos">
+        <div class="campo"><label for="ac-tipo">Tipo</label><select id="ac-tipo" name="tipo"></select></div>
+        <div class="campo"><label for="ac-ident">Identificação ou nº</label><input type="text" id="ac-ident" name="identificacao" autocomplete="off" placeholder="Etiqueta ou nº de série"></div>
+        <div class="campo"><label for="ac-cap">Capacidade (t)</label><input type="text" id="ac-cap" name="capacidade" data-tipo="dec" inputmode="decimal" autocomplete="off" placeholder="2,5"></div>
+        <div class="campo"><label for="ac-fab">Fabricante</label><input type="text" id="ac-fab" name="fabricante" autocomplete="off"></div>
+        <div class="campo"><label for="ac-cam">Caminhão onde fica</label><select id="ac-cam" name="caminhaoId" data-lista="filtro-caminhoes" data-vazio="Nenhum (fica na base)"></select></div>
+        <div class="campo"><label for="ac-val">Validade do fabricante</label><input type="date" id="ac-val" name="validade"></div>
+        <div class="campo"><label for="ac-per">Inspeção a cada (dias)</label><input type="text" id="ac-per" name="periodicidade" data-tipo="int" inputmode="numeric" autocomplete="off" maxlength="4"><span class="dica">Em branco: 90.</span></div>
+        <div class="campo"><label for="ac-sit">Situação</label><select id="ac-sit" name="situacao"></select></div>
+        <div class="campo largo">
+          <label for="ac-arquivo">Certificado ou laudo (PDF ou foto)</label>
+          <input type="file" id="ac-arquivo" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.jpg,.jpeg,.png,.webp,.gif,.pdf">
+          <div class="arq-atual" hidden></div>
+        </div>
+      </div>
+      <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar acessório" data-editar="Salvar a correção">Salvar acessório</button><p class="f-msg" role="status"></p></div>
+    </form>
+
+    <section class="bloco">
+      <div class="bloco-cab">
+        <div><h2 class="h2">Acessórios cadastrados</h2><p class="hint" id="ac-resumo"></p></div>
+        <div class="filtros">
+          <label class="sr" for="fac-tipo">Tipo</label><select id="fac-tipo"></select>
+          <label class="sr" for="fac-cam">Caminhão</label><select id="fac-cam" data-lista="filtro-caminhoes" data-vazio="Todos os caminhões"></select>
+          <label class="sr" for="fac-sit">Situação</label><select id="fac-sit"></select>
+          <button class="btn small" type="button" data-acao="aces-excel">Baixar no Excel (.xlsx)</button>
+        </div>
+      </div>
+      <div class="tabela-box"><table class="tabela" id="t-acessorios"></table></div>
+    </section>
+
+    <section class="bloco" id="ac-insp-box" hidden>
+      <div class="bloco-cab">
+        <div><h2 class="h2" id="ac-insp-tit">Inspeções</h2><p class="hint" id="ac-insp-hint"></p></div>
+        <button class="btn ghost small" type="button" data-acao="aces-fechar">Fechar</button>
+      </div>
+      <div class="tabela-box"><table class="tabela" id="t-ac-insp"></table></div>
+      <form class="ficha" id="f-insp" novalidate>
+        <div class="ficha-cab"><h3 class="h2">Lançar inspeção</h3></div>
+        <div class="campos">
+          <div class="campo"><label for="in-data">Data</label><input type="date" id="in-data" name="data"></div>
+          <div class="campo"><label for="in-res">Resultado</label><select id="in-res" name="resultado"></select></div>
+          <div class="campo"><label for="in-quem">Quem fez</label><input type="text" id="in-quem" name="quem" autocomplete="off"></div>
+          <div class="campo largo"><label for="in-obs">Observação</label><input type="text" id="in-obs" name="obs" autocomplete="off"></div>
+          <div class="campo largo"><label for="in-foto">Foto</label><input type="file" id="in-foto" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"></div>
+        </div>
+        <div class="acoes-linha"><button class="btn" type="submit">Salvar inspeção</button><p class="f-msg" role="status"></p></div>
+      </form>
+    </section>
+  </section>
 </main>
 
 <datalist id="lista-lugares"></datalist>
@@ -1035,7 +1095,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
    no próprio navegador (localStorage), com cópia em .json.
    ==================================================================== */
 
-const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'multas'];
+const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'multas', 'acessorios'];
 // só no Painel Deconto, gravadas só pelo servidor (o checklist do app do ponto): ficam fora das cópias e dos exemplos
 const COLS_SERVIDOR = ['checklists', 'pendencias'];
 const D = {};
@@ -1073,8 +1133,8 @@ const SIT_MOT = { ativo: 'Ativo', afastado: 'De férias ou afastado', desligado:
 const PILL_SIT = { rodando: 'ok', parado: '', oficina: 'warn', fora: '', ativo: 'ok', afastado: 'warn', desligado: '' };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const FORM_DA_COL = { dias: 'f-dia', abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', multas: 'f-multa' };
-const VISTA_DO_FORM = { 'f-dia': 'dia', 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-multa': 'multas' };
+const FORM_DA_COL = { dias: 'f-dia', abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', multas: 'f-multa', acessorios: 'f-aces' };
+const VISTA_DO_FORM = { 'f-dia': 'dia', 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-multa': 'multas', 'f-aces': 'acessorios' };
 
 /* ---------- utilidades ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1707,6 +1767,7 @@ function render() {
   else if (UI.aba === 'frota') renderFrota();
   else if (UI.aba === 'checklist') renderChecklist();
   else if (UI.aba === 'multas') renderMultas();
+  else if (UI.aba === 'acessorios') renderAcessorios();
   renderMelhorias(); // aba Preventiva e os blocos de vencimentos, consumo e configurações
 }
 
@@ -1858,6 +1919,7 @@ function calcAlertas() {
   }
   out.push(...alertasMelhorias()); // preventiva, cursos dos motoristas e consumo
   out.push(...alertasMultas()); // indicação do condutor, boleto e pontos
+  out.push(...alertasAcessorios()); // inspeção e validade dos acessórios de içamento
   const atuais = docsAtuais();
   for (const d of D.documentos.values()) {
     if (!atuais.has(d.id) || !d.vencimento) continue;
@@ -3185,6 +3247,7 @@ function planilhaTudo() {
     aba('Manutenções', 'Manutenções', ['Data', 'Placa', 'Veículo', 'Serviço', 'O que foi feito', 'Oficina', 'Km', 'Valor', 'Próxima (km)', 'Próxima (data)'],
       [12, 11, 13, 22, 40, 22, 11, 13, 12, 13], mans),
     aba('Trocas', 'Trocas de motorista e de semirreboque', ['Data', 'Placa', 'Apelido', 'O que mudou'], [12, 11, 16, 70], trocas),
+    abaAcessorios(todos('acessorios')),
   ]);
 }
 async function baixarTudoExcel() {
@@ -3922,6 +3985,7 @@ const PADROES = {
   'f-semi': () => ({ tipo: TIPOS_SEMI[0], eixos: '3', situacao: 'rodando', categoria: UI.categoria !== SEM_CAT ? UI.categoria : '' }),
   'f-mot': () => ({ categoria: 'E', situacao: 'ativo' }),
   'f-multa': () => ({ quemPaga: 'empresa', situacao: 'aguardando' }),
+  'f-aces': () => ({ tipo: TIPOS_ACES[0], periodicidade: 90, situacao: 'uso' }),
 };
 function limparForm(f, manter) {
   const base = PADROES[f.id]();
@@ -3935,6 +3999,7 @@ function limparForm(f, manter) {
   if (f.id === 'f-man') { $('#man-km').placeholder = ''; ajustarCamposManut(); mostrarPecas([]); ajustarItensPlano([]); }
   if (f.id === 'f-doc') { delete f.dataset.substitui; $('#doc-arquivo').value = ''; $('#doc-arquivo-limpar').hidden = true; mostrarArquivoAtual(null); ajustarDoc(); }
   if (f.id === 'f-multa') { $('#mu-arquivo').value = ''; mostrarArquivoAtual(null, f); delete $('#mu-mot').dataset.sugerido; $('#mu-mot-dica').textContent = ''; ajustarMulta(); }
+  if (f.id === 'f-aces') { $('#ac-arquivo').value = ''; mostrarArquivoAtual(null, f); }
 }
 function msgForm(f, txt, tipo) { const m = $('.f-msg', f); m.textContent = txt; m.className = 'f-msg ' + (tipo || ''); }
 function marcarErro(f, nome, txt) {
@@ -4083,13 +4148,20 @@ async function salvarForm(f) {
     if (o.situacao !== 'paga') { o.pagoEm = ''; o.valorPago = null; }
     else if (!o.pagoEm) o.pagoEm = hojeISO();
     aviso = `Multa salva: ${nomeVeic(o.veiculoTipo, o.veiculoId)}, ${fmtData(o.data)}${o.motoristaId ? ', ' + nomeMot(o.motoristaId) : ''}.`;
+  } else if (col === 'acessorios') {
+    if (!o.identificacao) return marcarErro(f, 'identificacao', 'Escreva a identificação ou o número do acessório.');
+    if (o.capacidade != null && (isNaN(o.capacidade) || o.capacidade <= 0)) return marcarErro(f, 'capacidade', 'A capacidade tem que ser só números, em toneladas, como 2,5.');
+    if (o.periodicidade == null) o.periodicidade = 90;
+    if (isNaN(o.periodicidade) || o.periodicidade < 1) return marcarErro(f, 'periodicidade', 'Escreva a cada quantos dias tem inspeção, como 90.');
+    if (!antigo) o.inspecoes = [];
+    aviso = `Acessório salvo: ${o.tipo} ${o.identificacao}.`;
   }
   // foto ou PDF do formulário (documento ou multa)
   const campoArq = $('input[type="file"]', f), arq = campoArq && campoArq.files && campoArq.files[0];
   if (arq && !tipoDoArquivo(arq)) { msgForm(f, msgArquivo({ code: 'unsupported_type' }), 'erro'); return; }
   if (arq && arq.size > LIMITE_ARQ) { msgForm(f, msgArquivo({ code: 'too_large' }), 'erro'); return; }
 
-  const id = editando || novoId({ dias: 'dia', abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', multas: 'mul' }[col]);
+  const id = editando || novoId({ dias: 'dia', abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', multas: 'mul', acessorios: 'ace' }[col]);
   const reg = Object.assign({}, antigo || {}, o, { id });
   if (!antigo) reg.criadoEm = new Date().toISOString();
   delete reg.exemplo;
@@ -4148,6 +4220,7 @@ function editar(col, id) {
   if (col === 'manutencoes') { ajustarCamposManut(); mostrarPecas(Array.isArray(reg.pecas) ? reg.pecas : []); ajustarItensPlano(reg.planoItens || []); }
   if (col === 'documentos') { ajustarDoc(); mostrarArquivoAtual(reg); }
   if (col === 'multas') { ajustarMulta(); mostrarArquivoAtual(reg, f); }
+  if (col === 'acessorios') mostrarArquivoAtual(reg, f);
   f.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const primeiro = $('input, select', f);
   if (primeiro) primeiro.focus({ preventScroll: true });
@@ -4177,6 +4250,7 @@ async function apagarRegistro(col, id) {
     const f = document.getElementById(FORM_DA_COL[col]);
     if (f && f.dataset.editando === id) limparForm(f, ['data']);
     if (reg.arquivo) Arquivos.apagar(reg.arquivo);
+    if (col === 'acessorios') (reg.inspecoes || []).forEach(i => Arquivos.apagar(i.foto));
     toast('Apagado.');
   } catch (e) { toast(msgErro(e), true); }
 }
@@ -4851,7 +4925,7 @@ function mostrarAba(aba) {
 }
 function rotear() {
   const h = (location.hash || '').replace('#', '');
-  mostrarAba(['painel', 'dia', 'abastecer', 'manutencao', 'preventiva', 'documentos', 'multas', 'relatorio', 'frota', 'checklist'].includes(h) ? h : 'painel');
+  mostrarAba(['painel', 'dia', 'abastecer', 'manutencao', 'preventiva', 'documentos', 'multas', 'relatorio', 'frota', 'checklist', 'acessorios'].includes(h) ? h : 'painel');
 }
 
 function ligarEventos() {
@@ -5338,6 +5412,179 @@ document.addEventListener('change', e => {
   else if (['fmu-sit', 'fmu-mot', 'fmu-veic', 'fmu-ini', 'fmu-fim'].includes(id)) { UI.confirmar = null; render(); }
 });
 
+/* ====================================================================
+   ACESSÓRIOS DE IÇAMENTO
+   Cada acessório (cinta, manilha…) com o certificado, a validade do fabricante e as inspeções
+   dentro dele (inspecoes: data, resultado, quem fez, observação e foto). Próxima inspeção = a última
+   + a periodicidade; sem inspeção ainda, conta do dia do cadastro. Reprovado tira de uso.
+   ==================================================================== */
+const TIPOS_ACES = ['Cinta', 'Manilha', 'Corrente', 'Gancho', 'Estropo', 'Balancim', 'Moitão', 'Outro'];
+const SIT_ACES = { uso: 'Em uso', fora: 'Fora de uso (reprovado)' };
+const RES_INSP = { aprovado: 'Aprovado', reprovado: 'Reprovado' };
+const ACES = { insp: '' }; // insp: o acessório com as inspeções abertas
+const nomeAces = a => { const c = a.caminhaoId && cam(a.caminhaoId); return `${a.tipo} ${a.identificacao}${c ? ' do ' + mostraPlaca(c.placa) : ''}`; };
+const acesNaCat = a => { const c = a.caminhaoId && cam(a.caminhaoId); return !c || naCat('caminhao', c); };
+const ultimaInsp = a => (a.inspecoes || []).reduce((u, i) => (!u || i.data >= u.data ? i : u), null);
+const proximaInsp = a => { const u = ultimaInsp(a); return somaDias(u ? u.data : iso(new Date(a.criadoEm || Date.now())), a.periodicidade || 90); };
+const pillAces = (data, dias) => { const dd = difDias(hojeISO(), data); return `<span class="pill ${dd < 0 ? 'bad' : dd <= dias ? 'warn' : ''}">${esc(fmtData(data))}</span>`; };
+
+function alertasAcessorios() {
+  const out = [], h = hojeISO();
+  for (const a of D.acessorios.values()) {
+    if (a.situacao === 'fora' || !acesNaCat(a)) continue;
+    for (const [data, txt, dias] of [[proximaInsp(a), 'inspeção', 7], [a.validade, 'validade do fabricante', 30]]) {
+      if (!data) continue;
+      const dd = difDias(h, data);
+      if (dd < 0) out.push({ nivel: 'vencido', ordem: dd, txt: `${nomeAces(a)}: ${txt} venceu em ${fmtData(data)}.` });
+      else if (dd <= dias) out.push({ nivel: 'breve', ordem: dd, txt: `${nomeAces(a)}: ${txt} vence ${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : 'em ' + dd + ' dias'} (${fmtData(data)}).` });
+    }
+  }
+  return out;
+}
+/* em uso primeiro, a inspeção mais perto primeiro */
+function acessoriosDaTela() {
+  const ft = $('#fac-tipo').value, fc = $('#fac-cam').value, fs = $('#fac-sit').value;
+  return todos('acessorios').filter(a => acesNaCat(a) && (!ft || a.tipo === ft) && (!fc || a.caminhaoId === fc) && (!fs || a.situacao === fs))
+    .sort((a, b) => (a.situacao === 'fora') - (b.situacao === 'fora') || proximaInsp(a).localeCompare(proximaInsp(b)));
+}
+function renderAcessorios() {
+  const lista = acessoriosDaTela();
+  $('#ac-resumo').textContent = lista.length ? plural(lista.length, 'acessório', 'acessórios') + '.' : '';
+  tabela('#t-acessorios', [['Acessório'], ['Caminhão'], ['Última inspeção'], ['Próxima inspeção'], ['Validade'], ['Situação'], ['Certificado'], ['', 'n']], lista.map(a => {
+    const u = ultimaInsp(a), c = a.caminhaoId && cam(a.caminhaoId), fora = a.situacao === 'fora';
+    return `<tr${fora ? ' class="antigo"' : ''}><td><span class="forte">${esc(a.tipo + ' ' + a.identificacao)}</span><div class="fraco">${esc([a.capacidade != null ? a.capacidade.toLocaleString('pt-BR') + ' t' : '', a.fabricante].filter(Boolean).join(' · '))}</div></td>
+      <td>${c ? esc(mostraPlaca(c.placa)) : '<span class="sem">Na base</span>'}</td>
+      <td>${u ? `${esc(fmtData(u.data))}<div class="fraco">${esc([RES_INSP[u.resultado], u.quem].filter(Boolean).join(' · '))}</div>` : '<span class="sem">Sem inspeção</span>'}</td>
+      <td>${fora ? '<span class="sem">—</span>' : pillAces(proximaInsp(a), 7)}</td>
+      <td>${!a.validade ? '<span class="sem">—</span>' : fora ? esc(fmtData(a.validade)) : pillAces(a.validade, 30)}</td>
+      <td><span class="pill ${fora ? 'bad' : 'ok'}">${esc(SIT_ACES[a.situacao] || '')}</span></td>
+      <td>${celArquivo(a, 'acessorios')}</td>
+      <td class="acoes"><button class="lnk" type="button" data-acao="aces-inspecoes" data-alvo="acessorios:${esc(a.id)}">Inspeções</button>${acoesHTML('acessorios', a.id)}</td></tr>`;
+  }), null, D.acessorios.size ? 'Nenhum acessório com este filtro.' : 'Nenhum acessório cadastrado.');
+  renderInspecoes();
+}
+function renderInspecoes() {
+  const a = D.acessorios.get(ACES.insp);
+  $('#ac-insp-box').hidden = !a;
+  if (!a) return;
+  $('#ac-insp-tit').textContent = 'Inspeções: ' + nomeAces(a);
+  $('#ac-insp-hint').textContent = `A cada ${a.periodicidade || 90} dias. ${a.situacao === 'fora' ? 'Está fora de uso.' : 'Próxima até ' + fmtData(proximaInsp(a)) + '.'} Reprovado tira o acessório de uso.`;
+  const lista = [...(a.inspecoes || [])].sort((x, y) => y.data.localeCompare(x.data));
+  tabela('#t-ac-insp', [['Data'], ['Resultado'], ['Quem fez'], ['Observação'], ['Foto'], ['', 'n']], lista.map(i => `<tr><td class="d">${esc(fmtData(i.data))}</td>
+    <td><span class="pill ${i.resultado === 'reprovado' ? 'bad' : 'ok'}">${esc(RES_INSP[i.resultado] || '')}</span></td><td>${esc(i.quem)}</td><td>${esc(i.obs)}</td><td>${celFotoInsp(a, i)}</td>
+    <td class="acoes">${UI.confirmar === 'insp:' + i.id
+      ? `<span class="conf">Apagar? <button class="lnk perigo" type="button" data-acao="aces-apagar-insp" data-insp="${esc(i.id)}">Sim, apagar</button><button class="lnk" type="button" data-acao="apagar-nao">Não</button></span>`
+      : `<button class="lnk" type="button" data-acao="apagar" data-alvo="insp:${esc(i.id)}">Apagar</button>`}</td></tr>`), null, 'Nenhuma inspeção lançada.');
+}
+/* foto da inspeção: no claude.ai o link direto (celArquivo); aqui e no servidor, o botão que abre a de dentro do item */
+function celFotoInsp(a, i) {
+  if (!i.foto || !i.foto.id || i.foto.onde === 'nuvem') return celArquivo({ id: a.id, arquivo: i.foto });
+  return `<button class="lnk" type="button" data-acao="aces-foto" data-insp="${esc(i.id)}">Ver foto</button>`;
+}
+async function abrirFotoInsp(inspId) {
+  const a = D.acessorios.get(ACES.insp), i = a && (a.inspecoes || []).find(x => x.id === inspId);
+  if (!i || !i.foto) return;
+  try {
+    const url = URL.createObjectURL(await Arquivos.ler(i.foto));
+    const w = window.open(url, '_blank');
+    if (!w) { const l = document.createElement('a'); l.href = url; l.target = '_blank'; l.rel = 'noopener'; document.body.appendChild(l); l.click(); l.remove(); }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { toast('Não achei a foto desta inspeção neste computador.', true); }
+}
+function limparInsp() {
+  const f = $('#f-insp');
+  preencherForm(f, { data: hojeISO(), resultado: 'aprovado' });
+  $('#in-foto').value = '';
+  msgForm(f, '', '');
+}
+async function salvarInspecao() {
+  const f = $('#f-insp'), a = D.acessorios.get(ACES.insp);
+  if (f.dataset.salvando || !a) return;
+  if (UI.somenteLeitura) { msgForm(f, msgErro({ code: 'invalid_argument' }), 'erro'); return; }
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const o = lerForm(f), arq = $('#in-foto').files && $('#in-foto').files[0];
+  if (!o.data) return marcarErro(f, 'data', 'Escolha a data da inspeção.');
+  if (o.data > hojeISO()) return marcarErro(f, 'data', 'A data da inspeção não pode ser depois de hoje.');
+  if (!o.quem) return marcarErro(f, 'quem', 'Escreva quem fez a inspeção.');
+  if (arq && !tipoDoArquivo(arq)) { msgForm(f, msgArquivo({ code: 'unsupported_type' }), 'erro'); return; }
+  if (arq && arq.size > LIMITE_ARQ) { msgForm(f, msgArquivo({ code: 'too_large' }), 'erro'); return; }
+  const botao = $('button[type="submit"]', f);
+  botao.disabled = true;
+  f.dataset.salvando = '1';
+  let foto = null;
+  try {
+    if (arq) {
+      msgForm(f, 'Guardando a foto…', '');
+      try { foto = await Arquivos.guardar(arq); } catch (e) { msgForm(f, msgArquivo(e), 'erro'); return; }
+    }
+    const atual = D.acessorios.get(a.id) || a, reprovado = o.resultado === 'reprovado';
+    const novo = Object.assign({}, atual, { inspecoes: [...(atual.inspecoes || []), { id: novoId('insp'), data: o.data, resultado: o.resultado, quem: o.quem, obs: o.obs, foto, criadoEm: new Date().toISOString() }] });
+    if (reprovado) novo.situacao = 'fora';
+    await gravar('acessorios', novo);
+    limparInsp();
+    toast(reprovado ? `Inspeção salva. ${nomeAces(novo)}: reprovado, fora de uso.` : `Inspeção salva. ${nomeAces(novo)}: próxima até ${fmtData(proximaInsp(novo))}.`);
+  } catch (e) {
+    if (foto) Arquivos.apagar(foto);
+    msgForm(f, msgErro(e), 'erro');
+  } finally {
+    delete f.dataset.salvando;
+    botao.disabled = UI.somenteLeitura;
+  }
+}
+async function apagarInspecao(inspId) {
+  const a = D.acessorios.get(ACES.insp), i = a && (a.inspecoes || []).find(x => x.id === inspId);
+  UI.confirmar = null;
+  if (!i) { render(); return; }
+  try {
+    await gravar('acessorios', Object.assign({}, a, { inspecoes: a.inspecoes.filter(x => x !== i) }));
+    if (i.foto) Arquivos.apagar(i.foto);
+    toast('Inspeção apagada.');
+  } catch (e) { toast(msgErro(e), true); }
+}
+/* planilha: uma aba com os acessórios (também no "Baixar tudo") */
+function abaAcessorios(lista) {
+  const t = v => ({ v: v == null ? '' : v, s: XS.txt }), dt = v => ({ d: v || '', s: XS.data });
+  const colunas = ['Tipo', 'Identificação', 'Capacidade (t)', 'Fabricante', 'Caminhão', 'Validade do fabricante', 'Inspeção a cada (dias)', 'Última inspeção', 'Resultado', 'Quem fez', 'Próxima inspeção', 'Situação', 'Certificado'];
+  const linhas = lista.map(a => {
+    const u = ultimaInsp(a), c = a.caminhaoId && cam(a.caminhaoId);
+    return [t(a.tipo), { v: a.identificacao, s: XS.forte }, t(a.capacidade), t(a.fabricante), t(c ? mostraPlaca(c.placa) : 'Na base'), dt(a.validade), { v: a.periodicidade || 90, s: XS.inteiro },
+      dt(u && u.data), t(u ? RES_INSP[u.resultado] : 'Sem inspeção'), t(u && u.quem), dt(a.situacao === 'fora' ? '' : proximaInsp(a)), t(SIT_ACES[a.situacao] || ''), t(a.arquivo ? a.arquivo.nome : '')];
+  });
+  return { nome: 'Acessórios', cabecalho: 3, ultimaLinhaFiltro: linhas.length + 4, larguras: [11, 18, 10, 18, 11, 12, 10, 12, 11, 20, 12, 22, 24],
+    linhas: [[{ v: 'Acessórios de içamento', s: XS.titulo }], [{ v: 'DECONTO · ' + emitido().toLowerCase() + ' · ' + plural(linhas.length, 'acessório', 'acessórios'), s: XS.fraco }], [], colunas.map(v => ({ v, s: XS.cab })), ...linhas] };
+}
+/* os acessórios da tela (com os filtros) e todas as inspeções deles */
+function planilhaAcessorios() {
+  const lista = acessoriosDaTela(), t = v => ({ v: v == null ? '' : v, s: XS.txt });
+  const insp = lista.flatMap(a => [...(a.inspecoes || [])].sort((x, y) => x.data.localeCompare(y.data)).map(i => [{ v: nomeAces(a), s: XS.forte }, { d: i.data, s: XS.data }, t(RES_INSP[i.resultado]), t(i.quem), t(i.obs), t(i.foto ? i.foto.nome : '')]));
+  return montarXlsx([abaAcessorios(lista), { nome: 'Inspeções', cabecalho: 3, ultimaLinhaFiltro: insp.length + 4, larguras: [30, 12, 11, 22, 40, 24],
+    linhas: [[{ v: 'Inspeções dos acessórios', s: XS.titulo }], [{ v: 'DECONTO · ' + emitido().toLowerCase() + ' · ' + plural(insp.length, 'inspeção', 'inspeções'), s: XS.fraco }], [], ['Acessório', 'Data', 'Resultado', 'Quem fez', 'Observação', 'Foto'].map(v => ({ v, s: XS.cab })), ...insp] }]);
+}
+async function baixarAcessoriosExcel() {
+  let arq;
+  try { arq = planilhaAcessorios(); } catch (e) { toast('Não consegui montar a planilha.', true); return; }
+  if (await baixar('acessorios-' + hojeISO() + '.xlsx', arq, XLSX_TIPO)) toast('Planilha dos acessórios salva.');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-acao^="aces-"]');
+  if (!b) return;
+  const acao = b.dataset.acao;
+  if (acao === 'aces-inspecoes') {
+    const id = b.dataset.alvo.split(':')[1];
+    if (ACES.insp !== id) limparInsp();
+    ACES.insp = id;
+    render();
+    $('#ac-insp-box').scrollIntoView({ block: 'start' });
+    $('#in-data').focus({ preventScroll: true });
+  }
+  else if (acao === 'aces-fechar') { ACES.insp = ''; render(); }
+  else if (acao === 'aces-foto') abrirFotoInsp(b.dataset.insp);
+  else if (acao === 'aces-apagar-insp') apagarInspecao(b.dataset.insp);
+  else if (acao === 'aces-excel') baixarAcessoriosExcel();
+});
+document.addEventListener('submit', e => { if (e.target.id === 'f-insp') { e.preventDefault(); salvarInspecao(); } });
+document.addEventListener('change', e => { if (['fac-tipo', 'fac-cam', 'fac-sit'].includes(e.target.id)) { UI.confirmar = null; render(); } });
+
 function montarListasFixas() {
   const preencher = (sel, itens) => { $(sel).innerHTML = itens.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(''); };
   preencher('#cam-tipo', TIPOS_CAM.map(t => [t, t]));
@@ -5354,7 +5601,12 @@ function montarListasFixas() {
   preencher('#mu-grav', [['', 'Escolha a gravidade'], ...Object.entries(GRAVIDADE).map(([v, [nome, pts]]) => [v, `${nome} (${pts} pontos)`])]);
   preencher('#mu-sit', Object.entries(SIT_MULTA));
   preencher('#fmu-sit', [['', 'Todas as situações'], ...Object.entries(SIT_MULTA)]);
-  ['f-dia', 'f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-multa'].forEach(id => limparForm(document.getElementById(id)));
+  preencher('#ac-tipo', TIPOS_ACES.map(t => [t, t]));
+  preencher('#fac-tipo', [['', 'Todos os tipos'], ...TIPOS_ACES.map(t => [t, t])]);
+  preencher('#ac-sit', Object.entries(SIT_ACES));
+  preencher('#fac-sit', [['', 'Todas as situações'], ...Object.entries(SIT_ACES)]);
+  preencher('#in-res', Object.entries(RES_INSP));
+  ['f-dia', 'f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-multa', 'f-aces'].forEach(id => limparForm(document.getElementById(id)));
 }
 
 async function iniciar() {
