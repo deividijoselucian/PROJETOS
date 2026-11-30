@@ -311,6 +311,10 @@ function estadoPonto(f) {
     est.controlaJornada = true;
     est.jornada = est.proximo === 'saida' ? jornada.situacaoAgora(deHoje(meus), deHoje(pontosQueValem(bancos.rh.lista('marcacoes')))) : null;
   }
+  // EPI que o RH entregou e o funcionário ainda não confirmou (Recebi: confirmarEpi)
+  const confirmadas = new Set(bancos.rh.lista('confirmacoesepi').map(c => c.entregaId));
+  est.epis = bancos.rh.lista('entregas').filter(e => e.funcionarioId === f.id && !confirmadas.has(e.id)).sort((a, b) => String(a.data).localeCompare(String(b.data)))
+    .map(e => ({ id: e.id, epi: e.epi, ca: e.ca, quantidade: e.quantidade, data: e.data, motivo: e.motivo }));
   return est;
 }
 // Dois toques em menos de 1 minuto (outra aba, resposta perdida no 3G) não viram entrada e saída.
@@ -330,7 +334,7 @@ async function rotaPonto(req, res, rota, metodo) {
   const ses = sessaoPonto(req);
   if (qual === '' && metodo === 'GET') return html(res, 200, ses ? paginaPonto(Object.assign(estadoPonto(ses.f), { trocar: !!ses.acesso.trocar })) : paginaPontoEntrar());
   if (qual === 'checklist' && metodo === 'GET') return ses && !ses.acesso.trocar && bancos.frota ? html(res, 200, paginaChecklist(checklist.estadoChecklist(dadosChecklist(), ses.f))) : redirecionar(res, '/ponto/');
-  const acao = metodo === 'POST' && ['entrar', 'senha', 'sair', 'registrar', 'checklist', 'marcar'].includes(qual) ? qual : null;
+  const acao = metodo === 'POST' && ['entrar', 'senha', 'sair', 'registrar', 'checklist', 'marcar', 'epi'].includes(qual) ? qual : null;
   if (!acao) {
     req.resume();
     // o link pessoal da fase 1 (/ponto/<token>) não vale mais: manda usar o app
@@ -385,6 +389,7 @@ async function rotaPonto(req, res, rota, metodo) {
   if (ses.acesso.trocar) { req.resume(); return json(res, 403, { erro: 'Troque a senha antes de bater o ponto.' }); }
   if (acao === 'checklist') return enviarChecklist(req, res, ses.f);
   if (acao === 'marcar') return marcarJornada(req, res, ses.f);
+  if (acao === 'epi') return confirmarEpi(req, res, ses.f);
   const f = ses.f;
   const tipoFoto = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
   const lat = numeroAte(req.headers['x-lat'], 90), lon = numeroAte(req.headers['x-lon'], 180), precisao = numeroAte(req.headers['x-precisao'], 1e7);
@@ -434,6 +439,28 @@ async function marcarJornada(req, res, f) {
   if (!(await gravou(bancos.rh))) return json(res, 500, NAO_GRAVOU);
   avisar('rh', op);
   return json(res, 200, { ok: true, situacao, data, hora });
+}
+
+/* ---------- EPI: o funcionário confirma no app do ponto o que o RH entregou ----------
+   "Recebi" grava a hora do servidor e o GPS; com a entrada por CPF e senha, vale como assinatura na ficha
+   de EPI (NR-6 aceita sistema eletrônico). Só a entrega dele, uma confirmação por entrega e um teto por dia. */
+const CONFIRMACOES_EPI_POR_DIA = 30;
+async function confirmarEpi(req, res, f) {
+  const corpo = (await lerJSONCorpo(req, 10000)) || {};
+  // daqui até aplicar não há await: dois toques ao mesmo tempo não viram duas confirmações
+  const e = bancos.rh.pegar('entregas', String(corpo.entregaId || ''));
+  if (!e || e.funcionarioId !== f.id) return json(res, 404, { erro: 'Essa entrega não está mais no RH. Abra o app de novo.' });
+  const minhas = bancos.rh.lista('confirmacoesepi').filter(c => c.funcionarioId === f.id), ja = minhas.find(c => c.entregaId === e.id);
+  if (ja) { const q = noFuso(new Date(ja.em)); return json(res, 409, { erro: `Você já confirmou essa entrega em ${q.data.split('-').reverse().join('/')} às ${q.hora}.` }); }
+  const lat = numeroAte(corpo.lat, 90), lon = numeroAte(corpo.lon, 180), precisao = numeroAte(corpo.precisao, 1e7);
+  if (lat == null || lon == null) return json(res, 400, { erro: 'Sem a localização o recebimento não é confirmado. Permita a localização e tente de novo.' });
+  const agora = new Date(), { data, hora } = noFuso(agora);
+  if (minhas.filter(c => agora - Date.parse(c.em) < 86400000).length >= CONFIRMACOES_EPI_POR_DIA) return json(res, 429, { erro: 'Hoje já são muitas confirmações pelo celular. Fale com o RH.' });
+  const c = { id: idPonto('ce-'), entregaId: e.id, funcionarioId: f.id, em: agora.toISOString(), lat, lon, precisao: precisao == null || precisao < 0 ? null : Math.round(precisao) };
+  const op = bancos.rh.aplicar({ tipo: 'set', col: 'confirmacoesepi', obj: c });
+  if (!(await gravou(bancos.rh))) return json(res, 500, NAO_GRAVOU);
+  avisar('rh', op);
+  return json(res, 200, { ok: true, entregaId: e.id, data, hora });
 }
 
 /* ---------- Checklist antes da operação (app do ponto → DECONTO) ----------

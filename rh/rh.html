@@ -115,6 +115,11 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
   .tabela { font-size: 10pt; } .tabela th, .tabela td { padding: 3px 6px; }
   .rolar { overflow: visible; }
 }
+/* Ficha de EPI: na aba EPI, a impressão leva só a ficha do funcionário escolhido (no lugar do relatório) */
+@media print {
+  body:has(#v-epi:not([hidden])) #v-relatorio { display: none !important; }
+  #v-epi > :not(#epi-ficha) { display: none !important; }
+}
 </style>
 
 <header class="barra"><div class="barra-in">
@@ -131,6 +136,7 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
     <a href="#funcionarios" data-aba="funcionarios">Funcionários</a>
     <a href="#relatorio" data-aba="relatorio">Relatório do mês</a>
     <a href="#jornada" data-aba="jornada">Jornada</a>
+    <a href="#epi" data-aba="epi">EPI</a>
   </nav>
 
   <section id="v-registros" aria-label="Registros">
@@ -192,6 +198,38 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
       </form>
     </details>
   </section>
+
+  <section id="v-epi" aria-label="EPI" hidden>
+    <div id="e-avisos"></div>
+    <form class="bloco" id="f-entrega" novalidate>
+      <h2>Entregar EPI</h2>
+      <div class="campos">
+        <label>Funcionário <select id="en-func"></select></label>
+        <label>EPI <select id="en-epi"></select></label>
+        <label>Quantidade <input type="number" id="en-qtd" min="1" step="1" value="1"></label>
+        <label>Data da entrega <input type="date" id="en-data"></label>
+        <label>Motivo <select id="en-motivo"><option value="primeira">Primeira entrega</option><option value="troca">Troca</option><option value="perda">Perda</option><option value="dano">Dano</option></select></label>
+      </div>
+      <p class="hint">O funcionário confirma no app do ponto, no botão Recebi. Vale como assinatura: ele entrou com o CPF e a senha dele, e o servidor grava a hora e o local.</p>
+      <div class="botoes"><button class="btn" type="submit">Lançar entrega</button></div>
+    </form>
+    <div class="filtros">
+      <label>Ficha de EPI de <select id="e-func"></select></label>
+      <div class="botoes"><button class="btn sec" type="button" data-acao="imprimir">Imprimir ou salvar PDF</button></div>
+    </div>
+    <div id="epi-ficha"></div>
+    <form class="bloco" id="f-epi" novalidate>
+      <h2 id="ep-titulo">Novo EPI no catálogo</h2>
+      <div class="campos">
+        <label>Nome <input id="ep-nome" autocomplete="off" placeholder="Luva de vaqueta"></label>
+        <label>Nº do CA <input id="ep-ca" inputmode="numeric" autocomplete="off"></label>
+        <label>Validade do CA <input type="date" id="ep-validade"></label>
+        <label>Troca a cada (dias) <input type="number" id="ep-troca" min="0" step="1" placeholder="sem prazo"></label>
+      </div>
+      <div class="botoes"><button class="btn" type="submit">Salvar EPI</button><button class="btn sec" type="button" data-acao="cancelar-epi" id="ep-cancelar" hidden>Cancelar</button></div>
+      <div class="rolar"><table class="tabela" id="t-epis"></table></div>
+    </form>
+  </section>
 </main>
 
 <dialog id="d-cor" aria-labelledby="co-titulo">
@@ -229,8 +267,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // acessos: quem já tem senha do app do ponto ({ id, trocar }; a senha fica só no servidor, embaralhada)
 // marcacoes: as situações da jornada do motorista; config: os limites dos alertas (config/jornada)
-const COLS = ['funcionarios', 'pontos', 'acessos', 'marcacoes', 'config'];
-const D = { funcionarios: new Map(), pontos: new Map(), acessos: new Map(), marcacoes: new Map(), config: new Map() };
+const COLS = ['funcionarios', 'pontos', 'acessos', 'marcacoes', 'config', 'epis', 'entregas', 'confirmacoesepi'];
+const D = { funcionarios: new Map(), pontos: new Map(), acessos: new Map(), marcacoes: new Map(), config: new Map(), epis: new Map(), entregas: new Map(), confirmacoesepi: new Map() };
 const todos = c => [...D[c].values()];
 const FUSO = 'America/Sao_Paulo'; // o dia do ponto é o de Xanxerê, como no servidor
 const hojeISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -794,6 +832,155 @@ async function baixarExcelJornada() {
   baixar(arq, 'jornada-' + mes + '.xlsx');
 }
 
+/* ---------- EPI ----------
+   Catálogo (epis) e entregas (entregas) a página grava; a confirmação do funcionário (Recebi no app do ponto,
+   com a hora do servidor e o local) só o servidor grava (confirmacoesepi). A entrega guarda o nome e o CA do
+   dia: a ficha continua certa se o catálogo mudar depois. Próxima troca e avisos são calculados aqui. */
+const MOTIVO_EPI = { primeira: 'Primeira entrega', troca: 'Troca', perda: 'Perda', dano: 'Dano' };
+const diaMs = d => Date.parse(d + 'T12:00:00Z');
+const diasEntre = (de, ate) => Math.round((diaMs(ate) - diaMs(de)) / 86400000);
+const nDias = n => n + (n === 1 ? ' dia' : ' dias');
+const ordemEntrega = (a, b) => String(a.data).localeCompare(String(b.data)) || String(a.criadoEm).localeCompare(String(b.criadoEm));
+const confirmacoesEpi = () => new Map(todos('confirmacoesepi').map(c => [c.entregaId, c]));
+// a entrega mais nova de cada EPI de cada funcionário: é dela que conta a próxima troca
+function ultimasEntregas() {
+  const m = new Map();
+  for (const e of todos('entregas').sort(ordemEntrega)) m.set(e.funcionarioId + '|' + e.epiId, e);
+  return m;
+}
+function proximaTroca(e) {
+  const epi = D.epis.get(e.epiId);
+  return epi && epi.trocaDias > 0 && e.data ? new Date(diaMs(e.data) + epi.trocaDias * 86400000).toISOString().slice(0, 10) : '';
+}
+// CA vencido; troca vencida ou em até 15 dias; entrega sem confirmação há mais de 7 dias (desligado não avisa)
+function avisosEpi(hoje = hojeISO()) {
+  const out = [], conf = confirmacoesEpi();
+  const ativo = id => { const f = D.funcionarios.get(id); return f && f.situacao !== 'desligado' ? f : null; };
+  for (const x of todos('epis').sort(porNome)) {
+    if (x.validadeCA && x.validadeCA < hoje) out.push({ tipo: 'ca', cls: 'bad', rotulo: 'CA vencido', txt: `${x.nome} (CA ${x.ca}) venceu em ${dataBR(x.validadeCA)}.` });
+  }
+  const trocas = [...ultimasEntregas().values()].map(e => [e, proximaTroca(e)]).filter(([e, prox]) => prox && ativo(e.funcionarioId)).sort((a, b) => a[1].localeCompare(b[1]));
+  for (const [e, prox] of trocas) {
+    const n = diasEntre(hoje, prox), nome = ativo(e.funcionarioId).nome;
+    if (n < 0) out.push({ tipo: 'troca', cls: 'bad', rotulo: 'Troca vencida', txt: `${e.epi} de ${nome}: a troca era em ${dataBR(prox)} (há ${nDias(-n)}).` });
+    else if (n <= 15) out.push({ tipo: 'troca', cls: 'warn', rotulo: 'Troca vencendo', txt: `${e.epi} de ${nome}: trocar até ${dataBR(prox)} (${n ? 'em ' + nDias(n) : 'hoje'}).` });
+  }
+  for (const e of todos('entregas').sort(ordemEntrega)) {
+    const f = ativo(e.funcionarioId), n = e.data ? diasEntre(e.data, hoje) : 0;
+    if (f && n > 7 && !conf.has(e.id)) out.push({ tipo: 'confirmacao', cls: 'warn', rotulo: 'Sem confirmação', txt: `${e.epi} entregue a ${f.nome} em ${dataBR(e.data)}, há ${n} dias, e ainda não confirmado no app.` });
+  }
+  return out;
+}
+function fichaEpi(fid) {
+  const f = D.funcionarios.get(fid);
+  if (!f) return '<p class="vazio">Escolha o funcionário para ver a ficha de EPI.</p>';
+  const conf = confirmacoesEpi(), ultimas = new Set(ultimasEntregas().values());
+  const linhas = todos('entregas').filter(e => e.funcionarioId === fid).sort(ordemEntrega).map(e => {
+    const c = conf.get(e.id), prox = ultimas.has(e) ? proximaTroca(e) : '';
+    const local = c && c.lat != null && c.lon != null ? ` · local <a href="https://www.google.com/maps?q=${esc(c.lat)},${esc(c.lon)}" target="_blank" rel="noopener">${esc(c.lat)}, ${esc(c.lon)}</a>${c.precisao ? ` (±${esc(c.precisao)} m)` : ''}` : '';
+    return `<tr data-entrega="${esc(e.id)}"><td>${dataBR(e.data)}</td><td>${esc(e.epi)}</td><td>${esc(e.ca)}</td><td class="num">${esc(e.quantidade)}</td><td>${esc(MOTIVO_EPI[e.motivo] || e.motivo)}</td><td>${prox ? dataBR(prox) : ''}</td>`
+      + `<td>${c ? 'Confirmado pelo app em ' + fmtQuando(c.em) + local : '<span class="pill warn">Aguardando o funcionário</span>'}</td>`
+      + `<td class="nao-imprime">${c ? '' : `<button type="button" class="btn sec mini" data-acao="apagar-entrega" data-id="${esc(e.id)}">Apagar</button>`}</td></tr>`;
+  }).join('') || '<tr><td colspan="8" class="vazio">Nenhuma entrega de EPI.</td></tr>';
+  return `<section class="bloco" data-func="${esc(f.id)}"><h2>Ficha de EPI · ${esc(f.nome)}</h2>`
+    + `<p class="hint">${esc(['Deconto', f.cpf ? 'CPF ' + fmtCPF(f.cpf) : '', f.cargo, emitido()].filter(Boolean).join(' · '))}</p>`
+    + '<div class="rolar"><table class="tabela" id="e-ficha"><thead><tr><th>Data</th><th>EPI</th><th>CA</th><th class="num">Qtd.</th><th>Motivo</th><th>Próxima troca</th><th>Recebimento</th><th class="nao-imprime"></th></tr></thead>'
+    + `<tbody>${linhas}</tbody></table></div>`
+    + '<p class="hint">Recebimento confirmado pelo próprio funcionário no app do ponto, entrando com o CPF e a senha dele: o servidor grava a hora e o local (assinatura eletrônica; a NR-6 aceita sistema eletrônico).</p></section>';
+}
+function opcoesEpi(sel, lista, vazio, rotulo = x => x.nome) {
+  const el = $(sel), v = el.value;
+  el.innerHTML = `<option value="">${esc(vazio)}</option>` + lista.map(x => `<option value="${esc(x.id)}">${esc(rotulo(x))}</option>`).join('');
+  el.value = lista.some(x => x.id === v) ? v : '';
+}
+function renderEpi() {
+  if (!$('#en-data').value) $('#en-data').value = hojeISO();
+  const hoje = hojeISO(), funcs = todos('funcionarios').sort(porNome), epis = todos('epis').sort(porNome);
+  opcoesEpi('#en-func', funcs.filter(f => f.situacao !== 'desligado'), 'Escolha');
+  opcoesEpi('#en-epi', epis, epis.length ? 'Escolha' : 'Cadastre no catálogo, mais abaixo', x => x.nome + (x.ca ? ' · CA ' + x.ca : ''));
+  opcoesEpi('#e-func', funcs, 'Escolha o funcionário'); // com os desligados: a ficha é histórico
+  const av = avisosEpi(hoje);
+  $('#e-avisos').innerHTML = av.length ? `<section class="bloco"><h2>Avisos de EPI</h2><ul class="marcas">${av.map(a => `<li data-aviso="${a.tipo}"><span class="pill ${a.cls}">${a.rotulo}</span> ${esc(a.txt)}</li>`).join('')}</ul></section>` : '';
+  $('#epi-ficha').innerHTML = fichaEpi($('#e-func').value);
+  $('#t-epis').innerHTML = epis.length
+    ? '<thead><tr><th>EPI</th><th>CA</th><th>Validade do CA</th><th class="num">Troca a cada</th><th></th></tr></thead><tbody>' + epis.map(x => `<tr data-epi="${esc(x.id)}"><td><strong>${esc(x.nome)}</strong></td><td>${esc(x.ca)}</td>`
+      + `<td>${x.validadeCA ? dataBR(x.validadeCA) : ''}${x.validadeCA && x.validadeCA < hoje ? ' <span class="pill bad">vencido</span>' : ''}</td><td class="num">${x.trocaDias > 0 ? nDias(x.trocaDias) : ''}</td>`
+      + `<td><button type="button" class="btn sec mini" data-acao="editar-epi" data-id="${esc(x.id)}">Editar</button></td></tr>`).join('') + '</tbody>'
+    : '<tbody><tr><td class="vazio">Nenhum EPI no catálogo ainda.</td></tr></tbody>';
+}
+let editandoEpi = null;
+function limparEpi() {
+  editandoEpi = null;
+  $('#f-epi').reset();
+  $('#ep-titulo').textContent = 'Novo EPI no catálogo';
+  $('#ep-cancelar').hidden = true;
+}
+function editarEpi(id) {
+  const x = D.epis.get(id);
+  if (!x) return;
+  editandoEpi = id;
+  $('#ep-nome').value = x.nome || '';
+  $('#ep-ca').value = x.ca || '';
+  $('#ep-validade').value = x.validadeCA || '';
+  $('#ep-troca').value = x.trocaDias > 0 ? x.trocaDias : '';
+  $('#ep-titulo').textContent = 'Editar ' + x.nome;
+  $('#ep-cancelar').hidden = false;
+  $('#ep-nome').focus();
+}
+async function salvarEpi() {
+  const nome = $('#ep-nome').value.trim(), ca = $('#ep-ca').value.trim(), troca = $('#ep-troca').value.trim(), trocaDias = troca ? Number(troca) : 0;
+  if (!nome) return toast('Escreva o nome do EPI.', true);
+  if (!ca) return toast('Escreva o número do CA (Certificado de Aprovação).', true);
+  if (!Number.isInteger(trocaDias) || trocaDias < 0) return toast('Troca a cada: escreva o número de dias, ou deixe vazio se não tem prazo.', true);
+  const id = editandoEpi || novoId('ep-'), antes = D.epis.get(id), agora = new Date().toISOString();
+  const obj = Object.assign({ criadoEm: agora }, antes, { id, nome, ca, validadeCA: $('#ep-validade').value, trocaDias, alteradoEm: agora });
+  try {
+    await api('PUT', 'api/dados/epis/' + encodeURIComponent(id), obj);
+    D.epis.set(id, obj);
+    toast(antes ? 'EPI salvo.' : 'EPI cadastrado no catálogo.');
+    limparEpi();
+    render();
+  } catch (er) { toast(er.message, true); }
+}
+async function lancarEntrega() {
+  const funcionarioId = $('#en-func').value, epi = D.epis.get($('#en-epi').value), quantidade = Number($('#en-qtd').value), data = $('#en-data').value;
+  if (!D.funcionarios.has(funcionarioId)) return toast('Escolha o funcionário.', true);
+  if (!epi) return toast('Escolha o EPI. Se ele não está na lista, cadastre no catálogo, mais abaixo.', true);
+  if (!Number.isInteger(quantidade) || quantidade < 1) return toast('Escreva a quantidade (1 ou mais).', true);
+  if (!data) return toast('Preencha a data da entrega.', true);
+  const obj = { id: novoId('en-'), funcionarioId, epiId: epi.id, epi: epi.nome, ca: epi.ca, quantidade, data, motivo: $('#en-motivo').value, criadoEm: new Date().toISOString() };
+  try {
+    await api('PUT', 'api/dados/entregas/' + encodeURIComponent(obj.id), obj);
+    D.entregas.set(obj.id, obj);
+    $('#e-func').value = funcionarioId; // mostra a ficha de quem recebeu
+    $('#en-qtd').value = '1';
+    toast('Entrega lançada. Agora o funcionário confirma no app do ponto (Recebi).');
+    render();
+  } catch (er) { toast(er.message, true); }
+}
+async function apagarEntrega(id) {
+  const e = D.entregas.get(id), f = e && D.funcionarios.get(e.funcionarioId);
+  if (!e) return;
+  if (confirmacoesEpi().has(id)) return toast('O funcionário já confirmou essa entrega: ela fica na ficha.', true);
+  if (!confirm(`Apagar a entrega de ${e.epi} de ${dataBR(e.data)}${f ? ' para ' + f.nome : ''}? Ela sai da ficha e do app do funcionário.`)) return;
+  try {
+    await api('DELETE', 'api/dados/entregas/' + encodeURIComponent(id));
+    D.entregas.delete(id);
+    toast('Entrega apagada.');
+    render();
+  } catch (er) { toast(er.message, true); }
+}
+$('#f-epi').addEventListener('submit', e => { e.preventDefault(); umEnvio(e.target, salvarEpi); });
+$('#f-entrega').addEventListener('submit', e => { e.preventDefault(); umEnvio(e.target, lancarEntrega); });
+$('#e-func').addEventListener('change', render);
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-acao]');
+  if (!b) return;
+  if (b.dataset.acao === 'editar-epi') editarEpi(b.dataset.id);
+  else if (b.dataset.acao === 'cancelar-epi') limparEpi();
+  else if (b.dataset.acao === 'apagar-entrega') apagarEntrega(b.dataset.id);
+});
+
 /* ---------- tela ---------- */
 let toastTimer = null;
 function toast(t, erro) {
@@ -803,7 +990,7 @@ function toast(t, erro) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.className = 'toast'; }, 5000);
 }
-const ABAS = ['registros', 'funcionarios', 'relatorio', 'jornada'];
+const ABAS = ['registros', 'funcionarios', 'relatorio', 'jornada', 'epi'];
 const abaAtual = () => (ABAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'registros');
 function opcoesFuncionario() {
   const sel = $('#r-func'), v = sel.value;
@@ -821,6 +1008,7 @@ function render() {
   if (a === 'registros') renderRegistros();
   else if (a === 'funcionarios') renderFuncionarios();
   else if (a === 'jornada') renderJornada();
+  else if (a === 'epi') renderEpi();
   else renderRelatorio();
   mostrarEstado();
 }

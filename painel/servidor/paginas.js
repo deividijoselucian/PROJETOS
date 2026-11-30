@@ -204,6 +204,10 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .situacoes .btn { min-height: 56px; padding: 8px; }
 .situacoes .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 #jor-agora { font-weight: 700; }
+/* EPI para confirmar: cada entrega com o botão Recebi */
+.epi-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.epi-lista li { display: flex; align-items: center; gap: 10px; border-left: 4px solid var(--accent); padding-left: 10px; }
+.epi-lista li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 `;
 /* O que o ponto e o checklist usam igual: o local do GPS na hora, como liberar a câmera ou o local,
    e o quadro da câmera agora, com ~1024 px no lado maior. */
@@ -337,6 +341,11 @@ ${BARRA_PONTO}
       <div class="situacoes">${Object.entries(SITUACOES).map(([k, nome]) => `<button class="btn sec" type="button" data-situacao="${k}" aria-pressed="false">${esc(nome)}</button>`).join('')}</div>
       <p class="hint">Toque na situação sempre que ela mudar. Vai a hora do servidor e o local, sem foto.</p>
     </section>` : ''}
+    <section class="bloco" id="epi" hidden aria-label="EPI para confirmar">
+      <h2>EPI para confirmar</h2>
+      <ul class="epi-lista" id="epi-lista"></ul>
+      <p class="hint">Confira o que o RH entregou e toque em Recebi. Vale como a sua assinatura na ficha de EPI: vai a hora do servidor e o local deste celular, sem foto.</p>
+    </section>
     <p class="hint">Ao tocar no botão, a câmera da frente abre para a foto e o celular pega o local na hora.</p>
     <div><a class="btn sec" href="/ponto/checklist" id="ir-checklist">Checklist do caminhão</a></div>
   </div>
@@ -479,6 +488,51 @@ if (P.controlaJornada) $('jornada').addEventListener('click', async function (e)
     msg(nomeSituacao(d.situacao) + ' marcado às ' + d.hora + ' (hora do servidor).');
   } finally { botoes.forEach(function (x) { x.disabled = false; }); }
 });
+// EPI: as entregas do RH ainda não confirmadas; Recebi manda o local na hora (a hora que vale é a do servidor)
+var MOTIVO_EPI = { primeira: 'primeira entrega', troca: 'troca', perda: 'perda', dano: 'dano' };
+function mostrarEpi() {
+  var ul = $('epi-lista');
+  ul.textContent = '';
+  P.epis.forEach(function (e) {
+    var li = document.createElement('li'), txt = document.createElement('div'), nome = document.createElement('strong'), det = document.createElement('span'), b = document.createElement('button');
+    nome.textContent = e.epi;
+    det.className = 'hint';
+    det.textContent = [e.ca ? 'CA ' + e.ca : '', e.quantidade + (e.quantidade === 1 ? ' unidade' : ' unidades'), MOTIVO_EPI[e.motivo] || '', 'entregue em ' + dataBR(String(e.data))].filter(Boolean).join(' · ');
+    txt.append(nome, det);
+    b.type = 'button'; b.className = 'btn'; b.dataset.entrega = e.id; b.textContent = 'Recebi';
+    li.append(txt, b);
+    ul.append(li);
+  });
+  $('epi').hidden = !aviso || !P.epis.length; // depois do aviso de privacidade, como a jornada
+}
+$('entendi').addEventListener('click', mostrarEpi);
+$('epi').addEventListener('click', async function (ev) {
+  var b = ev.target.closest('[data-entrega]'), botoes = $('epi').querySelectorAll('button');
+  if (!b) return;
+  msg('');
+  $('comprovante').hidden = true;
+  botoes.forEach(function (x) { x.disabled = true; });
+  try {
+    msg('Pegando o local…');
+    var pos;
+    try { pos = await local(); } catch (er) {
+      msg(er && er.code === 1 ? 'Sem a localização o recebimento não é confirmado: o local não foi liberado para o app do ponto.' + comoLiberar('Local', 'Localização') : 'Sem a localização o recebimento não é confirmado, e não consegui pegar o local. Ligue o GPS (Localização), vá para um lugar aberto e tente de novo.', true);
+      return;
+    }
+    msg('Enviando…');
+    var r, d;
+    try {
+      r = await fetch('/ponto/epi', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entregaId: b.dataset.entrega, lat: pos.coords.latitude, lon: pos.coords.longitude, precisao: Math.round(pos.coords.accuracy || 0) }) });
+      d = await r.json().catch(function () { return {}; });
+    } catch (er) { msg('Não deu para confirmar se chegou (sem internet?). Toque em Recebi de novo: não fica repetido.', true); return; }
+    if (r.status === 401 || r.status === 403) { location.replace('/ponto/'); return; } // saiu deste celular ou tem de trocar a senha
+    // 409: já confirmada (a resposta da primeira vez se perdeu); 404: o RH apagou a entrega. Nos dois, sai da lista.
+    if (r.ok || r.status === 404 || r.status === 409) { P.epis = P.epis.filter(function (e) { return e.id !== b.dataset.entrega; }); mostrarEpi(); }
+    msg(r.ok ? 'Recebimento confirmado às ' + d.hora + ' (hora do servidor).' : d.erro || 'O recebimento não foi confirmado. Tente de novo.', !r.ok);
+  } finally { botoes.forEach(function (x) { x.disabled = false; }); }
+});
+mostrarEpi();
 $('f-trocar').addEventListener('submit', async function (e) {
   e.preventDefault();
   var nova = $('nova').value, m = $('msg-trocar'), r, d;
