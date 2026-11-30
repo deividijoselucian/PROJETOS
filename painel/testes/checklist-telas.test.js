@@ -210,10 +210,13 @@ teste('motorista no celular: trocar de caminhão com a câmera aberta fecha a c�
   const { ck } = await preparar();
   const p = await abrir(await celular(ck), '/ponto/checklist');
   await p.selectOption('#ck-cam', 'c-tr');
+  const idAntes = await p.evaluate(() => ID);
   await p.click('.ck-item[data-k="caminhao:luzes"] label.r-nok');
   await p.click('.ck-item[data-k="caminhao:luzes"] .ck-foto');
   await esperarCamera(p);
   await p.selectOption('#ck-cam', 'c-mk');
+  // o envio de outro caminhão é outro checklist: não pode cair no "já recebido" do primeiro
+  assert.notStrictEqual(await p.evaluate(() => ID), idAntes);
   await p.waitForSelector('.ck-item[data-k="munck:cabo"]');
   assert.ok(await p.evaluate(() => !!document.getElementById('camera') && document.getElementById('camera').hidden), 'a câmera continua na página, fechada');
   assert.strictEqual(await p.evaluate(() => document.getElementById('video').srcObject), null, 'e desligada');
@@ -275,6 +278,11 @@ teste('DECONTO: a pendência do checklist aparece na aba Checklist e no Painel; 
   assert.ok(man, 'a manutenção ficou ligada à pendência');
   assert.strictEqual(man.veiculoId, 'c-tr');
   assert.strictEqual(await p.evaluate(() => document.querySelector('#f-man [name="pendenciaId"]').value), '', 'o formulário limpo não fica ligado');
+  // "Editar" uma manutenção continua levando o foco para a data (o campo escondido não pega o foco)
+  await p.click(`#t-man [data-acao="editar"][data-alvo="manutencoes:${man.id}"]`);
+  await p.waitForFunction(() => document.activeElement && document.activeElement.id === 'man-data');
+  assert.strictEqual(await p.evaluate(() => document.querySelector('#f-man [name="pendenciaId"]').value), freios.id, 'corrigir mantém a ligação');
+  await p.click('#f-man [data-acao="cancelar-edicao"]');
   await irPara(p, 'checklist');
   await p.waitForSelector(`[data-pend="${freios.id}"]`, { state: 'detached' });
   await esperarTexto(p, '#t-ck-fechadas', 'Manutenção');
@@ -314,9 +322,11 @@ teste('DECONTO: o dono edita o modelo (um item por linha) e o motorista vê; um 
   await p.waitForFunction(s => { const t = document.querySelector(s); return !!t && /Pneus/.test(t.value); }, ta);
   assert.match(await p.inputValue('#f-ck-modelos textarea[data-modelo="munck"]'), /Patolas/);
   await p.fill(ta, (await p.inputValue(ta)) + '\nTacógrafo aferido\n');
-  // outro navegador grava alguma coisa: a tela redesenha, mas o texto do modelo fica
-  await pedir(adm, 'PUT', '/frota/api/dados/motoristas/m-aviso', { nome: 'Aviso ao Vivo', situacao: 'ativo' });
-  await p.waitForFunction(() => D.motoristas.has('m-aviso'));
+  // outro navegador muda os modelos enquanto o dono digita: a tela redesenha, mas o texto dele fica
+  const outro = JSON.parse(JSON.stringify(await configCk(adm)));
+  outro.modelos[1].itens[9].texto = 'Acessórios de içamento (mudado por outro)';
+  await pedir(adm, 'PUT', '/frota/api/dados/config/checklist', outro);
+  await p.waitForFunction(() => /mudado por outro/.test(JSON.stringify(D.config.get('checklist'))));
   await p.waitForTimeout(200);
   assert.match(await p.inputValue(ta), /Tacógrafo aferido/);
   await p.click('#f-ck-modelos button[type="submit"]');
@@ -365,6 +375,28 @@ teste('DECONTO: caminhão com operação agendada hoje no Controle e sem checkli
   await checklistPelaAPI(adm, ck, 'c-ag', [], ['caminhao', 'munck']); // está no Controle: é munck
   await semTexto(p, '#alertas', 'AGD3C33 tem operação agendada');
   assert.match(await p.textContent('#alertas'), /MDI6F66 tem operação agendada hoje/);
+});
+
+teste('DECONTO: os avisos do checklist leem as manutenções uma vez só, por mais pendências que existam', async () => {
+  const adm = await logado();
+  const p = await abrir(adm, '/frota/#checklist');
+  await esperarServidor(p);
+  const leituras = await p.evaluate(() => {
+    for (let i = 0; i < 300; i++) {
+      D.pendencias.set('pd-x' + i, { id: 'pd-x' + i, caminhaoId: 'c-tr', placa: 'TRK1A11', item: 'Item ' + i, comentario: 'x', motorista: 'M', data: '2026-01-01', hora: '08:00', em: '2026-01-01T11:00:00Z' });
+      D.manutencoes.set('man-x' + i, { id: 'man-x' + i, data: '2026-01-02', veiculoTipo: 'caminhao', veiculoId: 'c-tr', tipo: 'Outro', valor: 1, pendenciaId: i % 2 ? 'pd-x' + i : '' });
+    }
+    const valores = D.manutencoes.values.bind(D.manutencoes);
+    let n = 0;
+    D.manutencoes.values = () => { n++; return valores(); };
+    alertasChecklist();
+    renderChecklist();
+    const abertas = document.querySelectorAll('#ck-pendencias [data-pend^="pd-x"]').length;
+    return { n, abertas, alertas: alertasChecklist().filter(a => /Item \d+/.test(a.txt)).length };
+  });
+  assert.ok(leituras.n <= 4, 'leituras das manutenções: ' + leituras.n);
+  assert.strictEqual(leituras.abertas, 150, 'as ligadas a uma manutenção do mesmo caminhão estão fechadas');
+  assert.strictEqual(leituras.alertas, 150);
 });
 
 teste('celular 390px: aba Checklist do DECONTO sem rolagem para o lado', async () => {

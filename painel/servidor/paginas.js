@@ -310,7 +310,7 @@ ${BARRA_PONTO}
     <p class="hint" id="ultimo"></p>
     <section class="bloco" id="aviso" hidden>
       <h2>Aviso de privacidade</h2>
-      <p>Ao registrar o ponto, este celular manda para o RH da Deconto uma foto sua e o local daquele momento. Nada é enviado fora do registro, e o RH usa só para conferir o ponto (LGPD).</p>
+      <p>Ao registrar o ponto, este celular manda para o RH da Deconto uma foto sua e o local daquele momento. No checklist do caminhão, manda para o escritório (DECONTO) as fotos dos itens Não OK e o local daquele momento. Nada é enviado fora disso, e a Deconto usa só para conferir o ponto e o checklist (LGPD).</p>
       <div><button class="btn" type="button" id="entendi">Entendi</button></div>
     </section>
     <button class="btn bater entrada" type="button" id="bater" hidden>Registrar entrada</button>
@@ -462,7 +462,7 @@ function paginaChecklist(estado) {
 ${BARRA_PONTO}
 <main class="wrap ponto-wrap">
   <div><p class="hint"><a href="/ponto/">← Voltar ao ponto</a></p><h1 class="h1">Checklist do caminhão</h1>
-    <p class="hint">Antes de sair, confira cada item. Não OK precisa de foto e de comentário, e vai para a manutenção.</p></div>
+    <p class="hint">Antes de sair, confira cada item. Não OK precisa de foto e de comentário, e vai para a manutenção. Ao enviar, o celular manda também o local daquele momento.</p></div>
   <form class="bloco" id="f-ck" novalidate>
     <label>Caminhão <select id="ck-cam"><option value="">Escolha o caminhão</option></select></label>
     <div id="ck-itens" style="display:contents"></div>
@@ -488,7 +488,8 @@ var C = ${dados};
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 var dataBR = function (s) { return s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4); };
-var ID = 'ck-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), function (b) { return (b % 36).toString(36); }).join('');
+var ID = ''; // um por caminhão escolhido: o envio de outro caminhão não cai no "já recebido" do primeiro
+var novoID = function () { ID = 'ck-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), function (b) { return (b % 36).toString(36); }).join(''); };
 var fotos = {}; // item → foto em base64
 ${JS_CAMERA}
 function msg(t, erro) { $('msg').textContent = t; $('msg').className = 'msg' + (erro ? ' erro' : ''); }
@@ -504,6 +505,7 @@ function caminhao() { return C.caminhoes.find(function (c) { return c.id === $('
 function montar() {
   fecharCamera();
   fotos = {};
+  novoID();
   msg('');
   var cam = caminhao(), mods = cam ? C.modelos.filter(function (m) { return cam.modelos.indexOf(m.id) >= 0; }) : [];
   $('ck-itens').innerHTML = cam && !mods.length ? '<p class="msg erro">Este caminhão está sem checklist. Fale com o escritório.</p>'

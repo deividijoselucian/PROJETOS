@@ -325,4 +325,16 @@ test('no máximo 10 checklists por funcionário por dia', async () => {
   const r = await enviarCk(ck, await envioDe('c-tst'));
   assert.strictEqual(r.status, 429);
   assert.match((await r.json()).erro, /escritório/);
+  // quem não é motorista no DECONTO (ajudante) envia com o nome dele e sem ligação
+  const meus = (await frota()).checklists.filter(x => x.funcionarioId === 'f-lim');
+  assert.ok(meus.length === 10 && meus.every(x => x.motoristaId === '' && x.motorista === 'Limite Teste'));
+});
+
+test('o aviso de privacidade do app fala do checklist, e a tela do checklist diz que o local vai junto (LGPD)', async () => {
+  const app = await (await json('GET', '/ponto/', undefined, ckCarlos)).text();
+  const aviso = app.slice(app.indexOf('id="aviso"'), app.indexOf('id="entendi"'));
+  assert.match(aviso, /checklist do caminhão/);
+  assert.match(aviso, /local/);
+  assert.doesNotMatch(aviso, /Nada é enviado fora do registro/, 'o texto antigo ficou falso');
+  assert.match(await (await json('GET', '/ponto/checklist', undefined, ckCarlos)).text(), /o celular manda também o local/);
 });

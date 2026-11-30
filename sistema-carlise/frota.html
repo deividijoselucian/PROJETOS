@@ -599,7 +599,6 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
   <!-- MANUTENÇÃO -->
   <section class="vista" id="v-manutencao" data-vista="manutencao" hidden>
     <form class="ficha" id="f-man" novalidate data-col="manutencoes">
-      <input type="hidden" name="pendenciaId"><!-- a pendência do checklist que esta manutenção fecha -->
       <div class="ficha-cab">
         <h1 class="h1" data-novo="Lançar manutenção" data-editar="Corrigir manutenção">Lançar manutenção</h1>
         <button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a correção</button>
@@ -621,6 +620,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
         <div class="calc" id="man-total" aria-live="polite"></div>
       </div>
       <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar manutenção" data-editar="Salvar a correção">Salvar manutenção</button><p class="f-msg" role="status"></p></div>
+      <input type="hidden" name="pendenciaId"><!-- a pendência do checklist que esta manutenção fecha (no fim: "Editar" foca o primeiro campo) -->
     </form>
 
     <section class="bloco" id="bloco-proximas">
@@ -4515,15 +4515,21 @@ function semChecklistHoje() {
   }
   return out;
 }
-const manutDaPend = p => todos('manutencoes').find(m => m.pendenciaId === p.id && m.veiculoTipo === 'caminhao' && m.veiculoId === p.caminhaoId);
-const pendAberta = p => !p.resolvida && !manutDaPend(p);
+// uma passada nas manutenções por desenho (não uma por pendência): pendência|caminhão → manutenção ligada
+function manutsDasPends() {
+  const m = new Map();
+  for (const x of D.manutencoes.values()) if (x.pendenciaId && x.veiculoTipo === 'caminhao') m.set(x.pendenciaId + '|' + x.veiculoId, x);
+  return m;
+}
+const manutDaPend = (p, mapa) => mapa.get(p.id + '|' + p.caminhaoId);
+const pendAberta = (p, mapa) => !p.resolvida && !manutDaPend(p, mapa);
 const naCatCk = x => !cam(x.caminhaoId) || camNaCat(x.caminhaoId); // caminhão apagado: continua aparecendo
 const fotoCk = (f, alt) => f && f.id ? `<a href="api/arquivos/${esc(encodeURIComponent(f.id))}" target="_blank" rel="noopener"><img src="api/arquivos/${esc(encodeURIComponent(f.id))}" alt="${esc(alt)}" loading="lazy"></a>` : '';
 function alertasChecklist() {
-  const out = [];
+  const out = [], mapa = manutsDasPends();
   for (const p of todos('pendencias')) {
     const c = cam(p.caminhaoId);
-    if (!pendAberta(p) || (c && c.situacao === 'fora') || !naCatCk(p)) continue;
+    if (!pendAberta(p, mapa) || (c && c.situacao === 'fora') || !naCatCk(p)) continue;
     out.push({ nivel: 'checklist', ordem: difDias(hojeISO(), p.data || hojeISO()), txt: `Checklist do ${mostraPlaca(p.placa)}: "${p.item}" Não OK — ${p.comentario} (${p.motorista}, ${fmtData(p.data)}).` });
   }
   return out.concat(semChecklistHoje());
@@ -4575,7 +4581,7 @@ document.addEventListener('change', e => {
 });
 function renderChecklist() {
   const pend = todos('pendencias').filter(naCatCk).sort((a, b) => String(b.em || '').localeCompare(String(a.em || '')));
-  const abertas = pend.filter(pendAberta), fechadas = pend.filter(p => !pendAberta(p)).slice(0, 30);
+  const mapa = manutsDasPends(), abertas = pend.filter(p => pendAberta(p, mapa)), fechadas = pend.filter(p => !pendAberta(p, mapa)).slice(0, 30);
   $('#ck-pend-resumo').textContent = abertas.length ? plural(abertas.length, 'item Não OK esperando', 'itens Não OK esperando') + ' a manutenção ou o "resolvido".' : 'Nenhuma pendência aberta.';
   // só refaz quando muda: quem está escrevendo a observação não perde o texto com um aviso ao vivo
   const html = abertas.map(p => `<div class="ck-pend" data-pend="${esc(p.id)}">${fotoCk(p.foto, 'Foto: ' + p.item)}
@@ -4592,7 +4598,7 @@ function renderChecklist() {
     if (obs) obs.value = CK.obs;
   }
   tabela('#t-ck-fechadas', [['Dia'], ['Caminhão'], ['Item'], ['Como fechou']], fechadas.map(p => {
-    const m = manutDaPend(p);
+    const m = manutDaPend(p, mapa);
     const como = m ? `Manutenção de ${fmtData(m.data)} (${esc(m.tipo)})` : `Resolvido: ${esc(p.resolvida.obs)} <span class="hint">(${esc(p.resolvida.por)}, ${fmtData(String(p.resolvida.em).slice(0, 10))})</span>`;
     return `<tr><td>${fmtData(p.data)}</td><td>${esc(mostraPlaca(p.placa))}</td><td>${esc(p.item)}</td><td>${como}</td></tr>`;
   }), null, 'Nenhuma pendência fechada ainda.');
