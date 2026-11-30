@@ -189,3 +189,5 @@ function operacaoRecebida(reg, corpo, hoje) {
 }
 
 module.exports = { calcularFinanceiro, fluxoDoMes, avisoPainel, mexeNoFinanceiro, operacaoRecebida };
+module.exports.PRAZO_RECEBER_DIAS = PRAZO_RECEBER_DIAS; // o Portal do cliente mostra o mesmo vencimento (portal.js)
+module.exports.maisDias = maisDias;

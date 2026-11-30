@@ -47,6 +47,7 @@ function semDefeito(ler) {
     if (nome === 'usuarios.json') console.error('Se o usuarios.json não tiver conserto, apague-o: o admin volta com a PAINEL_SENHA do .env (ou com uma senha nova, mostrada aqui no log).');
     if (nome === 'sessoes.json' || nome === 'ponto-sessoes.json') console.error(`O ${nome} só guarda quem está com o painel (ou o app do ponto) aberto: pode apagá-lo, e todo mundo entra de novo.`);
     if (nome === 'ponto-senhas.json') console.error('Se o ponto-senhas.json não tiver conserto, apague-o: o RH gera uma senha nova para cada funcionário na central (Funcionários).');
+    if (nome.startsWith('cliente-')) console.error(`O ${nome} é do Portal do cliente: apagado, os clientes entram de novo (sessões) ou o admin cria os acessos de novo no Controle de Operação (acessos).`);
     process.exit(1);
   }
 }
@@ -72,6 +73,11 @@ const ARQ_SENHAS_PONTO = path.join(DADOS, 'ponto-senhas.json'); // { <funcionari
 const ARQ_SES_PONTO = path.join(DADOS, 'ponto-sessoes.json'); // { sha256(token): { fid, ate } }
 const senhasPonto = semDefeito(() => lerJSON(ARQ_SENHAS_PONTO, {}));
 const sessoesPonto = semDefeito(() => lerJSON(ARQ_SES_PONTO, {}));
+// Portal do cliente: acessos (scrypt) e sessões fora do operacao.json, como as do ponto
+const ARQ_ACESSOS_CLIENTE = path.join(DADOS, 'cliente-acessos.json'); // { <usuario>: { cliente, hash, sal, ativo, em, por } }
+const ARQ_SES_CLIENTE = path.join(DADOS, 'cliente-sessoes.json'); // { sha256(token): { usuario, ate } }
+const acessosCliente = semDefeito(() => lerJSON(ARQ_ACESSOS_CLIENTE, {}));
+const sessoesCliente = semDefeito(() => lerJSON(ARQ_SES_CLIENTE, {}));
 // scrypt assíncrono: conferir uma senha não trava o servidor para os outros
 const hashSenha = (senha, sal) => new Promise((ok, falha) => crypto.scrypt(String(senha), sal, 32, (e, b) => e ? falha(e) : ok(b.toString('hex'))));
 async function novaSenha(u, senha) { const sal = crypto.randomBytes(16).toString('hex'); u.hash = await hashSenha(senha, sal); u.sal = sal; }
@@ -480,6 +486,101 @@ async function enviarChecklist(req, res, f) {
   return json(res, 200, comprovanteChecklist(reg));
 }
 
+/* ---------- Portal do cliente (/cliente/) ----------
+   O cliente entra com usuário e senha que o admin criou no Controle de Operação; a sessão é o cookie
+   "cliente" (só em /cliente), nada a ver com a do painel. Só lê, e só o que portal.js monta com o nome
+   dele. Acesso desligado ou com senha nova perde a sessão na hora. */
+const { portalDoCliente } = require('./portal');
+const { paginaCliente } = require('./paginas');
+const DIAS_SESSAO_CLIENTE = 30;
+const SAIU_CLIENTE = 'Entre de novo com o seu usuário e a senha.';
+const cookieCliente = (req, tok, maxAge) => `cliente=${tok}; Path=/cliente; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${viaHttps(req) ? '; Secure' : ''}`;
+const acessoCliente = usuario => (Object.hasOwn(acessosCliente, usuario) ? acessosCliente[usuario] : null);
+function sessaoCliente(req) {
+  const tok = cookies(req).cliente, chave = tok && chaveSessao(tok), s = chave && Object.hasOwn(sessoesCliente, chave) ? sessoesCliente[chave] : null;
+  const a = s && s.ate >= Date.now() ? acessoCliente(s.usuario) : null;
+  return a && a.ativo ? a : null;
+}
+function derrubarClientes(usuario) {
+  for (const [k, x] of Object.entries(sessoesCliente)) if (!x || x.usuario === usuario || x.ate < Date.now()) delete sessoesCliente[k];
+  gravarJSON(ARQ_SES_CLIENTE, sessoesCliente);
+}
+const tentativasCliente = new Map(); // como o /api/entrar: no máximo 8 senhas erradas a cada 15 minutos por endereço
+setInterval(() => { const agora = Date.now(); for (const [k, t] of tentativasCliente) if (t.ate <= agora) tentativasCliente.delete(k); }, 15 * 60000).unref();
+async function rotaCliente(req, res, rota, metodo) {
+  if (rota === '/cliente') return redirecionar(res, '/cliente/', 301);
+  const qual = rota.slice('/cliente/'.length);
+  if (qual === '' && metodo === 'GET') return html(res, 200, paginaCliente());
+  if (qual === 'dados' && metodo === 'GET') {
+    const a = sessaoCliente(req);
+    return a ? json(res, 200, portalDoCliente(bancos.operacao.todos(), a.cliente, noFuso(new Date()).data)) : json(res, 401, { erro: SAIU_CLIENTE });
+  }
+  if (metodo !== 'POST' || (qual !== 'entrar' && qual !== 'sair')) { req.resume(); return json(res, 404, { erro: 'Não encontrado.' }); }
+  if (!String(req.headers['content-type'] || '').startsWith('application/json')) { req.resume(); return json(res, 415, { erro: 'Formato inválido.' }); }
+  if (qual === 'sair') {
+    req.resume();
+    const tok = cookies(req).cliente, chave = tok && chaveSessao(tok);
+    if (chave && Object.hasOwn(sessoesCliente, chave)) { delete sessoesCliente[chave]; gravarJSON(ARQ_SES_CLIENTE, sessoesCliente); }
+    return json(res, 200, { ok: true }, { 'Set-Cookie': cookieCliente(req, '', 0) });
+  }
+  const ip = ipDe(req), agora = Date.now();
+  let t = tentativasCliente.get(ip);
+  if (!t || t.ate <= agora) { t = { n: 0, ate: 0 }; tentativasCliente.set(ip, t); }
+  if (t.n >= 8) { req.resume(); return json(res, 429, { erro: 'Muitas tentativas erradas. Espere 15 minutos.' }); }
+  // conta já aqui, antes do scrypt: pedidos ao mesmo tempo não passam do limite
+  t.n++;
+  t.ate = agora + 15 * 60000;
+  const corpo = (await lerJSONCorpo(req, 10000)) || {}, usuario = String(corpo.usuario || '').trim().toLowerCase(), a = acessoCliente(usuario);
+  // a senha conferida tem de ser a que ainda vale (o admin pode ter gerado outra enquanto o scrypt rodava)
+  if (!a || !(await senhaConfere(a, corpo.senha || '')) || acessoCliente(usuario) !== a) return json(res, 401, { erro: 'Usuário ou senha errados.' });
+  if (!a.ativo) return json(res, 403, { erro: 'Este acesso foi desligado. Fale com a Deconto.' });
+  tentativasCliente.delete(ip);
+  const tok = crypto.randomBytes(32).toString('base64url');
+  for (const [k, x] of Object.entries(sessoesCliente)) if (!x || x.ate < agora) delete sessoesCliente[k];
+  sessoesCliente[chaveSessao(tok)] = { usuario, ate: agora + DIAS_SESSAO_CLIENTE * 86400000 };
+  gravarJSON(ARQ_SES_CLIENTE, sessoesCliente);
+  return json(res, 200, { ok: true }, { 'Set-Cookie': cookieCliente(req, tok, DIAS_SESSAO_CLIENTE * 86400) });
+}
+/* /operacao/api/acessos-clientes (só o admin): GET lista; POST { usuario, cliente } cria; POST /<usuario>
+   { ativo } liga ou desliga; POST /<usuario>/senha gera outra. A senha o servidor gera, mostra uma vez só
+   e guarda só o scrypt. */
+const listaAcessosCliente = () => Object.entries(acessosCliente).map(([usuario, a]) => ({ usuario, cliente: a.cliente, ativo: !!a.ativo, em: a.em }))
+  .sort((x, y) => x.cliente.localeCompare(y.cliente, 'pt-BR') || x.usuario.localeCompare(y.usuario));
+async function acessosClientes(req, res, u, resto, metodo) {
+  if (!u.admin) { req.resume(); return json(res, 403, { erro: 'Só o administrador mexe no acesso dos clientes.' }); }
+  if (resto.length === 1 && metodo === 'GET') return json(res, 200, listaAcessosCliente());
+  if (metodo !== 'POST' || resto.length > 3 || (resto.length === 3 && resto[2] !== 'senha')) { req.resume(); return json(res, 404, { erro: 'Não encontrado.' }); }
+  const corpo = (await lerJSONCorpo(req, 10000)) || {};
+  let usuario = resto[1], a = null;
+  if (resto.length === 1) {
+    usuario = String(corpo.usuario || '').trim().toLowerCase();
+    const cliente = String(corpo.cliente || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    // começa com letra ou número: "__proto__" e parecidos não viram chave do arquivo
+    if (!/^[a-z0-9][a-z0-9._-]{1,29}$/.test(usuario)) return json(res, 400, { erro: 'O usuário tem de 2 a 30 letras sem acento, números, ponto ou traço, começando com letra ou número.' });
+    if (!cliente) return json(res, 400, { erro: 'Escreva o nome do cliente, igual ao das operações.' });
+    if (acessoCliente(usuario)) return json(res, 409, { erro: 'Esse usuário já existe. Escolha outro.' });
+    a = { cliente, ativo: true, em: new Date().toISOString(), por: u.usuario };
+  } else {
+    a = acessoCliente(usuario);
+    if (!a) return json(res, 404, { erro: 'Acesso não encontrado.' });
+    if (resto.length === 2) {
+      if (typeof corpo.ativo !== 'boolean') return json(res, 400, { erro: 'Diga se o acesso fica ligado ou desligado.' });
+      acessosCliente[usuario] = Object.assign({}, a, { ativo: corpo.ativo });
+      gravarJSON(ARQ_ACESSOS_CLIENTE, acessosCliente);
+      if (!corpo.ativo) derrubarClientes(usuario);
+      return json(res, 200, { ok: true, acessos: listaAcessosCliente() });
+    }
+  }
+  const senha = senhaInicial(), novo = Object.assign({}, a);
+  await novaSenha(novo, senha);
+  // outro pedido mexeu nesse acesso enquanto o scrypt rodava
+  if (acessoCliente(usuario) !== (resto.length === 1 ? null : a)) return json(res, 409, { erro: 'Esse acesso mudou agora há pouco. Confira a lista e tente de novo.' });
+  acessosCliente[usuario] = novo;
+  gravarJSON(ARQ_ACESSOS_CLIENTE, acessosCliente);
+  derrubarClientes(usuario);
+  return json(res, 200, { ok: true, usuario, senha, acessos: listaAcessosCliente() });
+}
+
 /* ---------- rotas ---------- */
 async function rotear(req, res) {
   const url = new URL(req.url, 'http://x');
@@ -510,6 +611,7 @@ async function rotear(req, res) {
 
   const partes = rota.split('/').filter(Boolean);
   if (partes[0] === 'ponto' && bancos.rh) return rotaPonto(req, res, rota, metodo);
+  if (partes[0] === 'cliente' && bancos.operacao) return rotaCliente(req, res, rota, metodo);
   const s = sessaoDe(req);
   const ehApi = rota.startsWith('/api/') || partes[1] === 'api';
   if (!s) {
@@ -695,6 +797,8 @@ async function rotear(req, res) {
     avisar('operacao', op);
     return json(res, 200, { ok: true });
   }
+  // Portal do cliente: os acessos, só o admin (Controle de Operação › Cadastro)
+  if (sis.id === 'operacao' && resto[0] === 'acessos-clientes') return acessosClientes(req, res, u, resto, metodo);
   return json(res, 404, { erro: 'Não encontrado.' });
 }
 

@@ -658,6 +658,19 @@ button.seg { border: 0; background: transparent; }
         <a class="btn ghost" id="baixar-backup" href="api/backup" download hidden>Baixar backup</a>
       </div>
     </section>
+    <section class="bloco" id="bloco-clientes" hidden>
+      <div class="bloco-cab"><div><h2 class="h2">Acesso dos clientes</h2><p class="hint">O cliente entra em <strong id="ca-endereco">/cliente/</strong> com usuário e senha e vê só o que é dele: os próximos serviços da agenda e as operações (data, placa, de onde para onde, horas, km, valor e se está pago). Não vê observação, motorista, custos nem outro cliente.</p></div></div>
+      <div class="tabela-box"><table class="tabela" id="t-clientes"></table></div>
+      <p class="f-msg ok" id="ca-senha" role="status" hidden></p>
+      <form class="ficha" id="f-cliente-acesso" novalidate>
+        <div class="ficha-cab"><h2 class="h2">Novo acesso de cliente</h2></div>
+        <div class="campos">
+          <div class="campo"><label for="ca-cliente">Cliente</label><input id="ca-cliente" list="lista-clientes" autocomplete="off"><span class="dica">O nome igual ao das operações.</span></div>
+          <div class="campo"><label for="ca-usuario">Usuário</label><input id="ca-usuario" autocomplete="off" autocapitalize="none" placeholder="Ex.: clienteexemplo"></div>
+        </div>
+        <div class="acoes-linha"><button class="btn" type="submit">Criar acesso</button><span class="f-msg" role="status"></span></div>
+      </form>
+    </section>
   </section>
 
   <datalist id="lista-servicos"></datalist>
@@ -2095,6 +2108,7 @@ function renderCadastro() {
       ? 'Os dados ficam no servidor (com uma cópia automática por dia) e aparecem para todos que entram no sistema. Para trazer o que estava no link do claude.ai: lá, "Salvar cópia de tudo"; aqui, "Carregar uma cópia".'
       : 'Os dados ficam neste computador. Salve uma cópia de vez em quando.';
   renderAcesso();
+  renderAcessoClientes();
 }
 
 /* ---------- acesso ao sistema (só no servidor) ---------- */
@@ -2138,6 +2152,53 @@ async function trocarSenha(f) {
   } catch (e) { msgForm(f, (e && e.message) || msgErro(e), 'erro'); }
 }
 function marcarErroCampo(f, sel, txt) { const el = $(sel); el.setAttribute('aria-invalid', 'true'); el.focus(); msgForm(f, txt, 'erro'); return false; }
+
+/* ---------- acesso dos clientes ao Portal do cliente (só no Painel, só o admin) ----------
+   O servidor gera a senha e devolve uma vez só: ela aparece aqui até a próxima ação. Os eventos ficam
+   neste bloco (o formulário não passa pelo salvarForm). */
+let acessosClientes = null;
+function renderAcessoClientes() {
+  const admin = NO_PAINEL && !!SERVIDOR.admin;
+  $('#bloco-clientes').hidden = !admin;
+  if (!admin) return;
+  if (acessosClientes === null) { acessosClientes = []; api('GET', 'api/acessos-clientes').then(l => { acessosClientes = l; agendarRender(); }).catch(() => { acessosClientes = null; }); }
+  $('#ca-endereco').textContent = location.origin + '/cliente/';
+  tabela('#t-clientes', [['Cliente'], ['Usuário'], ['Situação'], ['', 'n']], acessosClientes.map(a => `<tr class="${a.ativo ? '' : 'apagado'}"><td class="forte">${esc(a.cliente)}</td><td>${esc(a.usuario)}</td><td>${a.ativo ? '<span class="pill ok">Ligado</span>' : '<span class="pill">Desligado</span>'}</td><td class="acoes">`
+    + `<button class="lnk" type="button" data-cli-acao="senha" data-usuario="${esc(a.usuario)}">Gerar senha nova</button>`
+    + `<button class="lnk" type="button" data-cli-acao="ativo" data-ativo="${a.ativo ? '' : '1'}" data-usuario="${esc(a.usuario)}">${a.ativo ? 'Desligar' : 'Ligar de novo'}</button></td></tr>`), '', 'Nenhum acesso de cliente ainda.');
+}
+function mostrarSenhaCliente(d) {
+  const p = $('#ca-senha');
+  p.innerHTML = `Senha de <b>${esc(d.usuario)}</b>: <strong>${esc(d.senha)}</strong>. Anote e passe para o cliente junto com o endereço ${esc(location.origin)}/cliente/ — ela não aparece de novo.`;
+  p.hidden = false;
+}
+$('#f-cliente-acesso').addEventListener('submit', async e => {
+  e.preventDefault();
+  e.stopPropagation();
+  const f = e.target;
+  $('#ca-senha').hidden = true;
+  if (!$('#ca-cliente').value.trim()) return marcarErroCampo(f, '#ca-cliente', 'Escreva o nome do cliente, igual ao das operações.');
+  try {
+    const d = await api('POST', 'api/acessos-clientes', { cliente: $('#ca-cliente').value, usuario: $('#ca-usuario').value });
+    acessosClientes = d.acessos;
+    $('#ca-cliente').value = ''; $('#ca-usuario').value = '';
+    msgForm(f, '');
+    mostrarSenhaCliente(d);
+    agendarRender();
+  } catch (er) { msgForm(f, (er && er.message) || msgErro(er), 'erro'); }
+});
+$('#t-clientes').addEventListener('click', async e => {
+  const b = e.target.closest('[data-cli-acao]');
+  if (!b) return;
+  const u = encodeURIComponent(b.dataset.usuario);
+  $('#ca-senha').hidden = true;
+  try {
+    const d = b.dataset.cliAcao === 'senha' ? await api('POST', `api/acessos-clientes/${u}/senha`, {}) : await api('POST', `api/acessos-clientes/${u}`, { ativo: !!b.dataset.ativo });
+    acessosClientes = d.acessos;
+    if (d.senha) mostrarSenhaCliente(d); else toast(d.acessos.find(a => a.usuario === b.dataset.usuario).ativo ? 'Acesso ligado.' : 'Acesso desligado. O cliente saiu na hora.');
+    agendarRender();
+  } catch (er) { toast((er && er.message) || msgErro(er), true); }
+});
 
 /* ====================================================================
    Formulários
