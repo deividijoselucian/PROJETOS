@@ -151,6 +151,11 @@ select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color
       <div><h2 class="h2">Por caminhão</h2><p class="hint">Os caminhões ativos do DECONTO, os semirreboques com manutenção no mês e os caminhões que só estão no Controle. A empresa é a do cadastro do DECONTO; o caminhão do Controle usa a do mesmo caminhão no DECONTO (pelo cadastro ou pela placa).</p></div>
       <div class="tabela-box"><table class="tabela" id="t-caminhoes"></table></div>
     </section>
+
+    <section class="bloco" id="uso-frota">
+      <div><h2 class="h2">Uso da frota</h2><p class="hint">Dias trabalhados = dias com dia lançado no DECONTO ou operação no Controle (o mesmo dia conta uma vez). Dias disponíveis = os dias do mês sem os domingos; no mês de hoje, só até hoje. Taxa abaixo de 50%: sobrando; acima de 90%: no limite. Horas de munck pelo horímetro das operações.</p></div>
+      <div class="tabela-box"><table class="tabela" id="t-uso"></table></div>
+    </section>
   </div>
 </main>
 
@@ -391,6 +396,41 @@ function render() {
     const veiculo = l => `<span class="placa">${l.placa ? esc(mostraPlaca(normPlaca(l.placa))) : '(apagado)'}</span><div class="fraco">${esc(descVeic(l))}</div>`;
     tc.innerHTML = cabecalho(['Veículo', 'Empresa']) + '<tbody>' + linhas.map(l => `<tr data-chave="${esc(l.chave)}"><td>${veiculo(l)}</td><td data-c="empresa">${esc(l.empresa)}</td>${celulas(somar([l], S.F, UI.mes))}</tr>`).join('') + '</tbody>';
   }
+  renderUso(linhas);
+}
+
+/* ---------- uso da frota: dias trabalhados ÷ dias disponíveis, por caminhão ---------- */
+function diasDisponiveis(mes) {
+  const a = +mes.slice(0, 4), m = +mes.slice(5, 7), hoje = hojeISO();
+  const fim = mes === hoje.slice(0, 7) ? +hoje.slice(8, 10) : new Date(a, m, 0).getDate(); // o mês de hoje conta só até hoje
+  let n = 0;
+  for (let d = 1; d <= fim; d++) if (new Date(a, m - 1, d).getDay() !== 0) n++;
+  return n;
+}
+/* as linhas de calcular() (já com as horas do horímetro), sem os semirreboques, do menos para o mais usado */
+function usoFrota(linhas, F, C, mes) {
+  // a mesma ligação de calcular(): o caminhão do Controle é o do DECONTO com o mesmo id, senão o de mesma placa
+  const cams = new Set(lista(F, 'caminhoes').map(c => c.id));
+  const pelaPlaca = new Map(lista(F, 'caminhoes').filter(c => normPlaca(c.placa)).map(c => [normPlaca(c.placa), c.id]));
+  const camsC = new Map(lista(C, 'caminhoes').map(c => [c.id, c]));
+  const chaveC = id => (cams.has(id) ? id : (camsC.has(id) && pelaPlaca.get(normPlaca(camsC.get(id).placa))) || 'op:' + id);
+  const dias = new Map();
+  const marcar = (chave, data) => { if (!dias.has(chave)) dias.set(chave, new Set()); dias.get(chave).add(String(data).slice(0, 10)); };
+  for (const r of lista(F, 'dias')) if (doMes(r, mes)) marcar(r.caminhaoId, r.data);
+  for (const r of lista(C, 'km')) if (doMes(r, mes)) marcar(chaveC(r.caminhaoId), r.data);
+  const disp = diasDisponiveis(mes);
+  return linhas.filter(l => l.tipo !== 'semirreboque').map(l => {
+    const trab = dias.has(l.chave) ? dias.get(l.chave).size : 0, taxa = disp ? trab / disp : null;
+    return { l, trab, disp, taxa, situacao: taxa == null ? '' : taxa < 0.5 ? 'Sobrando' : taxa > 0.9 ? 'No limite' : '' };
+  }).sort((a, b) => (a.taxa || 0) - (b.taxa || 0) || a.l.placa.localeCompare(b.l.placa));
+}
+const fTaxa = n => (n == null ? '—' : nf0.format(n * 100) + '%');
+function renderUso(linhas) {
+  const u = usoFrota(linhas, S.F, S.C, UI.mes), tu = $('#t-uso');
+  if (!u.length) { tu.innerHTML = vazia(7, 'Nenhum caminhão neste mês.'); return; }
+  const veiculo = l => `<span class="placa">${l.placa ? esc(mostraPlaca(normPlaca(l.placa))) : '(apagado)'}</span><div class="fraco">${esc(descVeic(l))}</div>`;
+  tu.innerHTML = '<thead><tr><th scope="col">Veículo</th><th scope="col">Empresa</th><th scope="col" class="n">Dias trabalhados</th><th scope="col" class="n">Dias disponíveis</th><th scope="col" class="n">Taxa</th><th scope="col" class="n">Horas de munck</th><th scope="col">Situação</th></tr></thead><tbody>'
+    + u.map(x => `<tr data-chave="${esc(x.l.chave)}"><td>${veiculo(x.l)}</td><td data-c="empresa">${esc(x.l.empresa)}</td><td class="n" data-c="trab">${x.trab}</td><td class="n" data-c="disp">${x.disp}</td><td class="n forte" data-c="taxa">${fTaxa(x.taxa)}</td><td class="n" data-c="horas">${esc(fH(x.l.horas))}</td><td class="forte" data-c="situacao">${x.situacao}</td></tr>`).join('') + '</tbody>';
 }
 
 /* ---------- gráfico de colunas (copiado do DECONTO) ---------- */
@@ -609,6 +649,8 @@ function planilhaRelatorios() {
     abaSimples('Por empresa', 'Relatórios por empresa', sub, ['Empresa', ...COLS], [26, ...LARG], empresas),
     abaSimples('Por caminhão', 'Relatórios por caminhão', sub, ['Placa', 'Descrição', 'Empresa', ...COLS], [12, 16, 24, ...LARG], veiculos),
     abaSimples('12 meses', 'Últimos 12 meses', sub, ['Mês', ...COLS], [20, ...LARG], M.doze.map(({ m, t }) => [xF(mai(nomeMes(m))), ...valores(t)])),
+    abaSimples('Uso da frota', 'Uso da frota', sub, ['Placa', 'Descrição', 'Empresa', 'Dias trabalhados', 'Dias disponíveis', 'Taxa (%)', 'Horas de munck', 'Situação'], [12, 16, 24, 12, 12, 10, 11, 12],
+      usoFrota(M.linhas, S.F, S.C, UI.mes).map(x => [xF(x.l.placa ? mostraPlaca(normPlaca(x.l.placa)) : '(apagado)'), xT(descVeic(x.l)), xT(x.l.empresa), xI(x.trab), xI(x.disp), xN(x.taxa == null ? null : x.taxa * 100), xN(x.l.horas), xT(x.situacao)])),
   ]);
 }
 function baixarExcel() {
