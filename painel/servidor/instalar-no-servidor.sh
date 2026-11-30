@@ -35,6 +35,7 @@ done
 for f in estoque.js publico/estoque.html; do
   [ -f "$f" ] || erro "Falta o arquivo $f nesta pasta ($PASTA)."
 done
+[ -f publico/relatorios.html ] || erro "Falta o arquivo publico/relatorios.html nesta pasta ($PASTA)."
 
 # Primeira instalação = ainda não existe o usuário admin.
 PRIMEIRA=0

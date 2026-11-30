@@ -1,0 +1,661 @@
+<title>Relatórios</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+:root {
+  /* Relatórios: a mesma barra escura e os mesmos cartões do Estoque; vinho do cartão dos Relatórios. */
+  --bg: #F5F1F3; --surface: #FFFFFF; --sunk: #EBE4E8; --ink: #1A1518; --muted: #5E525A; --line: #DCD2D8;
+  --accent: #9D174D; --accent-hover: #831843; --accent-ink: #FFFFFF; --accent-soft: #F8E1EB;
+  --ok: #0B7550; --bad: #BA2E29; --warn: #8A5300; --warn-soft: #FBEDD3;
+  --barra: #1C171A; --barra-ink: #F5F1F3; --barra-muted: #B2A6AD; --barra-line: #352C31; --faixa: #F2C230;
+  --chart-grid: #E6DEE2; --chart-base: #A4979E; --s-comb: #eb6834; --s-manut: #2a78d6; --realce: brightness(0.82);
+  --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+  --body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --sombra: 0 1px 2px rgba(26, 21, 24, 0.06), 0 6px 18px rgba(26, 21, 24, 0.05);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #120E10; --surface: #1B1519; --sunk: #241D21; --ink: #F0EAED; --muted: #AC9FA7; --line: #352C31;
+    --accent: #F9A8D4; --accent-hover: #FBCFE8; --accent-ink: #120E10; --accent-soft: #3B1A2A;
+    --ok: #4FCB96; --bad: #FF8F87; --warn: #F1B65C; --warn-soft: #3A2A0F;
+    --barra: #0C090B; --barra-line: #2A2226; --chart-grid: #2E262A; --chart-base: #5A4E55;
+    --s-comb: #d95926; --s-manut: #3987e5; --realce: brightness(1.22); --sombra: none; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #120E10; --surface: #1B1519; --sunk: #241D21; --ink: #F0EAED; --muted: #AC9FA7; --line: #352C31;
+  --accent: #F9A8D4; --accent-hover: #FBCFE8; --accent-ink: #120E10; --accent-soft: #3B1A2A;
+  --ok: #4FCB96; --bad: #FF8F87; --warn: #F1B65C; --warn-soft: #3A2A0F;
+  --barra: #0C090B; --barra-line: #2A2226; --chart-grid: #2E262A; --chart-base: #5A4E55;
+  --s-comb: #d95926; --s-manut: #3987e5; --realce: brightness(1.22); --sombra: none; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.5; min-height: 100vh; }
+h1, h2, h3, p { margin: 0; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.barra { position: sticky; top: 0; z-index: 5; background: var(--barra); color: var(--barra-ink); border-bottom: 1px solid var(--barra-line); }
+.barra-in, .wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.barra-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-block: 10px; }
+.marca { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.marca svg { width: 34px; height: 34px; flex: none; }
+.marca-nome { font-family: var(--display); font-weight: 700; font-size: 1.35rem; line-height: 1.1; }
+.marca-sub { font-size: 0.8rem; color: var(--barra-muted); line-height: 1.2; }
+.quem { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--barra-muted); margin-left: auto; }
+.quem button, .quem a { font: 600 0.85rem var(--body); color: var(--barra-ink); background: transparent; border: 1px solid var(--barra-line); border-radius: 8px; padding: 5px 10px; min-height: 34px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+.quem button:hover, .quem a:hover { border-color: var(--faixa); }
+@media (max-width: 520px) { .marca-sub, .quem #quem-nome, .quem .longo { display: none; } }
+.wrap { padding-block: 20px 64px; display: flex; flex-direction: column; gap: 20px; }
+.h1 { font-family: var(--display); font-weight: 700; font-size: 1.9rem; line-height: 1.1; }
+.h2 { font-family: var(--display); font-weight: 600; font-size: 1.35rem; line-height: 1.15; }
+.hint { color: var(--muted); font-size: 0.92rem; }
+.bloco { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.bloco-cab { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; justify-content: space-between; }
+.bloco-cab > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+select { font: inherit; font-size: 0.92rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-height: 40px; max-width: 100%; cursor: pointer; }
+select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 165px), 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; container-type: inline-size; box-shadow: var(--sombra); }
+.kpi-rot { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.kpi-val { font-family: var(--display); font-weight: 700; font-size: 1.8rem; font-size: min(1.8rem, 14cqi); line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kpi-sub { font-size: 0.84rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.kpi.destaque { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.kpi.destaque .kpi-rot, .kpi.destaque .kpi-sub { color: var(--accent-ink); opacity: 0.85; }
+.neg { color: var(--bad); }
+.kpi.destaque .neg { color: inherit; }
+.nota { border-left: 4px solid var(--line); padding: 4px 0 4px 12px; color: var(--muted); font-size: 0.92rem; }
+.nota.parte { border-left-color: var(--warn); background: var(--warn-soft); color: var(--ink); border-radius: 0 8px 8px 0; padding: 8px 12px; }
+.tabela-box { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.tabela { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+.tabela th, .tabela td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tabela th { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); background: var(--sunk); white-space: nowrap; }
+.tabela td.n, .tabela th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tabela tbody tr:last-child td { border-bottom: 0; }
+.tabela tfoot td { font-weight: 700; background: var(--sunk); border-bottom: 0; }
+.tabela .forte { font-weight: 700; }
+.tabela .fraco { color: var(--muted); font-size: 0.84rem; }
+.tabela th.parte, .tabela td.parte { background: var(--warn-soft); }
+.placa { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vazio-txt { color: var(--muted); padding: 18px; text-align: center; }
+.btn { font: 700 0.9rem var(--body); border-radius: 9px; padding: 7px 12px; min-height: 40px; cursor: pointer; border: 1px solid var(--accent); background: transparent; color: var(--accent); display: inline-flex; align-items: center; }
+.btn:hover { background: var(--accent-soft); }
+/* gráfico (o mesmo SVG do DECONTO, desenhado aqui, sem biblioteca) */
+.legenda { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.86rem; color: var(--muted); }
+.legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.legenda i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.grafico-box { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 10px 6px; min-height: 90px; }
+.grafico-box svg { display: block; width: 100%; height: auto; overflow: visible; }
+.grafico-box text { fill: var(--muted); font: 500 11px var(--body); font-variant-numeric: tabular-nums; }
+.grafico-box .grade { stroke: var(--chart-grid); stroke-width: 1; }
+.grafico-box .base { stroke: var(--chart-base); stroke-width: 1; }
+.grafico-box .col:hover .marca, .grafico-box .col.ativa .marca { filter: var(--realce); }
+.grafico-box .alvo { fill: transparent; }
+.dica-graf { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 0.84rem; line-height: 1.4; padding: 6px 10px; border-radius: 7px; white-space: nowrap; transform: translate(-50%, calc(-100% - 10px)); font-variant-numeric: tabular-nums; z-index: 3; }
+.erro { background: var(--surface); border: 1px solid var(--bad); color: var(--bad); border-radius: 12px; padding: 14px 16px; font-weight: 600; }
+@media (max-width: 560px) { .h1 { font-size: 1.6rem; } .tabela th, .tabela td { padding: 8px; } }
+@media (pointer: coarse) { select, .quem button, .quem a { min-height: 44px; } }
+</style>
+
+<header class="barra">
+  <div class="barra-in">
+    <div class="marca">
+      <svg viewBox="0 0 34 34" aria-hidden="true">
+        <rect x="0.5" y="0.5" width="33" height="33" rx="7" fill="#9D174D"/>
+        <rect x="8" y="17" width="4.5" height="9" rx="1" fill="#FFFFFF"/><rect x="14.75" y="11" width="4.5" height="15" rx="1" fill="#F2C230"/><rect x="21.5" y="7" width="4.5" height="19" rx="1" fill="#FFFFFF"/>
+      </svg>
+      <div><div class="marca-nome">Relatórios</div><div class="marca-sub">Índices do mês por empresa</div></div>
+    </div>
+    <span class="quem" id="quem" hidden><a href="/" title="Voltar ao Painel Deconto">← Painel<span class="longo">&nbsp;Deconto</span></a><span id="quem-nome"></span><button type="button" data-acao="sair">Sair</button></span>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="bloco" id="sem-painel" hidden>
+    <h1 class="h1">Relatórios</h1>
+    <p>Os Relatórios funcionam dentro do Painel Deconto: as contas usam os dados do DECONTO e do Controle de Operação que estão no servidor.</p>
+  </section>
+  <p class="hint" id="carregando">Carregando os dados do DECONTO e do Controle de Operação…</p>
+  <p class="erro" id="erro" role="alert" hidden></p>
+
+  <div class="bloco" id="tudo" hidden>
+    <div class="bloco-cab">
+      <div><h1 class="h1">Relatórios</h1><p class="hint" id="titulo-mes"></p></div>
+      <div class="filtros">
+        <select id="f-mes" aria-label="Mês"></select>
+        <select id="f-empresa" aria-label="Empresa"></select>
+        <button class="btn" type="button" data-acao="excel">Baixar no Excel (.xlsx)</button>
+      </div>
+    </div>
+
+    <div class="kpis" id="kpis"></div>
+    <p class="nota" id="nota-resultado">Resultado = faturado − combustível − manutenção. Hoje só o Controle de Operação tem receita (as operações); o frete do DECONTO ainda não entra. Km, combustível e manutenção vêm do DECONTO.</p>
+    <p class="nota parte" id="manut-controle"></p>
+
+    <section class="bloco">
+      <div><h2 class="h2">Últimos 12 meses</h2><p class="hint">Combustível e manutenção de cada mês (R$). Toque numa coluna para ver o faturado e o resultado.</p></div>
+      <div class="legenda"><span><i style="background:var(--s-comb)"></i>Combustível</span><span><i style="background:var(--s-manut)"></i>Manutenção</span></div>
+      <div class="grafico-box" id="g-meses"></div>
+      <div class="tabela-box"><table class="tabela" id="t-meses"></table></div>
+    </section>
+
+    <section class="bloco">
+      <h2 class="h2">Por empresa</h2>
+      <div class="tabela-box"><table class="tabela" id="t-empresas"></table></div>
+    </section>
+
+    <section class="bloco">
+      <div><h2 class="h2">Por caminhão</h2><p class="hint">Os caminhões ativos do DECONTO, os semirreboques com manutenção no mês e os caminhões que só estão no Controle. A empresa é a do cadastro do DECONTO; o caminhão do Controle usa a do mesmo caminhão no DECONTO (pelo cadastro ou pela placa).</p></div>
+      <div class="tabela-box"><table class="tabela" id="t-caminhoes"></table></div>
+    </section>
+  </div>
+</main>
+
+<script>
+'use strict';
+const PAINEL = window.PAINEL || null;
+const SEM = 'Sem empresa';
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const S = { F: {}, C: {} }; // o que /frota/api/dados e /operacao/api/dados devolvem
+const UI = { mes: '', empresa: '' };
+
+/* ---------- utilidades ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const hojeISO = () => iso(new Date());
+const mesDeHoje = () => hojeISO().slice(0, 7);
+function somaMes(m, n) { const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+const nomeMes = m => MESES[+m.slice(5, 7) - 1] + ' de ' + m.slice(0, 4);
+const mai = s => s.charAt(0).toUpperCase() + s.slice(1);
+const nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+const nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const fKm = n => nf0.format(n) + ' km';
+const fL = n => nf1.format(n) + ' L';
+const fR = n => (n == null ? '—' : brl.format(n));
+const fRkm = n => (n == null ? '—' : brl.format(n) + '/km');
+const fKml = n => (n == null ? '—' : nf2.format(n) + ' km/L');
+const fH = n => nf1.format(n) + ' h';
+const normPlaca = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const mostraPlaca = p => (/^[A-Z]{3}\d{4}$/.test(p) ? p.slice(0, 3) + '-' + p.slice(3) : p);
+const lista = (D, col) => (D && Array.isArray(D[col]) ? D[col] : []);
+const num = v => Number(v) || 0;
+const doMes = (x, mes) => String((x && x.data) || '').startsWith(mes);
+
+/* ---------- as fórmulas do DECONTO (frota.html) e do Controle (munck.html) ---------- */
+const kmDia = r => Math.max(0, num(r.kmFinal) - num(r.kmInicial));
+const ehDiesel = a => a.combustivel !== 'Arla 32';
+const horasDe = r => (r.horimetroFinal != null && r.horimetroInicial != null ? Math.max(0, r.horimetroFinal - r.horimetroInicial) : num(r.horas));
+/* km/l de tanque cheio a tanque cheio: id do abastecimento que fecha o trecho → { km, litros } */
+function trechos(abs) {
+  const res = new Map(), porCam = new Map();
+  for (const a of abs) {
+    if (!ehDiesel(a) || !a.km) continue;
+    if (!porCam.has(a.caminhaoId)) porCam.set(a.caminhaoId, []);
+    porCam.get(a.caminhaoId).push(a);
+  }
+  for (const doCam of porCam.values()) {
+    doCam.sort((x, y) => x.km - y.km || (x.data < y.data ? -1 : 1));
+    let base = null, litros = 0;
+    for (const a of doCam) {
+      if (!base) { if (a.tanqueCheio) { base = a; litros = 0; } continue; }
+      litros += num(a.litros);
+      if (a.tanqueCheio) {
+        const km = a.km - base.km;
+        if (km > 0 && litros > 0) res.set(a.id, { km, litros });
+        base = a; litros = 0;
+      }
+    }
+  }
+  return res;
+}
+let trechosDoF = null, trechosM = null;
+const trechosDe = F => { if (trechosDoF !== F) { trechosDoF = F; trechosM = trechos(lista(F, 'abastecimentos')); } return trechosM; };
+/* como o DECONTO: os trechos que fecham no mês; km ÷ litros só quando o grupo nunca marcou tanque cheio */
+function kmlDe(F, doGrupo, mes, km, litros) {
+  const tr = trechosDe(F);
+  let k = 0, l = 0, algum = false;
+  for (const a of lista(F, 'abastecimentos')) {
+    const t = tr.get(a.id);
+    if (!t || !doGrupo(a)) continue;
+    algum = true;
+    if (doMes(a, mes)) { k += t.km; l += t.litros; }
+  }
+  if (l) return k / l;
+  if (algum) return null;
+  return km && litros ? km / litros : null;
+}
+
+/* ---------- as contas do mês ---------- */
+const zero = () => ({ km: 0, litros: 0, comb: 0, gastoDiesel: 0, manut: 0, manutControle: 0, ops: 0, faturado: 0, receber: 0, horas: 0 });
+const CAMPOS = Object.keys(zero());
+const porEmpresa = (a, b) => (a === SEM) - (b === SEM) || a.localeCompare(b, 'pt-BR');
+/* Uma linha por veículo: caminhão ativo do DECONTO ou com lançamento no mês, semirreboque com manutenção
+   e caminhão que só está no Controle. km e custos vêm só do DECONTO; do Controle, as operações e as horas
+   (e a manutenção dele, à parte em manutControle): assim nada conta duas vezes. */
+function calcular(F, C, mes) {
+  const grafia = new Map(); // a mesma empresa com outra caixa ou espaços é uma só (vale a primeira grafia)
+  const empresaDe = v => {
+    const n = String((v && v.empresa) || '').trim().replace(/\s+/g, ' ');
+    if (!n) return SEM;
+    const k = n.toLocaleLowerCase('pt-BR');
+    if (!grafia.has(k)) grafia.set(k, n);
+    return grafia.get(k);
+  };
+  const cams = new Map(lista(F, 'caminhoes').map(c => [c.id, c]));
+  const semis = new Map(lista(F, 'semirreboques').map(s => [s.id, s]));
+  const empCam = new Map([...cams.values()].map(c => [c.id, empresaDe(c)]));
+  const empSemi = new Map([...semis.values()].map(s => [s.id, empresaDe(s)]));
+  const linhas = new Map();
+  const linha = (chave, tipo, v, empresa) => {
+    if (!linhas.has(chave)) linhas.set(chave, Object.assign({ chave, tipo, placa: (v && v.placa) || '', apelido: (v && v.apelido) || '', empresa }, zero()));
+    return linhas.get(chave);
+  };
+  const doCam = id => linha(id, 'caminhao', cams.get(id), empCam.get(id) || SEM);
+  for (const c of cams.values()) if (c.situacao !== 'fora') doCam(c.id);
+  for (const r of lista(F, 'dias')) if (doMes(r, mes)) doCam(r.caminhaoId).km += kmDia(r);
+  for (const a of lista(F, 'abastecimentos')) {
+    if (!doMes(a, mes)) continue;
+    const x = doCam(a.caminhaoId);
+    x.comb += num(a.valor);
+    if (ehDiesel(a)) { x.litros += num(a.litros); x.gastoDiesel += num(a.valor); }
+  }
+  for (const m of lista(F, 'manutencoes')) {
+    if (!doMes(m, mes)) continue;
+    const x = m.veiculoTipo === 'semirreboque' ? linha('semi:' + m.veiculoId, 'semirreboque', semis.get(m.veiculoId), empSemi.get(m.veiculoId) || SEM) : doCam(m.veiculoId);
+    x.manut += num(m.valor);
+  }
+  // o caminhão do Controle é o do DECONTO com o mesmo id; senão, o de mesma placa; senão fica "Sem empresa"
+  const camsC = new Map(lista(C, 'caminhoes').map(c => [c.id, c]));
+  const pelaPlaca = new Map([...cams.values()].filter(c => normPlaca(c.placa)).map(c => [normPlaca(c.placa), c.id]));
+  const doCamC = id => {
+    const c = camsC.get(id), noDeconto = cams.has(id) ? id : c && pelaPlaca.get(normPlaca(c.placa));
+    return noDeconto ? doCam(noDeconto) : linha('op:' + id, 'controle', c, SEM);
+  };
+  for (const r of lista(C, 'km')) {
+    if (!doMes(r, mes)) continue;
+    const x = doCamC(r.caminhaoId);
+    x.ops++;
+    x.faturado += num(r.valor);
+    if (r.pago !== true) x.receber += num(r.valor);
+    x.horas += horasDe(r);
+  }
+  for (const m of lista(C, 'manutencoes')) if (doMes(m, mes)) doCamC(m.caminhaoId).manutControle += num(m.valor);
+  const todas = [...linhas.values()];
+  const empresas = [...new Set([...empCam.values(), ...empSemi.values(), ...todas.map(l => l.empresa)])].sort(porEmpresa);
+  todas.sort((a, b) => porEmpresa(a.empresa, b.empresa) || (a.tipo === 'controle') - (b.tipo === 'controle') || a.placa.localeCompare(b.placa));
+  return { linhas: todas, empresas };
+}
+/* soma das linhas, com as contas que não se somam: km/L, preço do litro, custo/km e resultado */
+function somar(linhas, F, mes) {
+  const t = zero();
+  for (const l of linhas) for (const k of CAMPOS) t[k] += l[k];
+  const ids = new Set(linhas.filter(l => l.tipo === 'caminhao').map(l => l.chave));
+  t.kml = kmlDe(F, a => ids.has(a.caminhaoId), mes, t.km, t.litros);
+  t.precoL = t.litros ? t.gastoDiesel / t.litros : null;
+  t.custo = t.km ? (t.comb + t.manut) / t.km : null;
+  t.resultado = Math.round((t.faturado - t.comb - t.manut) * 100) / 100 || 0; // || 0: sem "-R$ 0,00"
+  return t;
+}
+
+/* ---------- tela ---------- */
+const INDICES = [
+  ['km', 'Km rodados', 'Km', t => fKm(t.km)],
+  ['litros', 'Litros de diesel', 'Litros', t => fL(t.litros)],
+  ['comb', 'Combustível', 'Combustível', t => fR(t.comb)],
+  ['precoL', 'Preço do litro', 'Preço/L', t => fR(t.precoL)],
+  ['kml', 'Consumo', 'km/L', t => fKml(t.kml)],
+  ['manut', 'Manutenção', 'Manutenção', t => fR(t.manut)],
+  ['custo', 'Custo por km', 'Custo/km', t => fRkm(t.custo)],
+  ['ops', 'Operações', 'Operações', t => nf0.format(t.ops)],
+  ['faturado', 'Faturado', 'Faturado', t => fR(t.faturado)],
+  ['receber', 'A receber', 'A receber', t => fR(t.receber)],
+  ['horas', 'Horas de munck', 'Horas', t => fH(t.horas)],
+  ['resultado', 'Resultado', 'Resultado', t => fR(t.resultado)],
+];
+const neg = (k, t) => (k === 'resultado' && t.resultado < 0 ? ' neg' : '');
+const celulas = t => INDICES.map(([k, , , f]) => `<td class="n${neg(k, t)}" data-c="${k}">${esc(f(t))}</td>`).join('') + `<td class="n parte" data-c="manutControle">${esc(fR(t.manutControle))}</td>`;
+const cabecalho = primeiras => `<thead><tr>${primeiras.map(x => `<th scope="col">${esc(x)}</th>`).join('')}${INDICES.map(([, , curto]) => `<th scope="col" class="n">${esc(curto)}</th>`).join('')}<th scope="col" class="n parte" title="Lançada no Controle de Operação: fica à parte, fora do custo por km e do resultado">Manut. no Controle</th></tr></thead>`;
+const vazia = (n, txt) => `<tbody><tr><td class="vazio-txt" colspan="${n}">${esc(txt)}</td></tr></tbody>`;
+
+/* meses do filtro: dos últimos 24 (ou do primeiro lançamento) até o mês de hoje (ou o último lançamento) */
+function meses() {
+  let fim = mesDeHoje(), ini = somaMes(fim, -23);
+  for (const [D, cols] of [[S.F, ['dias', 'abastecimentos', 'manutencoes']], [S.C, ['km', 'manutencoes']]]) {
+    for (const c of cols) for (const x of lista(D, c)) {
+      const m = String((x && x.data) || '').slice(0, 7);
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) continue;
+      if (m < ini) ini = m;
+      if (m > fim) fim = m;
+    }
+  }
+  const out = [];
+  for (let m = fim; m >= ini && out.length < 600; m = somaMes(m, -1)) out.push(m);
+  return out;
+}
+/* o que a tela e o Excel mostram, no mês e na empresa escolhidos */
+function montar() {
+  const mesAnt = somaMes(UI.mes, -1);
+  const R = calcular(S.F, S.C, UI.mes), A = calcular(S.F, S.C, mesAnt);
+  if (UI.empresa && !R.empresas.includes(UI.empresa)) UI.empresa = '';
+  const daEmpresa = l => !UI.empresa || l.empresa === UI.empresa;
+  const linhas = R.linhas.filter(daEmpresa);
+  return {
+    empresas: R.empresas, linhas,
+    t: somar(linhas, S.F, UI.mes), ta: somar(A.linhas.filter(daEmpresa), S.F, mesAnt),
+    grupos: R.empresas.filter(e => linhas.some(l => l.empresa === e)).map(e => ({ e, t: somar(linhas.filter(l => l.empresa === e), S.F, UI.mes) })),
+    doze: Array.from({ length: 12 }, (_, i) => somaMes(UI.mes, i - 11)).map(m => ({ m, t: somar(calcular(S.F, S.C, m).linhas.filter(daEmpresa), S.F, m) })),
+  };
+}
+const descVeic = l => (l.tipo === 'semirreboque' ? 'Semirreboque' : l.tipo === 'controle' ? 'Só no Controle' : l.apelido);
+const DOZE = ['km', 'comb', 'manut', 'custo', 'faturado', 'resultado'].map(k => INDICES.find(x => x[0] === k));
+function render() {
+  const lm = meses();
+  if (!lm.includes(UI.mes)) UI.mes = lm.includes(mesDeHoje()) ? mesDeHoje() : lm[0];
+  $('#f-mes').innerHTML = lm.map(m => `<option value="${m}">${esc(mai(nomeMes(m)))}</option>`).join('');
+  $('#f-mes').value = UI.mes;
+  const M = montar(), { linhas, t, ta } = M;
+  $('#f-empresa').innerHTML = '<option value="">Todas as empresas</option>' + M.empresas.map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join('');
+  $('#f-empresa').value = UI.empresa;
+  $('#titulo-mes').textContent = mai(nomeMes(UI.mes)) + ' · ' + (UI.empresa || 'todas as empresas');
+
+  // 12 meses
+  graficoColunas($('#g-meses'), {
+    titulo: 'Combustível e manutenção dos últimos 12 meses', series: [S_COMB, S_MANUT], fmt: fR, vazio: 'Nenhum gasto lançado nestes 12 meses.',
+    baldes: M.doze.map(({ m, t: x }) => ({ curto: MESES[+m.slice(5, 7) - 1].slice(0, 3) + '/' + m.slice(2, 4), longo: mai(nomeMes(m)), valores: [x.comb, x.manut], extra: 'Faturado: ' + fR(x.faturado) + '\nResultado: ' + fR(x.resultado) })),
+  });
+  $('#t-meses').innerHTML = `<thead><tr><th scope="col">Mês</th>${DOZE.map(([, , curto]) => `<th scope="col" class="n">${esc(curto)}</th>`).join('')}</tr></thead><tbody>`
+    + M.doze.map(({ m, t: x }) => `<tr data-mes="${m}"><td class="forte">${esc(mai(nomeMes(m)))}</td>${DOZE.map(([k, , , f]) => `<td class="n${neg(k, x)}" data-c="${k}">${esc(f(x))}</td>`).join('')}</tr>`).join('') + '</tbody>';
+
+  $('#kpis').innerHTML = INDICES.map(([k, rot, , f]) => `<div class="kpi${k === 'resultado' ? ' destaque' : ''}" data-k="${k}"><span class="kpi-rot">${esc(rot)}</span><span class="kpi-val${neg(k, t)}">${esc(f(t))}</span><span class="kpi-sub">Mês anterior: ${esc(f(ta))}</span></div>`).join('');
+  $('#manut-controle').hidden = !t.manutControle;
+  $('#manut-controle').textContent = `Manutenção lançada no Controle de Operação neste mês: ${fR(t.manutControle)}. Fica à parte: não entra na manutenção, no custo por km nem no resultado, para não contar duas vezes o que também foi lançado no DECONTO.`;
+
+  // por empresa
+  const te = $('#t-empresas');
+  if (!M.grupos.length) te.innerHTML = vazia(14, 'Nenhum caminhão neste mês.');
+  else {
+    te.innerHTML = cabecalho(['Empresa']) + '<tbody>' + M.grupos.map(g => `<tr data-empresa="${esc(g.e)}"><td class="forte">${esc(g.e)}</td>${celulas(g.t)}</tr>`).join('') + '</tbody>'
+      + (M.grupos.length > 1 ? `<tfoot><tr><td>Todas</td>${celulas(t)}</tr></tfoot>` : '');
+  }
+
+  // por caminhão
+  const tc = $('#t-caminhoes');
+  if (!linhas.length) tc.innerHTML = vazia(15, 'Nenhum caminhão neste mês.');
+  else {
+    const veiculo = l => `<span class="placa">${l.placa ? esc(mostraPlaca(normPlaca(l.placa))) : '(apagado)'}</span><div class="fraco">${esc(descVeic(l))}</div>`;
+    tc.innerHTML = cabecalho(['Veículo', 'Empresa']) + '<tbody>' + linhas.map(l => `<tr data-chave="${esc(l.chave)}"><td>${veiculo(l)}</td><td data-c="empresa">${esc(l.empresa)}</td>${celulas(somar([l], S.F, UI.mes))}</tr>`).join('') + '</tbody>';
+  }
+}
+
+/* ---------- gráfico de colunas (copiado do DECONTO) ---------- */
+const S_COMB = { nome: 'Combustível', cor: 'var(--s-comb)' };
+const S_MANUT = { nome: 'Manutenção', cor: 'var(--s-manut)' };
+function passoBonito(bruto) {
+  if (!(bruto > 0)) return 1;
+  const pot = Math.pow(10, Math.floor(Math.log10(bruto)));
+  const f = bruto / pot;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * pot;
+}
+function barraCima(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+function larguraDe(box) { return Math.max(280, Math.round((box.clientWidth || 680) - 22)); }
+const vazioGraf = (box, txt) => { box.innerHTML = `<p class="vazio-txt">${esc(txt)}</p>`; };
+const r2 = n => Math.round(n * 10) / 10;
+/* colunas na vertical, empilhadas quando há mais de uma série */
+function graficoColunas(box, o) {
+  if (!box) return;
+  const series = o.series;
+  const tot = b => b.valores.reduce((t, v) => t + (v || 0), 0);
+  if (!o.baldes.length || !o.baldes.some(b => tot(b) > 0)) return vazioGraf(box, o.vazio || 'Nada lançado neste período.');
+  const W = larguraDe(box), H = W < 520 ? 210 : 240;
+  const fe = o.fmtEixo || (v => nf0.format(v));
+  const max = Math.max(...o.baldes.map(tot));
+  const passo = passoBonito(max / 4), topo = Math.max(passo, Math.ceil(max / passo - 1e-9) * passo);
+  const mE = Math.max(40, fe(topo).length * 6.6 + 12), mD = 10, mT = 20, mB = 24;
+  const pw = W - mE - mD, ph = H - mT - mB;
+  const y = v => r2(mT + ph - (v / topo) * ph);
+  const n = o.baldes.length, col = pw / n;
+  const bw = Math.max(2, Math.min(o.larguraMax || 30, col - 3, col * 0.72));
+  const cada = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(pw / 50))));
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.titulo || '')}">`;
+  for (let v = 0; v <= topo + 1e-9; v += passo) s += `<line x1="${mE}" x2="${W - mD}" y1="${y(v)}" y2="${y(v)}" class="grade"/><text x="${mE - 6}" y="${y(v) + 4}" text-anchor="end">${esc(fe(v))}</text>`;
+  o.baldes.forEach((b, i) => {
+    const cx = mE + col * i + col / 2, x0 = r2(cx - bw / 2);
+    const ultimo = b.valores.reduce((u, v, k) => (v > 0 ? k : u), -1);
+    let base = 0;
+    s += '<g class="col">';
+    b.valores.forEach((v, k) => {
+      if (!(v > 0)) return;
+      const yT = y(base + v), yB = y(base);
+      const gT = k === ultimo ? 0 : 1, gB = base > 0 ? 1 : 0;
+      const h = Math.max(0.6, yB - yT - gT - gB);
+      s += k === ultimo
+        ? `<path class="marca" fill="${series[k].cor}" d="${barraCima(x0, yT + gT, r2(bw), h, 4)}"/>`
+        : `<rect class="marca" fill="${series[k].cor}" x="${x0}" y="${yT + gT}" width="${r2(bw)}" height="${r2(h)}"/>`;
+      base += v;
+    });
+    const linhas = [b.longo];
+    if (series.length > 1) { series.forEach((se, k) => linhas.push(se.nome + ': ' + o.fmt(b.valores[k] || 0))); linhas.push('Total: ' + o.fmt(tot(b))); }
+    else linhas.push(o.fmt(tot(b)));
+    if (b.extra) linhas.push(b.extra);
+    s += `<rect class="alvo" x="${r2(mE + col * i)}" y="${mT}" width="${r2(col)}" height="${ph + mB}" data-dica="${esc(linhas.join('\n'))}"/></g>`;
+    if (i % cada === 0) s += `<text x="${r2(cx)}" y="${H - 6}" text-anchor="middle">${esc(b.curto)}</text>`;
+  });
+  s += `<line x1="${mE}" x2="${W - mD}" y1="${mT + ph}" y2="${mT + ph}" class="base"/>`;
+  box.innerHTML = s + '</svg>';
+}
+function dicaGrafico(e) {
+  const alvo = e.target && e.target.closest ? e.target.closest('.grafico-box [data-dica]') : null;
+  document.querySelectorAll('.grafico-box .col.ativa').forEach(g => { if (!alvo || !g.contains(alvo)) g.classList.remove('ativa'); });
+  document.querySelectorAll('.grafico-box .dica-graf').forEach(d => { if (!alvo || !d.parentNode.contains(alvo)) d.hidden = true; });
+  if (!alvo) return;
+  const box = alvo.closest('.grafico-box');
+  let dica = box.querySelector('.dica-graf');
+  if (!dica) { dica = document.createElement('div'); dica.className = 'dica-graf'; box.appendChild(dica); }
+  const g = alvo.closest('.col');
+  if (g) g.classList.add('ativa');
+  const linhas = alvo.getAttribute('data-dica').split('\n');
+  dica.innerHTML = '<b>' + esc(linhas[0]) + '</b>' + linhas.slice(1).map(l => '<br>' + esc(l)).join('');
+  dica.hidden = false;
+  const rb = box.getBoundingClientRect();
+  const marca = g && g.querySelector('.marca');
+  const rm = (marca || alvo).getBoundingClientRect();
+  const cx = rm.left + rm.width / 2 - rb.left;
+  const larg = dica.offsetWidth;
+  dica.style.left = Math.min(Math.max(cx, larg / 2 + 4), rb.width - larg / 2 - 4) + 'px';
+  dica.style.top = Math.max(rm.top - rb.top, 8) + 'px';
+}
+
+/* ---------- planilha do Excel (.xlsx), montada aqui mesmo: a mesma do Estoque e do Controle ---------- */
+const XLSX_TIPO = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const TABELA_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = TABELA_CRC[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+/* zip sem compressão (método "store"), nomes em UTF-8 */
+function zipar(arquivos) {
+  const enc = new TextEncoder();
+  const partes = [], central = [];
+  let pos = 0;
+  for (const a of arquivos) {
+    const nome = enc.encode(a.nome), dados = enc.encode(a.texto), crc = crc32(dados);
+    const loc = new DataView(new ArrayBuffer(30));
+    loc.setUint32(0, 0x04034b50, true); loc.setUint16(4, 20, true); loc.setUint16(6, 0x0800, true); loc.setUint16(8, 0, true);
+    loc.setUint16(10, 0, true); loc.setUint16(12, 0x5B79, true); loc.setUint32(14, crc, true); loc.setUint32(18, dados.length, true);
+    loc.setUint32(22, dados.length, true); loc.setUint16(26, nome.length, true); loc.setUint16(28, 0, true);
+    partes.push(new Uint8Array(loc.buffer), nome, dados);
+    const cen = new DataView(new ArrayBuffer(46));
+    cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true); cen.setUint16(8, 0x0800, true);
+    cen.setUint16(10, 0, true); cen.setUint16(12, 0, true); cen.setUint16(14, 0x5B79, true); cen.setUint32(16, crc, true);
+    cen.setUint32(20, dados.length, true); cen.setUint32(24, dados.length, true); cen.setUint16(28, nome.length, true);
+    cen.setUint32(42, pos, true);
+    central.push(new Uint8Array(cen.buffer), nome);
+    pos += 30 + nome.length + dados.length;
+  }
+  const tamCentral = central.reduce((t, p) => t + p.length, 0);
+  const fim = new DataView(new ArrayBuffer(22));
+  fim.setUint32(0, 0x06054b50, true); fim.setUint16(8, arquivos.length, true); fim.setUint16(10, arquivos.length, true);
+  fim.setUint32(12, tamCentral, true); fim.setUint32(16, pos, true);
+  return new Blob([...partes, ...central, new Uint8Array(fim.buffer)], { type: XLSX_TIPO });
+}
+/* estilos da planilha (índices de cellXfs) */
+const XS = { cab: 1, data: 2, moeda: 3, txt: 4, forte: 5, titulo: 6, fraco: 7, inteiro: 8 };
+const ESTILOS_XLSX = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="&quot;R$&quot; #,##0.00"/></numFmts>
+<fonts count="5">
+<font><sz val="11"/><name val="Calibri"/><family val="2"/></font>
+<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>
+<font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font>
+<font><b/><sz val="16"/><color rgb="FF1A1518"/><name val="Calibri"/><family val="2"/></font>
+<font><sz val="10"/><color rgb="FF5E525A"/><name val="Calibri"/><family val="2"/></font>
+</fonts>
+<fills count="3">
+<fill><patternFill patternType="none"/></fill>
+<fill><patternFill patternType="gray125"/></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FF1C171A"/><bgColor indexed="64"/></patternFill></fill>
+</fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFDCD2D8"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="9">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top"/></xf>
+<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+const xmlEsc = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function letraColuna(i) { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; }
+/* célula: texto ou número, ou { v, s } com estilo */
+function celulaXlsx(ref, c) {
+  if (c == null || c === '') return '';
+  let v = c, s = 0;
+  if (typeof c === 'object') { s = c.s || 0; v = c.v; }
+  const est = s ? ` s="${s}"` : '';
+  if (v == null || v === '') return s ? `<c r="${ref}"${est}/>` : '';
+  if (typeof v === 'number') return isFinite(v) ? `<c r="${ref}"${est}><v>${v}</v></c>` : '';
+  return `<c r="${ref}" t="inlineStr"${est}><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+}
+/* aba: { nome, larguras, linhas, cabecalho (índice da linha do cabeçalho, para congelar e filtrar) } */
+function abaXlsx(aba) {
+  const nCols = Math.max(1, ...aba.linhas.map(l => l.length));
+  const linhas = aba.linhas.map((l, i) => `<row r="${i + 1}">${l.map((c, j) => celulaXlsx(letraColuna(j) + (i + 1), c)).join('')}</row>`).join('');
+  const cab = aba.cabecalho;
+  const painel = cab != null ? `<pane ySplit="${cab + 1}" topLeftCell="A${cab + 2}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${cab + 2}" sqref="A${cab + 2}"/>` : '';
+  aba.filtro = cab != null && aba.ultimaLinhaFiltro > cab + 1 ? `A${cab + 1}:${letraColuna(nCols - 1)}${aba.ultimaLinhaFiltro}` : '';
+  const cols = aba.larguras ? `<cols>${aba.larguras.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>` : '';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+    + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    + '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
+    + `<sheetViews><sheetView workbookViewId="0" showGridLines="0">${painel}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols}<sheetData>${linhas}</sheetData>`
+    + (aba.filtro ? `<autoFilter ref="${aba.filtro}"/>` : '')
+    + '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+}
+function montarXlsx(abas) {
+  const n = abas.length;
+  const folhas = abas.map(abaXlsx);
+  const nomesFiltro = abas.map((a, i) => (a.filtro ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${xmlEsc(a.nome.replace(/'/g, "''"))}'!${a.filtro.replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')}</definedName>` : '')).join('');
+  const arquivos = [
+    { nome: '[Content_Types].xml', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+      + abas.map((a, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')
+      + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>' },
+    { nome: '_rels/.rels', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>' },
+    { nome: 'docProps/core.xml', texto: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Relatórios</dc:title><dc:creator>Painel Deconto</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0, 19)}Z</dcterms:created></cp:coreProperties>` },
+    { nome: 'docProps/app.xml', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Painel Deconto</Application></Properties>' },
+    { nome: 'xl/workbook.xml', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>'
+      + abas.map((a, i) => `<sheet name="${xmlEsc(a.nome)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') + '</sheets>'
+      + (nomesFiltro ? `<definedNames>${nomesFiltro}</definedNames>` : '') + '</workbook>' },
+    { nome: 'xl/_rels/workbook.xml.rels', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + abas.map((a, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')
+      + `<Relationship Id="rId${n + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { nome: 'xl/styles.xml', texto: ESTILOS_XLSX },
+    ...folhas.map((x, i) => ({ nome: `xl/worksheets/sheet${i + 1}.xml`, texto: x })),
+  ];
+  return zipar(arquivos);
+}
+const cent = v => (v == null ? '' : Math.round(v * 100) / 100);
+const xT = v => ({ v: v == null ? '' : v, s: XS.txt });
+const xF = v => ({ v: v == null ? '' : v, s: XS.forte });
+const xN = v => ({ v: cent(v), s: XS.txt });
+const xI = v => ({ v: v == null ? '' : Math.round(v), s: XS.inteiro });
+const xR = v => ({ v: cent(v), s: XS.moeda });
+function abaSimples(nome, titulo, sub, colunas, larguras, linhas) {
+  return { nome, cabecalho: 3, ultimaLinhaFiltro: linhas.length + 4, larguras,
+    linhas: [[{ v: titulo, s: XS.titulo }], [{ v: sub, s: XS.fraco }], [], colunas.map(c => ({ v: c, s: XS.cab })), ...linhas] };
+}
+function planilhaRelatorios() {
+  const M = montar(), d = new Date();
+  const sub = mai(nomeMes(UI.mes)) + ' · ' + (UI.empresa || 'Todas as empresas') + ' · emitido em ' + iso(d).split('-').reverse().join('/') + ' às ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
+    + ' · Resultado = faturado − combustível − manutenção (só o Controle tem receita hoje); a manutenção do Controle fica à parte.';
+  const COLS = ['Km', 'Litros de diesel', 'Combustível', 'Preço do litro', 'km/L', 'Manutenção', 'Custo por km', 'Operações', 'Faturado', 'A receber', 'Horas de munck', 'Resultado', 'Manutenção no Controle (à parte)'];
+  const LARG = [10, 12, 14, 12, 8, 14, 12, 11, 14, 14, 11, 14, 18];
+  const valores = t => [xI(t.km), xN(t.litros), xR(t.comb), xR(t.precoL), xN(t.kml), xR(t.manut), xR(t.custo), xI(t.ops), xR(t.faturado), xR(t.receber), xN(t.horas), xR(t.resultado), xR(t.manutControle)];
+  const empresas = M.grupos.map(g => [xF(g.e), ...valores(g.t)]);
+  if (M.grupos.length > 1) empresas.push([xF('Todas'), ...valores(M.t)]);
+  const veiculos = M.linhas.map(l => [xF(l.placa ? mostraPlaca(normPlaca(l.placa)) : '(apagado)'), xT(descVeic(l)), xT(l.empresa), ...valores(somar([l], S.F, UI.mes))]);
+  return montarXlsx([
+    abaSimples('Por empresa', 'Relatórios por empresa', sub, ['Empresa', ...COLS], [26, ...LARG], empresas),
+    abaSimples('Por caminhão', 'Relatórios por caminhão', sub, ['Placa', 'Descrição', 'Empresa', ...COLS], [12, 16, 24, ...LARG], veiculos),
+    abaSimples('12 meses', 'Últimos 12 meses', sub, ['Mês', ...COLS], [20, ...LARG], M.doze.map(({ m, t }) => [xF(mai(nomeMes(m))), ...valores(t)])),
+  ]);
+}
+function baixarExcel() {
+  const url = URL.createObjectURL(planilhaRelatorios()), a = document.createElement('a');
+  a.href = url; a.download = 'relatorios-' + UI.mes + '.xlsx'; a.rel = 'noopener';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2000);
+}
+
+/* ---------- servidor ---------- */
+async function ler(sis) {
+  const r = await fetch('/' + sis + '/api/dados', { credentials: 'same-origin' });
+  if (r.status === 401) { location.href = '/entrar'; throw new Error('sessão'); }
+  if (r.status === 404) return {}; // sistema que não está neste servidor: conta como vazio
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+function ligarEventos() {
+  document.addEventListener('change', e => {
+    if (e.target.id === 'f-mes') { UI.mes = e.target.value; render(); }
+    else if (e.target.id === 'f-empresa') { UI.empresa = e.target.value; render(); }
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-acao]');
+    if (!b) return;
+    if (b.dataset.acao === 'sair') fetch('/api/sair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', credentials: 'same-origin' }).catch(() => {}).then(() => { location.href = '/entrar'; });
+    else if (b.dataset.acao === 'excel') baixarExcel();
+  });
+  document.addEventListener('pointermove', dicaGrafico);
+  document.addEventListener('pointerdown', dicaGrafico);
+  document.addEventListener('pointerleave', () => dicaGrafico({ target: null }));
+}
+async function iniciar() {
+  ligarEventos();
+  if (!PAINEL) { $('#carregando').hidden = true; $('#sem-painel').hidden = false; return; }
+  $('#quem').hidden = false;
+  $('#quem-nome').textContent = PAINEL.nome || PAINEL.usuario || '';
+  try { [S.F, S.C] = await Promise.all([ler('frota'), ler('operacao')]); }
+  catch (e) {
+    $('#carregando').hidden = true;
+    $('#erro').textContent = 'Não consegui carregar os dados do DECONTO e do Controle de Operação. Confira a internet e recarregue a página.';
+    $('#erro').hidden = false;
+    return;
+  }
+  $('#carregando').hidden = true;
+  $('#tudo').hidden = false;
+  render();
+}
+iniciar();
+</script>

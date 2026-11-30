@@ -28,6 +28,12 @@ para a fase 2.
 7. **Estoque** (`/estoque/`): materiais, pneus e tanques de diesel, com saldo calculado no servidor
    junto com o Abastecimento do DECONTO e as peças das Manutenções do DECONTO e do Controle
    ([estoque/README.md](../estoque/README.md)).
+8. **Relatórios** (`/relatorios/`, só o admin): os índices do mês por empresa e por caminhão
+   (km, combustível, km/L, manutenção, custo por km, operações, faturado, a receber, horas de munck
+   e resultado), com o mês anterior, 12 meses e Excel. Não tem dados próprios: a página
+   `relatorios/relatorios.html` faz as contas com os dados do DECONTO e do Controle. A empresa vem
+   do campo **Empresa** do caminhão e do semirreboque do DECONTO; o caminhão do Controle acha a dele
+   pelo mesmo id (ou pela placa).
 
 ## Onde fica cada coisa
 
@@ -58,4 +64,5 @@ Na raiz do repositório:
 ```bash
 node --test painel/testes/servidor.test.js
 node --test painel/testes/backup-servidor.test.js
+node --test painel/testes/relatorios-servidor.test.js
 ```

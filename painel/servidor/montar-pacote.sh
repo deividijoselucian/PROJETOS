@@ -22,6 +22,8 @@ cp "$RAIZ/estoque/estoque.html" "$DEST/publico/estoque.html"
 cp "$RAIZ/sistema-carlise/frota.html" "$DEST/publico/frota.html"
 cp "$RAIZ/munck/munck.html" "$DEST/publico/operacao.html"
 cp "$RAIZ/rh/rh.html" "$DEST/publico/rh.html"
+# Relatórios por empresa: só a página (as contas são feitas nela)
+cp "$RAIZ/relatorios/relatorios.html" "$DEST/publico/relatorios.html"
 chmod +x "$DEST/instalar-no-servidor.sh"
 # dono root no pacote: extraído como root em /opt, nenhum outro usuário da VM fica dono do programa
 tar --owner=0 --group=0 --numeric-owner -czf "$SAIDA/painel-deconto-servidor.tar.gz" -C "$TMP" painel-deconto

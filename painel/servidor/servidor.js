@@ -453,6 +453,7 @@ async function rotear(req, res) {
   // ----- cada sistema -----
   const sis = sistemaPorId(partes[0]);
   if (!sis) return ehApi ? json(res, 404, { erro: 'Não encontrado.' }) : html(res, 404, PAGINA_404);
+  if (sis.soAdmin && !u.admin) { req.resume(); return ehApi ? json(res, 403, { erro: 'Só o administrador abre esta página.' }) : redirecionar(res, '/'); }
   if (partes.length === 1 && !rota.endsWith('/')) return redirecionar(res, '/' + sis.id + '/', 301);
   if (partes.length === 1 && metodo === 'GET') {
     return html(res, 200, paginaSistema(fs.readFileSync(path.join(PUBLICO, sis.pagina), 'utf8'), u, sis));

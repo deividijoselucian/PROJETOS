@@ -724,7 +724,8 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     <section class="bloco" id="sec-cam">
       <div class="bloco-cab">
         <div><h2 class="h2">Caminhões</h2></div>
-        <button class="btn small" type="button" data-acao="abrir-form" data-form="f-cam">Cadastrar caminhão</button>
+        <div class="acoes-linha"><button class="btn ghost small" type="button" data-acao="preencher-empresas" title="Caminhões e semirreboques com a Empresa em branco recebem o “Proprietário: …” da observação">Preencher empresa pelos proprietários</button>
+        <button class="btn small" type="button" data-acao="abrir-form" data-form="f-cam">Cadastrar caminhão</button></div>
       </div>
       <form class="ficha" id="f-cam" novalidate data-col="caminhoes" hidden>
         <div class="ficha-cab">
@@ -735,6 +736,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
           <div class="campo"><label for="cam-placa">Placa</label><input type="text" id="cam-placa" name="placa" autocomplete="off" autocapitalize="characters" placeholder="ABC1D23" maxlength="8"></div>
           <div class="campo"><label for="cam-apelido">Apelido</label><input type="text" id="cam-apelido" name="apelido" autocomplete="off" placeholder="Caçamba 01, Grande 4…"></div>
           <div class="campo"><label for="cam-cat">Categoria</label><select id="cam-cat" name="categoria" data-categorias></select></div>
+          <div class="campo"><label for="cam-empresa">Empresa</label><input type="text" id="cam-empresa" name="empresa" list="lista-empresas" autocomplete="off"></div>
           <div class="campo"><label for="cam-tipo">Tipo</label><select id="cam-tipo" name="tipo"></select></div>
           <div class="campo"><label for="cam-marca">Marca</label><input type="text" id="cam-marca" name="marca" list="lista-marcas" autocomplete="off"></div>
           <div class="campo"><label for="cam-modelo">Modelo</label><input type="text" id="cam-modelo" name="modelo" autocomplete="off" placeholder="FH 460, R 450, Actros 2546…"></div>
@@ -766,6 +768,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
           <div class="campo"><label for="semi-placa">Placa</label><input type="text" id="semi-placa" name="placa" autocomplete="off" autocapitalize="characters" placeholder="ABC1D23" maxlength="8"></div>
           <div class="campo"><label for="semi-apelido">Apelido</label><input type="text" id="semi-apelido" name="apelido" autocomplete="off" placeholder="Carreta branca…"></div>
           <div class="campo"><label for="semi-cat">Categoria</label><select id="semi-cat" name="categoria" data-categorias></select><span class="dica">Em branco, segue a do caminhão em que está engatado.</span></div>
+          <div class="campo"><label for="semi-empresa">Empresa</label><input type="text" id="semi-empresa" name="empresa" list="lista-empresas" autocomplete="off"></div>
           <div class="campo"><label for="semi-tipo">Tipo</label><select id="semi-tipo" name="tipo"></select></div>
           <div class="campo"><label for="semi-eixos">Eixos</label><select id="semi-eixos" name="eixos"><option value="2">2 eixos</option><option value="3" selected>3 eixos</option><option value="4">4 eixos</option><option value="5">5 ou mais</option></select></div>
           <div class="campo"><label for="semi-marca">Fabricante</label><input type="text" id="semi-marca" name="marca" list="lista-fabricantes" autocomplete="off"></div>
@@ -833,6 +836,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
 <datalist id="lista-postos"></datalist>
 <datalist id="lista-pecas"></datalist>
 <datalist id="lista-oficinas"></datalist>
+<datalist id="lista-empresas"></datalist>
 <datalist id="lista-seguradoras"><option value="Porto Seguro"><option value="Tokio Marine"><option value="Allianz"><option value="HDI"><option value="Mapfre"><option value="Bradesco Seguros"><option value="Sompo"><option value="Zurich"><option value="Yelum (Liberty)"><option value="Suhai"><option value="Azul Seguros"><option value="Itaú Seguros"><option value="SulAmérica"></datalist>
 <datalist id="lista-marcas"><option value="Volvo"><option value="Scania"><option value="Mercedes-Benz"><option value="DAF"><option value="Volkswagen"><option value="Iveco"><option value="Ford"></datalist>
 <datalist id="lista-fabricantes"><option value="Randon"><option value="Librelato"><option value="Facchini"><option value="Noma"><option value="Guerra"><option value="Rodofort"><option value="Pastre"><option value="Schiffer"></datalist>
@@ -1607,6 +1611,7 @@ function atualizarDatalists() {
   preencher('lista-lugares', todos('dias').flatMap(r => [r.origem, r.destino]));
   preencher('lista-postos', todos('abastecimentos').map(a => a.posto));
   preencher('lista-oficinas', todos('manutencoes').map(m => m.oficina));
+  preencher('lista-empresas', [...todos('caminhoes'), ...todos('semirreboques')].map(v => v.empresa));
 }
 
 /* ---------- células reutilizadas ---------- */
@@ -3570,6 +3575,25 @@ async function baixarRelatorio() {
 /* ====================================================================
    FROTA
    ==================================================================== */
+/* Empresa do veículo (o Financeiro e os Relatórios usam): em branco, sugere o "Proprietário: …" da observação */
+function proprietarioDe(obs) {
+  const m = String(obs || '').match(/propriet[áa]rio\s*:\s*(.+?)\s*(?:[·;|\n]|\s[-–]\s|$)/i);
+  return m ? m[1].trim() : '';
+}
+function sugerirEmpresa(f) {
+  const p = proprietarioDe(f.elements.obs.value);
+  f.elements.empresa.placeholder = p ? 'Sugestão: ' + p : '';
+}
+async function preencherEmpresas() {
+  const ops = [...todos('caminhoes').map(v => ['caminhoes', v]), ...todos('semirreboques').map(v => ['semirreboques', v])]
+    .filter(([, v]) => !String(v.empresa || '').trim() && proprietarioDe(v.obs))
+    .map(([col, v]) => ['set', col, Object.assign({}, v, { empresa: proprietarioDe(v.obs) })]);
+  if (!ops.length) { toast('Nenhum veículo com a Empresa em branco e “Proprietário: …” na observação.'); return; }
+  try {
+    await gravarVarios(ops);
+    toast(`Empresa preenchida em ${plural(ops.length, 'veículo', 'veículos')}. Confira na lista e mude o que precisar.`);
+  } catch (e) { toast(msgErro(e), true); }
+}
 function renderFrota() {
   // conjuntos
   const cams = camAtivos();
@@ -3601,7 +3625,7 @@ function renderFrota() {
   const atuaisF = docsAtuais();
   tabela('#t-cam', [['Placa'], ['Tipo'], ['Ano', 'n'], ['Hodômetro', 'n'], ['Motorista'], ['Semirreboque'], ['Documentos'], ['Situação'], ['', 'n']],
     todos('caminhoes').filter(c => naCat('caminhao', c)).sort((a, b) => (a.situacao === 'fora') - (b.situacao === 'fora') || ordemCat(a.categoria) - ordemCat(b.categoria) || porPlaca(a, b)).map(c => `<tr${c.situacao === 'fora' ? ' class="inativo"' : ''}>
-      <td>${celVeiculoCam(c)}${c.renavam ? `<div class="fraco">Renavam ${esc(c.renavam)}</div>` : ''}</td><td>${esc(c.tipo || '')}<div class="fraco">${esc(nomeCat(c.categoria))}</div></td><td class="n">${esc(c.ano || '')}</td><td class="n">${fKm(kmAtual(c.id))}</td>
+      <td>${celVeiculoCam(c)}${c.empresa ? `<div class="fraco">${esc(c.empresa)}</div>` : ''}${c.renavam ? `<div class="fraco">Renavam ${esc(c.renavam)}</div>` : ''}</td><td>${esc(c.tipo || '')}<div class="fraco">${esc(nomeCat(c.categoria))}</div></td><td class="n">${esc(c.ano || '')}</td><td class="n">${fKm(kmAtual(c.id))}</td>
       <td>${c.motoristaId ? esc(nomeMot(c.motoristaId)) : '<span class="sem">—</span>'}</td>
       <td>${c.semirreboqueId ? placaHTML((semi(c.semirreboqueId) || {}).placa) : '<span class="sem">—</span>'}</td>
       <td><a href="#documentos" data-acao="ver-docs" data-veic="caminhao:${esc(c.id)}">${pillDocs(resumoDocs('caminhao', c.id, atuaisF))}</a></td>
@@ -3612,7 +3636,7 @@ function renderFrota() {
   tabela('#t-semi', [['Placa'], ['Tipo'], ['Eixos', 'n'], ['Fabricante'], ['Ano', 'n'], ['Engatado em'], ['Documentos'], ['Situação'], ['', 'n']],
     todos('semirreboques').filter(s => naCat('semirreboque', s)).sort((a, b) => (a.situacao === 'fora') - (b.situacao === 'fora') || porPlaca(a, b)).map(s => {
       const c = camDoSemi(s.id);
-      return `<tr${s.situacao === 'fora' ? ' class="inativo"' : ''}><td>${placaHTML(s.placa)}${s.renavam ? `<div class="fraco">Renavam ${esc(s.renavam)}</div>` : ''}</td><td>${esc(s.tipo || '')}<div class="fraco">${esc(nomeCat(catVeic('semirreboque', s)))}${s.categoria ? '' : catVeic('semirreboque', s) ? ' (do caminhão)' : ''}</div></td><td class="n">${esc(s.eixos || '')}</td><td>${esc(s.marca || '')}</td><td class="n">${esc(s.ano || '')}</td>
+      return `<tr${s.situacao === 'fora' ? ' class="inativo"' : ''}><td>${placaHTML(s.placa)}${s.empresa ? `<div class="fraco">${esc(s.empresa)}</div>` : ''}${s.renavam ? `<div class="fraco">Renavam ${esc(s.renavam)}</div>` : ''}</td><td>${esc(s.tipo || '')}<div class="fraco">${esc(nomeCat(catVeic('semirreboque', s)))}${s.categoria ? '' : catVeic('semirreboque', s) ? ' (do caminhão)' : ''}</div></td><td class="n">${esc(s.eixos || '')}</td><td>${esc(s.marca || '')}</td><td class="n">${esc(s.ano || '')}</td>
         <td>${c ? placaHTML(c.placa) : '<span class="sem">Desengatado</span>'}</td><td><a href="#documentos" data-acao="ver-docs" data-veic="semirreboque:${esc(s.id)}">${pillDocs(resumoDocs('semirreboque', s.id, atuaisF))}</a></td><td>${pillSit(SIT_SEMI, s.situacao)}</td><td class="acoes">${acoesHTML('semirreboques', s.id)}</td></tr>`;
     }), null, 'Nenhum semirreboque cadastrado.');
 
@@ -3681,6 +3705,7 @@ function preencherForm(f, o) {
     else if (el.tagName === 'SELECT') { if (el.dataset.lista) garantirOpcao(el, v || ''); el.value = v == null ? '' : String(v); }
     else el.value = v == null ? '' : v;
   }
+  if (f.id === 'f-cam' || f.id === 'f-semi') sugerirEmpresa(f);
 }
 function modoForm(f, editandoId) {
   if (editandoId) f.dataset.editando = editandoId; else delete f.dataset.editando;
@@ -4305,6 +4330,7 @@ function ligarEventos() {
       case 'imprimir': imprimirRelatorio(); break;
       case 'docs-excel': baixarDocumentosExcel(); break;
       case 'tudo-excel': baixarTudoExcel(); break;
+      case 'preencher-empresas': preencherEmpresas(); break;
       case 'docs-pdf': baixarDocumentosPDF(); break;
       case 'ver-alertas': e.preventDefault(); location.hash = 'painel'; mostrarAba('painel'); setTimeout(() => { const b = $('#bloco-alertas'); if (b && !b.hidden) b.scrollIntoView({ block: 'start' }); }, 50); break;
       case 'abrir-arquivo': abrirArquivo(alvo[1]); break;
@@ -4386,6 +4412,7 @@ function ligarEventos() {
     else if (f.id === 'f-ab') { if (e.target.id === 'ab-valor') delete e.target.dataset.auto; calcAb(); }
     else if (f.id === 'f-man') calcPecas();
     else if (f.id === 'f-doc') calcDoc();
+    else if (f.id === 'f-cam' || f.id === 'f-semi') sugerirEmpresa(f);
   });
   document.addEventListener('focusout', e => {
     const el = e.target;
