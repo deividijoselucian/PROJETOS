@@ -122,7 +122,7 @@ teste('Aba Férias: períodos aquisitivo e concessivo, saldo tirando do período
   ]);
   const p = await abrir(ctx, '/rh/#ferias');
   await esperarServidor(p);
-  assert.strictEqual(semEspaco(await p.locator('.abas a').last().textContent()), 'Férias');
+  assert.strictEqual(semEspaco(await p.locator('.abas a[data-aba="ferias"]').textContent()), 'Férias');
   assert.strictEqual(await p.getAttribute('[data-aba="ferias"]', 'aria-current'), 'page');
   await p.locator('.fe-func[data-func="f-ana"]').waitFor({ timeout: 5000 });
   assert.deepStrictEqual(await periodos(p, 'f-ana'), [
