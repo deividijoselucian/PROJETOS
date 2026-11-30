@@ -145,10 +145,15 @@ function fluxoDoMes(contas, mes, empresa) {
   return { mes, empresa, dias, totais: emReais(Object.assign(tot, { saldo })) };
 }
 
-// "2 contas vencidas · 1 vence hoje · 3 nos próximos 7 dias" (só o que tem)
+/* "A pagar: 2 vencidas, 1 hoje, 3 em 7 dias · A receber: 12 atrasadas" (só o que tem). Separados porque
+   toda operação do Controle sem pagamento fica atrasada no dia seguinte: não podem esconder a conta a pagar. */
 function avisoPainel(contas) {
-  const [v, h, s] = ['vencida', 'hoje', 'semana'].map(p => contas.filter(c => c.prazo === p).length);
-  return [v && `${v} ${v === 1 ? 'conta vencida' : 'contas vencidas'}`, h && `${h} ${h === 1 ? 'vence' : 'vencem'} hoje`, s && `${s} nos próximos 7 dias`].filter(Boolean).join(' · ');
+  const parte = (tipo, rotulo, atraso) => {
+    const [v, h, s] = ['vencida', 'hoje', 'semana'].map(p => contas.filter(c => c.tipo === tipo && c.prazo === p).length);
+    const l = [v && `${v} ${atraso}${v === 1 ? '' : 's'}`, h && `${h} hoje`, s && `${s} em 7 dias`].filter(Boolean);
+    return l.length ? `${rotulo}: ${l.join(', ')}` : '';
+  };
+  return [parte('pagar', 'A pagar', 'vencida'), parte('receber', 'A receber', 'atrasada')].filter(Boolean).join(' · ');
 }
 
 // gravações dos outros sistemas que mudam as contas (as do próprio Financeiro já chegam a quem ouve)

@@ -376,7 +376,8 @@ const doFiltro = c => { const e = $('#f-empresa').value, t = $('#f-tipo').value;
 const nomeBotao = c => (c.tipo === 'receber' ? 'Receber' : 'Pagar');
 function renderAvisos() {
   const html = GRUPOS.map(([g, titulo, cls]) => {
-    const l = S.contas.filter(c => c.prazo === g && doFiltro(c));
+    // a pagar primeiro: as operações do Controle a receber não escondem as contas a pagar
+    const l = S.contas.filter(c => c.prazo === g && doFiltro(c)).sort((a, b) => (a.tipo === 'receber') - (b.tipo === 'receber'));
     if (!l.length) return '';
     const soma = t => l.filter(c => c.tipo === t).reduce((s, c) => s + c.valor, 0);
     const resumo = [plural(l.length, 'conta', 'contas'), soma('pagar') && 'a pagar ' + fR(soma('pagar')), soma('receber') && 'a receber ' + fR(soma('receber'))].filter(Boolean).join(' · ');

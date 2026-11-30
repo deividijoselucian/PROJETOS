@@ -148,7 +148,7 @@ teste('Financeiro: avisos no topo; pagar, receber, cancelar e reabrir', async ()
   const luz = await criarConta(ctx, { descricao: 'Luz', valor: 300, vencimento: dia(-2) });
   const aluguel = await criarConta(ctx, { descricao: 'Aluguel', valor: 1500, vencimento: dia(0) });
   const seguro = await criarConta(ctx, { descricao: 'Seguro', valor: 800, vencimento: dia(5) });
-  const frete = await criarConta(ctx, { tipo: 'receber', descricao: 'Frete atrasado', valor: 1200, vencimento: dia(-1) });
+  const frete = await criarConta(ctx, { tipo: 'receber', descricao: 'Frete atrasado', valor: 1200, vencimento: dia(-3) });
   const longe = await criarConta(ctx, { descricao: 'Longe', valor: 50, vencimento: dia(20) });
   const p = await abrir(ctx, '/financeiro/');
   await esperarServidor(p);
@@ -157,6 +157,8 @@ teste('Financeiro: avisos no topo; pagar, receber, cancelar e reabrir', async ()
   assert.deepStrictEqual([await em('vencida', luz), await em('vencida', frete), await em('hoje', aluguel), await em('semana', seguro)], [1, 1, 1, 1]);
   assert.strictEqual(await p.locator(`#avisos [data-conta="${longe}"]`).count(), 0);
   assert.match(await texto(p, '#avisos'), /Vencidas[\s\S]*Vencem hoje[\s\S]*Próximos 7 dias/);
+  const vencidas = await p.$$eval('#avisos [data-grupo="vencida"] li[data-conta]', ls => ls.map(l => l.dataset.conta));
+  assert.ok(vencidas.indexOf(luz) < vencidas.indexOf(frete), 'a pagar antes de a receber: ' + vencidas.join(', '));
   // pagar o aluguel com outro valor e Pix
   await p.click(`#avisos [data-conta="${aluguel}"] [data-acao="pagar"]`);
   assert.strictEqual(await p.isVisible('#f-baixa'), true);

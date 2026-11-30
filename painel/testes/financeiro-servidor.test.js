@@ -44,9 +44,11 @@ test('vencidas, vencendo hoje e em 7 dias; paga e cancelada não avisam', () => 
     conta('cc', { vencimento: '2026-11-10', situacao: 'cancelada' }),
   ] } });
   assert.deepStrictEqual(['v', 'h', 's', 'l', 'pg', 'cc'].map(id => por(r, id).prazo), ['vencida', 'hoje', 'semana', '', '', '']);
-  assert.strictEqual(avisoPainel(r.contas), '1 conta vencida · 1 vence hoje · 1 nos próximos 7 dias');
-  const outro = calc({ financeiro: { contas: [conta('a', { vencimento: '2026-11-01' }), conta('b', { vencimento: '2026-11-02' }), conta('c', { vencimento: HOJE }), conta('d', { vencimento: HOJE })] } });
-  assert.strictEqual(avisoPainel(outro.contas), '2 contas vencidas · 2 vencem hoje');
+  // a pagar e a receber separados: muita operação a receber atrasada não esconde a conta a pagar
+  assert.strictEqual(avisoPainel(r.contas), 'A pagar: 1 vencida, 1 em 7 dias · A receber: 1 hoje');
+  const outro = calc({ financeiro: { contas: [conta('a', { vencimento: '2026-11-01' }), conta('b', { vencimento: '2026-11-02' }), conta('c', { vencimento: HOJE }), conta('d', { vencimento: HOJE }),
+    ...[1, 2, 3].map(i => conta('r' + i, { tipo: 'receber', vencimento: '2026-11-0' + i }))] } });
+  assert.strictEqual(avisoPainel(outro.contas), 'A pagar: 2 vencidas, 2 hoje · A receber: 3 atrasadas');
   assert.strictEqual(avisoPainel([]), '');
 });
 
@@ -342,7 +344,7 @@ test('Painel: cartão do Financeiro abre e mostra as contas vencendo', async () 
   const html = await (await pedir('/')).text();
   const cartao = html.match(/<a class="cartao" href="\/financeiro\/"[\s\S]*?<\/a>/);
   assert.ok(cartao, 'o cartão do Financeiro abre');
-  assert.match(cartao[0], /class="aviso"[^>]*>[^<]*contas? vencidas?[^<]*1 vence hoje/);
+  assert.match(cartao[0], /class="aviso"[^>]*>A pagar: \d+ vencidas?[^<]*· A receber: [^<]*1 hoje/);
   assert.ok(!/class="aviso"/.test(html.replace(cartao[0], '')), 'o aviso só no cartão do Financeiro');
   assert.match(await (await pedir('/financeiro/')).text(), /window\.PAINEL = \{[^<]*"sistema":"financeiro"/);
 });
