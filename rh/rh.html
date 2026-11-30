@@ -115,6 +115,9 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
   .tabela { font-size: 10pt; } .tabela th, .tabela td { padding: 3px 6px; }
   .rolar { overflow: visible; }
 }
+/* Férias */
+.fe-avisos ul { margin: 4px 0 0; padding-left: 20px; }
+@media print { #v-ferias { display: none !important; } }
 </style>
 
 <header class="barra"><div class="barra-in">
@@ -131,6 +134,7 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
     <a href="#funcionarios" data-aba="funcionarios">Funcionários</a>
     <a href="#relatorio" data-aba="relatorio">Relatório do mês</a>
     <a href="#jornada" data-aba="jornada">Jornada</a>
+    <a href="#ferias" data-aba="ferias">Férias</a>
   </nav>
 
   <section id="v-registros" aria-label="Registros">
@@ -139,6 +143,7 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
       <label>Funcionário <select id="r-func"><option value="">Todos</option></select></label>
     </div>
     <div id="r-pendentes"></div>
+    <div id="r-ferias"></div>
     <p class="hint" id="r-hint"></p>
     <div class="lista" id="r-lista"></div>
   </section>
@@ -151,6 +156,7 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
         <label>CPF <input id="fu-cpf" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off"></label>
         <label>Cargo <input id="fu-cargo" autocomplete="off"></label>
         <label>Jornada do dia <input id="fu-jornada" placeholder="8:48" autocomplete="off"></label>
+        <label>Admissão <input type="date" id="fu-admissao"></label>
         <label>Situação <select id="fu-sit"><option value="ativo">Ativo</option><option value="desligado">Desligado</option></select></label>
         <label class="check"><input type="checkbox" id="fu-motorista"> Motorista — controla jornada</label>
       </div>
@@ -192,6 +198,25 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
       </form>
     </details>
   </section>
+
+  <section id="v-ferias" aria-label="Férias" hidden>
+    <form class="bloco" id="f-ferias" novalidate>
+      <h2 id="fe-titulo">Marcar férias</h2>
+      <div class="campos">
+        <label>Funcionário <select id="fe-func"></select></label>
+        <label>Início <input type="date" id="fe-inicio"></label>
+        <label>Dias de férias <input type="number" id="fe-dias" min="5" max="30" value="30" inputmode="numeric"></label>
+        <label>Observação <input id="fe-obs" autocomplete="off"></label>
+        <label class="check"><input type="checkbox" id="fe-abono"> Abono: vende 10 dias</label>
+        <label class="check"><input type="checkbox" id="fe-aviso"> Aviso de férias entregue</label>
+      </div>
+      <p class="hint">Pode dividir em até 3 vezes: uma de pelo menos 14 dias e as outras de pelo menos 5 (CLT art. 134). Com o abono, o funcionário trabalha 10 dias e recebe por eles: 20 dias de férias + 10 de abono.</p>
+      <div class="botoes"><button class="btn" type="submit">Salvar</button><button class="btn sec" type="button" data-acao="cancelar-ferias" id="fe-cancelar" hidden>Cancelar</button></div>
+    </form>
+    <div id="fe-avisos"></div>
+    <p class="hint">Cada 12 meses de trabalho, contados da admissão, dão 30 dias de férias (período aquisitivo). A empresa tem os 12 meses seguintes para dar as férias (período concessivo); depois disso, a CLT manda pagar em dobro. As férias marcadas descontam do período mais antigo que ainda tem saldo.</p>
+    <div id="fe-conteudo" class="lista"></div>
+  </section>
 </main>
 
 <dialog id="d-cor" aria-labelledby="co-titulo">
@@ -229,8 +254,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // acessos: quem já tem senha do app do ponto ({ id, trocar }; a senha fica só no servidor, embaralhada)
 // marcacoes: as situações da jornada do motorista; config: os limites dos alertas (config/jornada)
-const COLS = ['funcionarios', 'pontos', 'acessos', 'marcacoes', 'config'];
-const D = { funcionarios: new Map(), pontos: new Map(), acessos: new Map(), marcacoes: new Map(), config: new Map() };
+const COLS = ['funcionarios', 'pontos', 'acessos', 'marcacoes', 'config', 'ferias'];
+const D = { funcionarios: new Map(), pontos: new Map(), acessos: new Map(), marcacoes: new Map(), config: new Map(), ferias: new Map() };
 const todos = c => [...D[c].values()];
 const FUSO = 'America/Sao_Paulo'; // o dia do ponto é o de Xanxerê, como no servidor
 const hojeISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -399,6 +424,7 @@ function renderRegistros() {
   $('#r-lista').innerHTML = blocos.join('') || `<p class="vazio">${D.funcionarios.size ? 'Nenhum registro.' : 'Nenhum funcionário ainda: cadastre em Funcionários.'}</p>`;
   const pend = pendentes(troca);
   $('#r-pendentes').innerHTML = pend.length ? `<p class="alerta">Entrada sem saída: ${pend.slice(0, 12).map(x => `<button type="button" data-acao="ver-dia" data-dia="${x.data}">${esc(x.f.nome)} (${dataBR(x.data).slice(0, 5)})</button>`).join(', ')}${pend.length > 12 ? ' e mais ' + (pend.length - 12) : ''}.</p>` : '';
+  $('#r-ferias').innerHTML = htmlAvisosFerias(12);
 }
 
 /* ---------- correção e inclusão ---------- */
@@ -464,6 +490,7 @@ function editarFunc(id) {
   $('#fu-jornada').value = f.jornadaMin ? fmtHoras(f.jornadaMin) : '';
   $('#fu-sit').value = f.situacao === 'desligado' ? 'desligado' : 'ativo';
   $('#fu-motorista').checked = f.controlaJornada === true;
+  $('#fu-admissao').value = f.admissao || '';
   $('#fu-titulo').textContent = 'Editar ' + f.nome;
   $('#fu-cancelar').hidden = false;
   $('#fu-nome').focus();
@@ -507,7 +534,7 @@ async function salvarFunc() {
   if (cpf.length !== 11 && (cpf || $('#fu-sit').value === 'ativo')) return toast('Escreva o CPF (11 números): é com ele que o funcionário entra no app do ponto.', true);
   if (!jornadaMin) return toast('Escreva a jornada do dia em horas, como 8:48.', true);
   const id = editando || novoId('fu-'), antes = D.funcionarios.get(id), agora = new Date().toISOString();
-  const obj = Object.assign({ criadoEm: agora }, antes, { id, nome, cpf, cargo: $('#fu-cargo').value.trim(), jornadaMin, situacao: $('#fu-sit').value, controlaJornada: $('#fu-motorista').checked, alteradoEm: agora });
+  const obj = Object.assign({ criadoEm: agora }, antes, { id, nome, cpf, cargo: $('#fu-cargo').value.trim(), jornadaMin, situacao: $('#fu-sit').value, controlaJornada: $('#fu-motorista').checked, admissao: $('#fu-admissao').value, alteradoEm: agora });
   try {
     await api('PUT', 'api/dados/funcionarios/' + encodeURIComponent(id), obj);
     D.funcionarios.set(id, obj);
@@ -540,7 +567,7 @@ function diasDoMes(mes) {
   return Array.from({ length: n }, (_, i) => mes + '-' + String(i + 1).padStart(2, '0'));
 }
 const emitido = () => 'emitido em ' + fmtQuando(new Date().toISOString());
-const obsDia = l => [...l.problemas, l.ajustado ? 'ajustado pelo RH' : ''].filter(Boolean).join('; ');
+const obsDia = l => [l.ferias ? 'Férias' : '', ...l.problemas, l.ajustado ? 'ajustado pelo RH' : ''].filter(Boolean).join('; ');
 /* Por funcionário (os ativos e quem teve registro no mês), cada dia do mês com entradas, saídas,
    horas e o que passou da jornada daquele dia; os totais somam só os pares completos. */
 function relatorioMes(mes) {
@@ -550,7 +577,7 @@ function relatorioMes(mes) {
     const linhas = dias.map(data => {
       const r = diaDe(f.id, data, troca);
       return { data, tem: r.marcas.length > 0, entradas: r.marcas.filter(m => m.tipo === 'entrada').map(m => m.hora), saidas: r.marcas.filter(m => m.tipo === 'saida').map(m => m.hora),
-        minutos: r.minutos, extra: r.extra, problemas: r.problemas, ajustado: r.regs.length !== r.marcas.length || r.marcas.some(m => m.origem === 'rh') };
+        minutos: r.minutos, extra: r.extra, problemas: r.problemas, ajustado: r.regs.length !== r.marcas.length || r.marcas.some(m => m.origem === 'rh'), ferias: emFerias(f.id, data) };
     });
     const soma = k => linhas.reduce((t, l) => t + l[k], 0);
     return { f, linhas, minutos: soma('minutos'), extra: soma('extra'), dias: linhas.filter(l => l.tem).length, pendentes: linhas.filter(l => l.problemas.length).length };
@@ -794,6 +821,145 @@ async function baixarExcelJornada() {
   baixar(arq, 'jornada-' + mes + '.xlsx');
 }
 
+/* ---------- Férias ----------
+   Cada 12 meses desde a admissão (período aquisitivo) dão 30 dias; a empresa tem os 12 meses seguintes
+   (concessivo) para dar. As férias marcadas, na ordem do início, descontam do período mais antigo com
+   saldo (os dias + 10 do abono); o que passa de 30 vai para o período seguinte. Tudo calculado aqui. */
+const DIA_MS = 86400000;
+const maisDias = (s, n) => new Date(Date.parse(s) + n * DIA_MS).toISOString().slice(0, 10);
+const diasAte = (de, ate) => Math.round((Date.parse(ate) - Date.parse(de)) / DIA_MS);
+const fimFerias = x => maisDias(x.inicio, x.dias - 1);
+const nDias = n => n + (n === 1 ? ' dia' : ' dias');
+const periodoTxt = (a, b) => dataBR(a) + ' a ' + dataBR(b);
+// registro torto (gravado fora desta tela) fica de fora em vez de travar a página
+const feriasOk = x => /^\d{4}-\d{2}-\d{2}$/.test(x.inicio) && Number.isInteger(x.dias) && x.dias > 0 && x.dias <= 30;
+const feriasDe = fid => todos('ferias').filter(x => x.funcionarioId === fid && feriasOk(x)).sort((a, b) => a.inicio.localeCompare(b.inicio));
+function emFerias(fid, data) {
+  for (const x of D.ferias.values()) if (x.funcionarioId === fid && feriasOk(x) && x.inicio <= data && data <= fimFerias(x)) return true;
+  return false;
+}
+// os períodos desde a admissão até o que está correndo (e mais, se as férias marcadas passarem dele)
+function periodosFerias(f, lista) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.admissao || '')) return [];
+  const [a, m, d] = f.admissao.split('-').map(Number), hoje = hojeISO(), P = [];
+  const aniv = k => new Date(Date.UTC(a + k, m - 1, d)).toISOString().slice(0, 10); // 29/02 em ano sem 29/02 vira 01/03
+  const novo = () => { const k = P.length; P.push({ ini: aniv(k), fim: maisDias(aniv(k + 1), -1), concIni: aniv(k + 1), concFim: maisDias(aniv(k + 2), -1), tirados: 0 }); };
+  do novo(); while (aniv(P.length) <= hoje);
+  let i = 0;
+  for (const x of lista) {
+    for (let resta = x.dias + (x.abono ? 10 : 0); resta > 0;) {
+      while (i < P.length && P[i].tirados >= 30) i++;
+      if (i === P.length) novo();
+      const n = Math.min(resta, 30 - P[i].tirados);
+      P[i].tirados += n;
+      resta -= n;
+    }
+  }
+  return P.map(p => Object.assign(p, { saldo: 30 - p.tirados }));
+}
+// [classe do pill, texto]: 'bad' e 'warn' também viram aviso
+function situacaoPeriodo(p, hoje) {
+  if (hoje <= p.fim) return ['', 'em aquisição'];
+  if (!p.saldo) return ['ok', 'em dia'];
+  if (p.concFim < hoje) return ['bad', 'vencidas: pagar em dobro'];
+  const n = diasAte(hoje, p.concFim);
+  return n <= 60 ? ['warn', 'prazo termina em ' + nDias(n)] : ['', 'a dar até ' + dataBR(p.concFim)];
+}
+function avisosFerias() {
+  const hoje = hojeISO(), out = [];
+  for (const f of todos('funcionarios').filter(f => f.situacao !== 'desligado').sort(porNome)) {
+    const lista = feriasDe(f.id);
+    for (const p of periodosFerias(f, lista)) {
+      const [c] = situacaoPeriodo(p, hoje), per = periodoTxt(p.ini, p.fim);
+      if (c === 'bad') out.push(`${f.nome}: férias vencidas do período ${per}, com ${nDias(p.saldo)} de saldo. Passou do prazo: a CLT manda pagar em dobro.`);
+      else if (c === 'warn') out.push(`${f.nome}: o prazo para dar as férias do período ${per} termina em ${dataBR(p.concFim)}, com ${nDias(p.saldo)} de saldo.`);
+    }
+    for (const x of lista) if (!x.avisoDado && x.inicio >= hoje && diasAte(hoje, x.inicio) <= 30) out.push(`${f.nome}: férias a partir de ${dataBR(x.inicio)}: entregue o aviso de férias por escrito (CLT art. 135) e marque "Aviso de férias entregue".`);
+  }
+  return out;
+}
+function htmlAvisosFerias(max = Infinity) {
+  const a = avisosFerias();
+  return a.length ? `<div class="alerta fe-avisos"><strong>Férias</strong><ul>${a.slice(0, max).map(t => `<li>${esc(t)}</li>`).join('')}${a.length > max ? `<li>e mais ${a.length - max} na aba Férias.</li>` : ''}</ul></div>` : '';
+}
+function renderFerias() {
+  const sel = $('#fe-func'), v = sel.value, hoje = hojeISO(), simNao = b => (b ? 'sim' : 'não');
+  const ativos = todos('funcionarios').filter(f => f.situacao !== 'desligado').sort(porNome);
+  sel.innerHTML = '<option value="">Escolha</option>' + ativos.map(f => `<option value="${esc(f.id)}">${esc(f.nome)}</option>`).join('');
+  sel.value = ativos.some(f => f.id === v) ? v : '';
+  $('#fe-avisos').innerHTML = htmlAvisosFerias();
+  $('#fe-conteudo').innerHTML = ativos.map(f => {
+    const lista = feriasDe(f.id), P = periodosFerias(f, lista);
+    const per = P.length ? '<div class="rolar"><table class="tabela fe-periodos"><thead><tr><th>Período aquisitivo</th><th>Prazo para dar (concessivo)</th><th class="num">Direito</th><th class="num">Tirados ou marcados</th><th class="num">Saldo</th><th>Situação</th></tr></thead><tbody>'
+      + P.map(p => { const [c, t] = situacaoPeriodo(p, hoje); return `<tr><td>${periodoTxt(p.ini, p.fim)}</td><td>${periodoTxt(p.concIni, p.concFim)}</td><td class="num">30</td><td class="num">${p.tirados}</td><td class="num">${p.saldo}</td><td><span class="pill${c ? ' ' + c : ''}">${t}</span></td></tr>`; }).join('')
+      + '</tbody></table></div>' : '';
+    const fer = lista.length ? '<div class="rolar"><table class="tabela fe-lista"><thead><tr><th>Férias</th><th class="num">Dias</th><th>Abono</th><th>Aviso entregue</th><th>Observação</th><th></th></tr></thead><tbody>'
+      + lista.map(x => `<tr><td>${periodoTxt(x.inicio, fimFerias(x))}</td><td class="num">${x.dias}</td><td>${simNao(x.abono)}</td><td>${simNao(x.avisoDado)}</td><td>${esc(x.obs)}</td>`
+        + `<td><div class="acoes"><button type="button" class="btn sec mini" data-acao="editar-ferias" data-id="${esc(x.id)}">Editar</button><button type="button" class="btn sec mini" data-acao="apagar-ferias" data-id="${esc(x.id)}">Apagar</button></div></td></tr>`).join('')
+      + '</tbody></table></div>' : '<p class="vazio">Sem férias marcadas.</p>';
+    return `<section class="bloco fe-func" data-func="${esc(f.id)}"><h2>${esc(f.nome)}</h2><p class="hint">${P.length ? 'Admissão ' + dataBR(f.admissao) : 'Sem data de admissão: preencha no cadastro, em Funcionários, para ver os períodos.'}</p>${per}${fer}</section>`;
+  }).join('') || '<p class="vazio">Nenhum funcionário ativo: cadastre em Funcionários.</p>';
+}
+let editandoFerias = null;
+function limparFerias() {
+  editandoFerias = null;
+  $('#f-ferias').reset();
+  $('#fe-titulo').textContent = 'Marcar férias';
+  $('#fe-cancelar').hidden = true;
+}
+function editarFerias(id) {
+  const x = D.ferias.get(id), f = x && D.funcionarios.get(x.funcionarioId);
+  if (!f) return;
+  editandoFerias = id;
+  $('#fe-func').value = x.funcionarioId;
+  $('#fe-inicio').value = x.inicio;
+  $('#fe-dias').value = x.dias;
+  $('#fe-abono').checked = x.abono === true;
+  $('#fe-aviso').checked = x.avisoDado === true;
+  $('#fe-obs').value = x.obs || '';
+  $('#fe-titulo').textContent = 'Editar férias de ' + f.nome;
+  $('#fe-cancelar').hidden = false;
+  $('#fe-inicio').focus();
+}
+async function salvarFerias() {
+  const funcionarioId = $('#fe-func').value, inicio = $('#fe-inicio').value, dias = Number($('#fe-dias').value), abono = $('#fe-abono').checked;
+  if (!D.funcionarios.has(funcionarioId)) return toast('Escolha o funcionário.', true);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(inicio)) return toast('Escolha o dia em que as férias começam.', true);
+  if (!Number.isInteger(dias) || dias < 5 || dias > 30) return toast('Escreva os dias de férias: de 5 a 30.', true);
+  if (abono && dias > 20) return toast('Com o abono de 10 dias, são no máximo 20 dias de férias.', true);
+  const id = editandoFerias || novoId('fe-'), fim = maisDias(inicio, dias - 1);
+  const choque = feriasDe(funcionarioId).find(x => x.id !== id && x.inicio <= fim && inicio <= fimFerias(x));
+  if (choque) return toast('Já tem férias marcadas nesses dias: ' + periodoTxt(choque.inicio, fimFerias(choque)) + '.', true);
+  const antes = D.ferias.get(id), agora = new Date().toISOString();
+  const obj = Object.assign({ criadoEm: agora }, antes, { id, funcionarioId, inicio, dias, abono, avisoDado: $('#fe-aviso').checked, obs: $('#fe-obs').value.trim(), alteradoEm: agora });
+  try {
+    await api('PUT', 'api/dados/ferias/' + encodeURIComponent(id), obj);
+    D.ferias.set(id, obj);
+    toast(antes ? 'Férias salvas.' : 'Férias marcadas.');
+    limparFerias();
+    render();
+  } catch (er) { toast(er.message, true); }
+}
+async function apagarFerias(id) {
+  const x = D.ferias.get(id), f = x && D.funcionarios.get(x.funcionarioId);
+  if (!x || !confirm('Apagar as férias de ' + (f ? f.nome : '') + ' que começam em ' + dataBR(x.inicio) + '?')) return;
+  try {
+    await api('DELETE', 'api/dados/ferias/' + encodeURIComponent(id));
+    D.ferias.delete(id);
+    if (editandoFerias === id) limparFerias();
+    toast('Férias apagadas.');
+    render();
+  } catch (er) { toast(er.message, true); }
+}
+$('#f-ferias').addEventListener('submit', e => { e.preventDefault(); umEnvio(e.target, salvarFerias); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-acao]');
+  if (!b) return;
+  if (b.dataset.acao === 'editar-ferias') editarFerias(b.dataset.id);
+  else if (b.dataset.acao === 'apagar-ferias') apagarFerias(b.dataset.id);
+  else if (b.dataset.acao === 'cancelar-ferias') limparFerias();
+});
+
 /* ---------- tela ---------- */
 let toastTimer = null;
 function toast(t, erro) {
@@ -803,7 +969,7 @@ function toast(t, erro) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.className = 'toast'; }, 5000);
 }
-const ABAS = ['registros', 'funcionarios', 'relatorio', 'jornada'];
+const ABAS = ['registros', 'funcionarios', 'relatorio', 'jornada', 'ferias'];
 const abaAtual = () => (ABAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'registros');
 function opcoesFuncionario() {
   const sel = $('#r-func'), v = sel.value;
@@ -821,6 +987,7 @@ function render() {
   if (a === 'registros') renderRegistros();
   else if (a === 'funcionarios') renderFuncionarios();
   else if (a === 'jornada') renderJornada();
+  else if (a === 'ferias') renderFerias();
   else renderRelatorio();
   mostrarEstado();
 }
