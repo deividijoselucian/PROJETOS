@@ -300,3 +300,84 @@ teste('DECONTO: a pendência do checklist aparece na aba Checklist e no Painel; 
   await p.dispatchEvent('#ck-f-dia', 'change');
   await esperarTexto(p, '#t-checklists', 'Nenhum checklist');
 });
+
+// ---------- modelos, modelo de cada caminhão e "sem checklist hoje" ----------
+const telaDoMotorista = async ck => (await fetch(BASE + '/ponto/checklist', { headers: { cookie: ck } })).text();
+const configCk = async adm => (await dados(adm, 'frota')).config.find(x => x.id === 'checklist');
+
+teste('DECONTO: o dono edita o modelo (um item por linha) e o motorista vê; um aviso ao vivo não apaga o que ele digita; desmarcar Munck tira os itens do munck', async () => {
+  const { ck } = await preparar();
+  const adm = await logado();
+  const p = await abrir(adm, '/frota/#checklist');
+  await esperarServidor(p);
+  const ta = '#f-ck-modelos textarea[data-modelo="caminhao"]';
+  await p.waitForFunction(s => { const t = document.querySelector(s); return !!t && /Pneus/.test(t.value); }, ta);
+  assert.match(await p.inputValue('#f-ck-modelos textarea[data-modelo="munck"]'), /Patolas/);
+  await p.fill(ta, (await p.inputValue(ta)) + '\nTacógrafo aferido\n');
+  // outro navegador grava alguma coisa: a tela redesenha, mas o texto do modelo fica
+  await pedir(adm, 'PUT', '/frota/api/dados/motoristas/m-aviso', { nome: 'Aviso ao Vivo', situacao: 'ativo' });
+  await p.waitForFunction(() => D.motoristas.has('m-aviso'));
+  await p.waitForTimeout(200);
+  assert.match(await p.inputValue(ta), /Tacógrafo aferido/);
+  await p.click('#f-ck-modelos button[type="submit"]');
+  await p.waitForFunction(() => /Modelos do checklist salvos/.test((document.querySelector('#toast') || {}).textContent || ''));
+  const cfg = await configCk(adm);
+  const cam = cfg.modelos.find(m => m.id === 'caminhao');
+  assert.strictEqual(cam.itens[cam.itens.length - 1].texto, 'Tacógrafo aferido');
+  assert.ok(cam.itens.some(i => i.id === 'pneus' && /Pneus/.test(i.texto)), 'os itens que ficaram mantêm o id');
+  assert.match(await telaDoMotorista(ck), /Tacógrafo aferido/);
+  // modelo vazio não salva
+  await p.fill('#f-ck-modelos textarea[data-modelo="munck"]', '  \n ');
+  await p.click('#f-ck-modelos button[type="submit"]');
+  await esperarTexto(p, '#f-ck-modelos .f-msg', 'pelo menos um item');
+  assert.strictEqual((await configCk(adm)).modelos.find(m => m.id === 'munck').itens.length, 10);
+  await p.reload();
+  await esperarServidor(p);
+  // o munck do Controle já vem marcado; desmarcar tira os itens do munck para o motorista
+  const mk = '#t-ck-cam input[data-ck-cam="c-mk"][data-modelo="munck"]';
+  await p.waitForSelector(mk);
+  assert.ok(await p.isChecked(mk), 'placa no Controle: munck marcado');
+  assert.ok(!(await p.isChecked('#t-ck-cam input[data-ck-cam="c-tr"][data-modelo="munck"]')));
+  assert.match(await telaDoMotorista(ck), /"id":"c-mk","rotulo":"MCK2B22 · Munck 2","modelos":\["caminhao","munck"\]/);
+  await p.uncheck(mk);
+  await p.waitForFunction(() => /Checklist do MCK2B22/.test((document.querySelector('#toast') || {}).textContent || ''));
+  assert.deepStrictEqual((await configCk(adm)).porCaminhao['c-mk'], ['caminhao']);
+  assert.match(await telaDoMotorista(ck), /"id":"c-mk","rotulo":"MCK2B22 · Munck 2","modelos":\["caminhao"\]/);
+  await p.check(mk);
+  await p.waitForFunction(() => { const c = D.config.get('checklist'); return c && c.porCaminhao['c-mk'] && c.porCaminhao['c-mk'].length === 2; });
+});
+
+teste('DECONTO: caminhão com operação agendada hoje no Controle e sem checklist aparece no Painel; com o checklist, o aviso some; agenda cancelada ou de outro dia não avisa', async () => {
+  const { ck } = await preparar();
+  const adm = await logado();
+  const h = hojeLocal(), d = new Date(), dia = n => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  for (const [id, placa, ag] of [['ag', 'AGD3C33', { data: h, situacao: 'agendado', cliente: 'Celesc' }], ['md', 'MDI6F66', { data: dia(-1), dataFim: dia(1), situacao: 'confirmado' }], ['cx', 'CAN4D44', { data: h, situacao: 'cancelado' }], ['ou', 'OUT5E55', { data: dia(1), situacao: 'agendado' }]]) {
+    await pedir(adm, 'PUT', '/frota/api/dados/caminhoes/c-' + id, { placa, situacao: 'rodando', criadoEm: new Date().toISOString() });
+    await pedir(adm, 'PUT', '/operacao/api/dados/caminhoes/op-' + id, { placa, situacao: 'ativo' });
+    await pedir(adm, 'PUT', '/operacao/api/dados/agenda/a-' + id, Object.assign({ caminhaoId: 'op-' + id }, ag));
+  }
+  const p = await abrir(adm, '/frota/#painel');
+  await esperarServidor(p);
+  await esperarTexto(p, '#alertas', 'AGD3C33 tem operação agendada hoje (Celesc) e ainda não tem checklist.');
+  const txt = await p.textContent('#alertas');
+  assert.match(txt, /MDI6F66 tem operação agendada hoje/, 'agenda de vários dias que pega hoje');
+  assert.doesNotMatch(txt, /CAN4D44|OUT5E55/, 'cancelada ou de outro dia não avisa');
+  await checklistPelaAPI(adm, ck, 'c-ag', [], ['caminhao', 'munck']); // está no Controle: é munck
+  await semTexto(p, '#alertas', 'AGD3C33 tem operação agendada');
+  assert.match(await p.textContent('#alertas'), /MDI6F66 tem operação agendada hoje/);
+});
+
+teste('celular 390px: aba Checklist do DECONTO sem rolagem para o lado', async () => {
+  const ctx = await logado(CELULAR);
+  const p = await abrir(ctx, '/frota/#checklist');
+  await esperarServidor(p);
+  await p.waitForSelector('#t-checklists [data-ck="ver"]');
+  await p.click('#t-checklists [data-ck="ver"]');
+  await p.waitForSelector('#ck-detalhe .ck-lista');
+  await p.waitForTimeout(300);
+  assert.ok(await larguraDaPagina(p) <= 390, 'largura: ' + await larguraDaPagina(p));
+});
+
+teste('nenhum erro de página (pageerror) em nenhum teste', async () => {
+  assert.deepStrictEqual(errosDePagina, []);
+});
