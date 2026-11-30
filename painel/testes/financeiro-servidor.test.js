@@ -93,7 +93,7 @@ test('automáticos do Controle, DECONTO e Estoque, uma vez cada, com empresa e l
     'auto:frota:manutencoes:man-1', 'auto:frota:manutencoes:man-sr', 'auto:operacao:km:op-1', 'auto:operacao:km:op-2', 'auto:operacao:manutencoes:mo-1']);
   const op1 = por(r, 'auto:operacao:km:op-1');
   assert.deepStrictEqual([op1.tipo, op1.valor, op1.situacao, op1.vencimento, op1.empresa, op1.pessoa, op1.categoria, op1.prazo, op1.aPrazo],
-    ['receber', 1500, 'aberta', '2026-11-15', D, 'Construtora Alfa', 'Serviços', 'vencida', false]);
+    ['receber', 1500, 'aberta', '2026-12-15', D, 'Construtora Alfa', 'Serviços', '', false], 'operação de 15/11 vence 30 dias depois (dono, 2026-11-29)');
   assert.deepStrictEqual(op1.origem, { sistema: 'operacao', col: 'km', id: 'op-1', link: '/operacao/#operacao' });
   assert.match(op1.descricao, /Construtora Alfa/);
   const op2 = por(r, 'auto:operacao:km:op-2');
@@ -133,7 +133,7 @@ test('"a prazo" vira conta a pagar aberta, sem duplicar; segue o valor da origem
   r = calc(dados(410));
   assert.strictEqual(por(r, 'auto:frota:manutencoes:man-1').valor, 410, 'corrigiu na origem, muda aqui');
   const op = por(r, 'auto:operacao:km:op-1');
-  assert.deepStrictEqual([op.vencimento, op.aPrazo], ['2026-11-15', false], 'operação não tem "a prazo"');
+  assert.deepStrictEqual([op.vencimento, op.aPrazo], ['2026-12-15', false], 'operação não tem "a prazo"');
   c = por(calc(dados(350, Object.assign({}, prazo, { situacao: 'paga', pagoEm: '2026-12-01', valorPago: 350, forma: 'Boleto' }))), 'auto:frota:manutencoes:man-1');
   assert.deepStrictEqual([c.situacao, c.pagoEm, c.valorPago, c.forma, c.aPrazo], ['paga', '2026-12-01', 350, 'Boleto', true]);
 });
@@ -153,7 +153,7 @@ test('fluxo do mês por empresa bate com a conta feita à mão', () => {
       abastecimentos: [{ id: 'ab-1', data: '2026-11-03', caminhaoId: 'cam-1', valor: 800, litros: 140 }, { id: 'ab-t', data: '2026-11-04', caminhaoId: 'cam-1', valor: 500, litros: 90, tanqueId: 'tq-1' }],
       manutencoes: [{ id: 'man-1', data: '2026-11-12', veiculoTipo: 'caminhao', veiculoId: 'cam-1', tipo: 'Freios', valor: 260, pecas: [{ origem: 'estoque', materialId: 'f1', qtd: 2, preco: 40 }] }],
     },
-    operacao: { km: [{ id: 'op-1', data: '2026-11-15', caminhaoId: 'cam-1', cliente: 'Alfa', valor: 2000, pago: false }] },
+    operacao: { km: [{ id: 'op-1', data: '2026-10-16', caminhaoId: 'cam-1', cliente: 'Alfa', valor: 2000, pago: false }] }, // vence em 15/11 (30 dias)
     estoque: { materiais: [{ id: 'f1', nome: 'Filtro', categoria: 'Filtros' }], movimentos: [{ id: 'mv-1', tipo: 'entrada', materialId: 'f1', data: '2026-11-03', qtd: 10, valorUnit: 40 }] },
   });
   const f = fluxoDoMes(r.contas, '2026-11', D);
@@ -270,7 +270,7 @@ test('sem login: página, contas, receber e backup do Financeiro não abrem', as
 test('contas juntam o lançado com Controle, DECONTO e Estoque; o fluxo filtra mês e empresa', async () => {
   await enviar('PUT', '/frota/api/dados/caminhoes/cam-1', { placa: 'ABC1D23', empresa: D });
   await enviar('PUT', '/frota/api/dados/abastecimentos/ab-1', { data: '2026-11-03', caminhaoId: 'cam-1', litros: 140, valor: 800, posto: 'Posto Trevo' });
-  await enviar('PUT', '/operacao/api/dados/km/op-f', { data: '2026-11-15', caminhaoId: 'cam-1', cliente: 'Alfa', valor: 2000, pago: false });
+  await enviar('PUT', '/operacao/api/dados/km/op-f', { data: '2026-10-16', caminhaoId: 'cam-1', cliente: 'Alfa', valor: 2000, pago: false });
   await enviar('PUT', '/estoque/api/dados/movimentos/mv-1', { tipo: 'entrada', materialId: 'x', data: '2026-11-03', qtd: 10, valorUnit: 40 });
   await enviar('PUT', '/financeiro/api/dados/contas/aluguel', { tipo: 'pagar', descricao: 'Aluguel', empresa: D, valor: 1500, vencimento: '2026-11-25', situacao: 'aberta' });
   const d = await contas('?mes=2026-11&empresa=' + encodeURIComponent(D));
@@ -347,4 +347,16 @@ test('Painel: cartão do Financeiro abre e mostra as contas vencendo', async () 
   assert.match(cartao[0], /class="aviso"[^>]*>A pagar: \d+ vencidas?[^<]*· A receber: [^<]*1 hoje/);
   assert.ok(!/class="aviso"/.test(html.replace(cartao[0], '')), 'o aviso só no cartão do Financeiro');
   assert.match(await (await pedir('/financeiro/')).text(), /window\.PAINEL = \{[^<]*"sistema":"financeiro"/);
+});
+
+test('operação a receber vence 30 dias depois; paga direto no Controle conta como recebida na data dela', () => {
+  const r = calc({ operacao: { km: [
+    { id: 'o-a', data: '2026-10-20', valor: 100, pago: false },
+    { id: 'o-b', data: '2026-10-25', valor: 200, pago: false },
+    { id: 'o-c', data: '2026-11-02', valor: 300, pago: true },
+  ] } });
+  const p = id => r.contas.find(c => c.id === 'auto:operacao:km:' + id);
+  assert.deepStrictEqual([p('o-a').vencimento, p('o-a').prazo], ['2026-11-19', 'vencida']);
+  assert.deepStrictEqual([p('o-b').vencimento, p('o-b').prazo], ['2026-11-24', 'semana']);
+  assert.deepStrictEqual([p('o-c').situacao, p('o-c').pagoEm], ['paga', '2026-11-02']);
 });

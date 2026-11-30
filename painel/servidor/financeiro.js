@@ -17,6 +17,7 @@ const texto = v => (typeof v === 'string' ? v.trim() : '');
 const temId = r => typeof r.id === 'string' && r.id !== '';
 const centavos = n => Math.round(n * 100);
 const r2 = n => Math.round(n * 100) / 100;
+const PRAZO_RECEBER_DIAS = 30;
 function maisDias(data, n) { const d = new Date(data + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 
 const SEM_EMPRESA = 'Sem empresa';
@@ -66,7 +67,7 @@ function calcularFinanceiro(dados, hoje) {
 
   const auto = (sistema, col, reg, c) => {
     const chave = `${sistema}:${col}:${reg.id}`, sobre = c.tipo === 'pagar' ? aPrazo.get(chave) : null;
-    Object.assign(c, { id: 'auto:' + chave, origem: { sistema, col, id: reg.id, link: LINK[sistema + ':' + col] }, valor: r2(c.valor), vencimento: reg.data, forma: '', obs: '', aPrazo: false });
+    Object.assign(c, { id: 'auto:' + chave, origem: { sistema, col, id: reg.id, link: LINK[sistema + ':' + col] }, valor: r2(c.valor), vencimento: c.vencimento || reg.data, forma: '', obs: '', aPrazo: false });
     if (sobre && dataOk(sobre.vencimento)) {
       Object.assign(c, { vencimento: sobre.vencimento, situacao: sobre.situacao === 'paga' ? 'paga' : 'aberta', pagoEm: sobre.pagoEm, valorPago: sobre.valorPago, forma: texto(sobre.forma), aPrazo: true });
     }
@@ -84,7 +85,8 @@ function calcularFinanceiro(dados, hoje) {
     auto('operacao', 'km', k, {
       tipo: 'receber', valor, descricao: ['Operação', cliente, rota, placa(doControle(k.caminhaoId))].filter(Boolean).join(' · '),
       empresa: empresaDe(doControle(k.caminhaoId)), categoria: 'Serviços', pessoa: cliente,
-      situacao: k.pago === true ? 'paga' : 'aberta', pagoEm: k.recebidoEm, valorPago: valor,
+      vencimento: maisDias(k.data, PRAZO_RECEBER_DIAS), // dono: a operação vence 30 dias depois
+      situacao: k.pago === true ? 'paga' : 'aberta', pagoEm: k.recebidoEm || k.data, valorPago: valor,
     });
   }
   // o que custaram as peças do estoque já saiu do caixa na compra

@@ -329,10 +329,13 @@ teste('Financeiro: automáticos aparecem uma vez com link; "a prazo" vira conta 
 teste('Financeiro: receber uma operação marca pago no Controle, que vê sem recarregar', async () => {
   const ctx = await logado();
   const hoje = hojeSP(), OP = 'auto:operacao:km:op-tela';
+  // a operação vence 30 dias depois (dono, 2026-11-29): a de 30 dias atrás vence hoje
+  const menos30 = d => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - 30); return x.toISOString().slice(0, 10); };
   await pedir(ctx, 'PUT', '/operacao/api/dados/caminhoes/cam-op', { placa: 'OPE1R23', apelido: 'Munck 1', situacao: 'ativo' });
-  await pedir(ctx, 'PUT', '/operacao/api/dados/km/op-tela', { data: hoje, caminhaoId: 'cam-op', cliente: 'Construtora Gama', valor: 1800, pago: false, kmInicial: 100, kmFinal: 150, criadoEm: new Date().toISOString() });
+  await pedir(ctx, 'PUT', '/operacao/api/dados/km/op-tela', { data: menos30(hoje), caminhaoId: 'cam-op', cliente: 'Construtora Gama', valor: 1800, pago: false, kmInicial: 100, kmFinal: 150, criadoEm: new Date().toISOString() });
   const ctl = await abrir(await logado(), '/operacao/#operacao');
   await esperarServidor(ctl);
+  await ctl.selectOption('#fk-mes', 'todos'); // a operação é de 30 dias atrás
   const linhaCtl = () => ctl.evaluate(() => { const tr = [...document.querySelectorAll('#t-km tr')].find(t => t.textContent.includes('Construtora Gama')); return tr ? tr.textContent.replace(/\s+/g, ' ') : ''; });
   await ctl.waitForFunction(() => [...document.querySelectorAll('#t-km tr')].some(t => t.textContent.includes('Construtora Gama')));
   assert.match(await linhaCtl(), /A receber/);

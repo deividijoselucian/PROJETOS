@@ -31,3 +31,6 @@ sozinho, fluxo de caixa do mês por empresa e aviso de conta vencendo.
 
 ## Fora do escopo
 Conciliação com extrato bancário (OFX), nota fiscal, boleto gerado pelo sistema, DRE contábil.
+
+## Decisão do dono (2026-11-29)
+A operação não paga **vence 30 dias depois da data dela** (`PRAZO_RECEBER_DIAS = 30` em `painel/servidor/financeiro.js`). Operação marcada paga direto no Controle, sem data de recebimento, conta como recebida na data dela.
