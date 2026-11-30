@@ -399,6 +399,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     <a class="aba" role="tab" href="#dia" data-aba="dia">Km do dia</a>
     <a class="aba" role="tab" href="#abastecer" data-aba="abastecer">Abastecer</a>
     <a class="aba" role="tab" href="#manutencao" data-aba="manutencao">Manutenção</a>
+    <a class="aba" role="tab" href="#preventiva" data-aba="preventiva">Preventiva</a>
     <a class="aba" role="tab" href="#documentos" data-aba="documentos">Documentos <span class="cont" id="cont-docs" hidden></span></a>
     <a class="aba" role="tab" href="#relatorio" data-aba="relatorio">Relatório</a>
     <a class="aba" role="tab" href="#frota" data-aba="frota">Frota</a>
@@ -571,6 +572,18 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
       <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar abastecimento" data-editar="Salvar a correção">Salvar abastecimento</button><p class="f-msg" role="status"></p></div>
     </form>
 
+    <section class="bloco" id="bloco-consumo">
+      <div class="bloco-cab"><div><h2 class="h2">Consumo por caminhão</h2><p class="hint" id="consumo-hint"></p></div></div>
+      <div class="tabela-box"><table class="tabela" id="t-consumo"></table></div>
+      <figure class="graf">
+        <div class="bloco-cab">
+          <figcaption><strong>Consumo de cada tanque</strong><span>km/l de um tanque cheio até o outro.</span></figcaption>
+          <div class="filtros"><label class="sr" for="cons-cam">Caminhão do gráfico</label><select id="cons-cam" data-lista="filtro-caminhoes" data-vazio="Escolha o caminhão"></select></div>
+        </div>
+        <div class="grafico-box" id="gr-consumo"></div>
+      </figure>
+    </section>
+
     <section class="bloco">
       <div class="bloco-cab">
         <div><h2 class="h2">Abastecimentos</h2><p class="hint" id="ab-resumo"></p></div>
@@ -601,6 +614,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
         <div class="campo largo"><label for="man-desc">O que foi feito</label><input type="text" id="man-desc" name="descricao" autocomplete="off" placeholder="Peças trocadas, defeito, nota…"></div>
         <div class="campo" data-so-caminhao><label for="man-pkm">Próxima com quantos km</label><input type="text" id="man-pkm" name="proximaKm" data-tipo="int" inputmode="numeric" autocomplete="off"><span class="dica">Ex.: troca de óleo: km de hoje + 30.000</span></div>
         <div class="campo"><label for="man-pdata">Próxima na data</label><input type="date" id="man-pdata" name="proximaData"><span class="dica">Deixe em branco se não tiver.</span></div>
+        <div class="campo largo" id="man-plano-box" hidden><span class="rot">Itens do plano feitos nesta manutenção</span><div class="filtros" id="man-plano"></div><span class="dica">Marcar zera o ciclo do item na aba Preventiva.</span></div>
       </div>
       <div class="pecas-box">
         <div class="pecas-cab"><span class="rot">Peças</span><button class="btn ghost small" type="button" data-acao="add-peca">+ Peça</button></div>
@@ -628,6 +642,47 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     </section>
   </section>
 
+  <!-- PREVENTIVA -->
+  <section class="vista" id="v-preventiva" data-vista="preventiva" hidden>
+    <div class="cab"><div class="bloco" style="gap:4px"><h1 class="h1">Preventiva</h1><p class="hint">O plano de cada caminhão: a cada tantos km, dias ou meses e horas de munck. Vale o que chegar primeiro.</p><p class="hint" id="prev-horas"></p></div></div>
+
+    <section class="bloco">
+      <div class="bloco-cab">
+        <div><h2 class="h2">Situação</h2><p class="hint" id="prev-resumo"></p></div>
+        <div class="filtros">
+          <label class="sr" for="fp-cam">Caminhão</label><select id="fp-cam" data-lista="filtro-caminhoes" data-vazio="Todos os caminhões"></select>
+          <label class="sr" for="fp-sit">Situação</label><select id="fp-sit"><option value="">Todas as situações</option><option value="vencida">Vencidas</option><option value="breve">Vencem em breve</option><option value="sem">Sem a última vez</option><option value="ok">Em dia</option></select>
+        </div>
+      </div>
+      <div class="tabela-box"><table class="tabela" id="t-prev"></table></div>
+    </section>
+
+    <section class="bloco">
+      <div class="bloco-cab">
+        <div><h2 class="h2">Plano do caminhão</h2><p class="hint">A manutenção lançada com o item marcado zera o ciclo.</p></div>
+        <div class="filtros"><label class="sr" for="pv-cam">Caminhão do plano</label><select id="pv-cam" data-lista="caminhoes"></select></div>
+      </div>
+      <div class="tabela-box"><table class="tabela" id="t-pv-itens"></table></div>
+      <div class="acoes-linha" id="pv-copiar-box"></div>
+      <form class="ficha" id="f-pv" novalidate>
+        <div class="ficha-cab">
+          <h3 class="h2" data-novo="Novo item do plano" data-editar="Editar item do plano">Novo item do plano</h3>
+          <button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a edição</button>
+        </div>
+        <div class="campos">
+          <div class="campo largo"><label for="pv-nome">Item</label><input type="text" id="pv-nome" name="nome" list="lista-itens-plano" autocomplete="off" placeholder="Troca de óleo do motor, Filtros, Revisão do munck…"></div>
+          <div class="campo"><label for="pv-km">A cada quantos km</label><input type="text" id="pv-km" name="km" data-tipo="int" inputmode="numeric" autocomplete="off"></div>
+          <div class="campo"><label for="pv-prazo">A cada quanto tempo</label><input type="text" id="pv-prazo" name="prazo" data-tipo="int" inputmode="numeric" autocomplete="off" maxlength="4"></div>
+          <div class="campo"><label for="pv-unidade">Tempo em</label><select id="pv-unidade" name="unidade"><option value="meses">meses</option><option value="dias">dias</option></select></div>
+          <div class="campo"><label for="pv-horas">A cada quantas horas de munck</label><input type="text" id="pv-horas" name="horas" data-tipo="dec" inputmode="decimal" autocomplete="off"><span class="dica">Pelo horímetro das operações do Controle.</span></div>
+          <div class="campo"><label for="pv-ultima">Última feita em</label><input type="date" id="pv-ultima" name="ultimaData"></div>
+          <div class="campo"><label for="pv-ultima-km">Com quantos km</label><input type="text" id="pv-ultima-km" name="ultimaKm" data-tipo="int" inputmode="numeric" autocomplete="off"><span class="dica">Em branco: o km do caminhão naquela data.</span></div>
+        </div>
+        <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar item" data-editar="Salvar alterações">Salvar item</button><p class="f-msg" role="status"></p></div>
+      </form>
+    </section>
+  </section>
+
   <!-- DOCUMENTOS -->
   <section class="vista" id="v-documentos" data-vista="documentos" hidden>
     <div class="cab"><div class="bloco" style="gap:4px"><h1 class="h1">Documentos</h1><p class="hint">Os documentos de cada caminhão e de cada semirreboque, com o vencimento e a foto ou o PDF guardados junto.</p></div></div>
@@ -646,7 +701,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
         <button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a edição</button>
       </div>
       <div class="campos">
-        <div class="campo"><label for="doc-veic">Caminhão ou semirreboque</label><select id="doc-veic" name="veiculo" data-lista="veiculos"></select></div>
+        <div class="campo"><label for="doc-veic">Veículo ou motorista</label><select id="doc-veic" name="veiculo" data-lista="donos-doc"></select></div>
         <div class="campo"><label for="doc-tipo">Documento</label><select id="doc-tipo" name="tipo"></select></div>
         <div class="campo" id="doc-outro-box" hidden><label for="doc-outro">Qual documento</label><input type="text" id="doc-outro" name="nomeOutro" autocomplete="off"></div>
         <div class="campo" data-doc-campo="empresa" hidden><label for="doc-empresa" id="doc-empresa-rot">Seguradora</label><input type="text" id="doc-empresa" name="empresa" list="lista-seguradoras" autocomplete="off"></div>
@@ -669,6 +724,18 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
       <div class="calc" id="doc-calc" aria-live="polite"></div>
       <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar documento" data-editar="Salvar alterações">Salvar documento</button><p class="f-msg" role="status"></p></div>
     </form>
+
+    <section class="bloco" id="bloco-venc">
+      <div class="bloco-cab">
+        <div><h2 class="h2">Vencimentos</h2><p class="hint">CNH, exame toxicológico e cursos dos motoristas, e os documentos e laudos dos veículos, do que vence primeiro ao último.</p></div>
+        <div class="filtros">
+          <label class="sr" for="fv-quem">De quem</label><select id="fv-quem"><option value="">Motoristas e veículos</option><option value="motorista">Só motoristas</option><option value="veiculo">Só veículos</option></select>
+          <label class="sr" for="fv-sit">Situação</label><select id="fv-sit"><option value="">Todas as situações</option><option value="vencido">Vencidos</option><option value="breve">Vencem em breve</option><option value="ok">Em dia</option></select>
+          <button class="btn ghost small" type="button" data-acao="novo-curso">Cadastrar curso de motorista</button>
+        </div>
+      </div>
+      <div class="tabela-box"><table class="tabela" id="t-venc"></table></div>
+    </section>
 
     <section class="bloco">
       <div class="bloco-cab">
@@ -814,6 +881,15 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
       <div class="tabela-box"><table class="tabela" id="t-trocas"></table></div>
     </section>
 
+    <section class="bloco" id="sec-config">
+      <div class="bloco-cab"><div><h2 class="h2">Configurações</h2><p class="hint">Quando um item da preventiva passa a “vence em breve” e quando o consumo vira aviso no Painel.</p></div></div>
+      <form class="metas barra-rel" id="f-config" novalidate>
+        <label for="cfg-breve">Preventiva: “em breve” com</label><input type="text" id="cfg-breve" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="90"><span>% do intervalo</span>
+        <label for="cfg-desvio">Consumo: avisar com o último tanque</label><input type="text" id="cfg-desvio" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="20"><span>% pior que a média</span>
+        <button class="btn small ghost" type="submit">Salvar</button>
+      </form>
+    </section>
+
     <section class="bloco" id="sec-dados">
       <div class="bloco-cab"><div><h2 class="h2">Dados</h2><p class="hint" id="dados-onde"></p></div></div>
       <div class="ficha">
@@ -837,6 +913,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
 <datalist id="lista-pecas"></datalist>
 <datalist id="lista-oficinas"></datalist>
 <datalist id="lista-empresas"></datalist>
+<datalist id="lista-itens-plano"><option value="Troca de óleo do motor"><option value="Filtros de óleo, ar e diesel"><option value="Revisão do munck"><option value="Óleo hidráulico do munck"><option value="Cabo de aço do munck"><option value="Lubrificação e graxa"><option value="Óleo do câmbio e diferencial"><option value="Freios"><option value="Correias"></datalist>
 <datalist id="lista-seguradoras"><option value="Porto Seguro"><option value="Tokio Marine"><option value="Allianz"><option value="HDI"><option value="Mapfre"><option value="Bradesco Seguros"><option value="Sompo"><option value="Zurich"><option value="Yelum (Liberty)"><option value="Suhai"><option value="Azul Seguros"><option value="Itaú Seguros"><option value="SulAmérica"></datalist>
 <datalist id="lista-marcas"><option value="Volvo"><option value="Scania"><option value="Mercedes-Benz"><option value="DAF"><option value="Volkswagen"><option value="Iveco"><option value="Ford"></datalist>
 <datalist id="lista-fabricantes"><option value="Randon"><option value="Librelato"><option value="Facchini"><option value="Noma"><option value="Guerra"><option value="Rodofort"><option value="Pastre"><option value="Schiffer"></datalist>
@@ -862,7 +939,9 @@ const TIPOS_MANUT = ['Troca de óleo e filtros', 'Revisão preventiva', 'Pneus',
 const CATEGORIAS = ['Transporte', 'Rede', 'Rede Viva', 'Particular'];
 const SEM_CAT = '(sem)';
 const CHAVE_CAT = 'sistema-carlise:categoria';
-const TIPOS_DOC = ['CRLV (licenciamento)', 'IPVA', 'Seguro do veículo', 'RNTRC (ANTT)', 'Aferição do tacógrafo', 'AET (autorização especial)', 'CIV (inspeção veicular)', 'CIPP (produtos perigosos)', 'Licença ambiental', 'Rastreador', 'Extintor', 'Laudo de opacidade', 'Outro'];
+const TIPOS_DOC = ['CRLV (licenciamento)', 'IPVA', 'Seguro do veículo', 'RNTRC (ANTT)', 'Aferição do tacógrafo', 'AET (autorização especial)', 'CIV (inspeção veicular)', 'CIPP (produtos perigosos)', 'Licença ambiental', 'Rastreador', 'Extintor', 'Laudo de opacidade', 'Laudo do munck/guindauto (ART)', 'Outro'];
+/* cursos do motorista: documentos com veiculoTipo 'motorista' ("Outro" serve aos dois) */
+const TIPOS_CURSO = ['NR-11 (operador de munck)', 'NR-10 (linha viva)', 'NR-35 (trabalho em altura)', 'Direção defensiva', 'MOPP (produtos perigosos)'];
 /* documentos que cada veículo deve ter: carro e caminhonete não precisam de tacógrafo nem de RNTRC;
    RNTRC só para cavalo mecânico e para quem é da categoria Transporte */
 function docsEssenciais(tipo, v) {
@@ -876,6 +955,7 @@ function docsEssenciais(tipo, v) {
 /* nome da classe do veículo nas planilhas: caminhão, caminhonete, automóvel ou semirreboque */
 function classeVeic(tipo, v) {
   if (tipo === 'semirreboque') return 'Semirreboque';
+  if (tipo === 'motorista') return 'Motorista';
   if (v && (v.tipo === 'Caminhonete' || v.tipo === 'Automóvel')) return v.tipo;
   return 'Caminhão';
 }
@@ -1192,6 +1272,7 @@ function ouvirServidor() {
       Armazem.modo = 'servidor';
       Armazem.semConexao = false;
       pedirEstoque();
+      lerOperacao();
       agendarRender();
     }).catch(e => {
       fila = null;
@@ -1516,6 +1597,7 @@ function render() {
   else if (UI.aba === 'documentos') renderDocumentos();
   else if (UI.aba === 'relatorio') renderRelatorio();
   else if (UI.aba === 'frota') renderFrota();
+  renderMelhorias(); // aba Preventiva e os blocos de vencimentos, consumo e configurações
 }
 
 function renderEstado() {
@@ -1560,6 +1642,7 @@ function htmlLista(tipo, el) {
     case 'veiculos': return '<option value="">Escolha o veículo</option>'
       + '<optgroup label="Caminhões">' + opcoes(camAtivos().map(c => ['caminhao:' + c.id, rotuloCam(c)])) + '</optgroup>'
       + '<optgroup label="Semirreboques">' + opcoes(semisAtivos().map(s => ['semirreboque:' + s.id, rotuloSemi(s)])) + '</optgroup>';
+    case 'donos-doc': return htmlLista('veiculos', el) + '<optgroup label="Motoristas (cursos)">' + opcoes(motsAtivos().map(m => ['motorista:' + m.id, m.nome])) + '</optgroup>';
     case 'filtro-caminhoes': return `<option value="">${esc(vazio)}</option>` + opcoes(todos('caminhoes').filter(c => naCat('caminhao', c)).sort(porPlaca).map(c => [c.id, rotuloCam(c) + (c.situacao === 'fora' ? ' (fora da frota)' : '')]));
     case 'filtro-veiculos': return `<option value="">${esc(vazio)}</option>`
       + '<optgroup label="Caminhões">' + opcoes(todos('caminhoes').filter(c => naCat('caminhao', c)).sort(porPlaca).map(c => ['caminhao:' + c.id, rotuloCam(c)])) + '</optgroup>'
@@ -1578,7 +1661,7 @@ function htmlLista(tipo, el) {
 }
 function rotuloDoValor(tipo, v) {
   if (!v) return '';
-  if (tipo === 'veiculos' || tipo === 'filtro-veiculos') { const [t, id] = v.split(':'); return t === 'caminhao' ? rotuloCam(cam(id)) : rotuloSemi(semi(id)); }
+  if (tipo === 'veiculos' || tipo === 'filtro-veiculos' || tipo === 'donos-doc') { const [t, id] = v.split(':'); return t === 'caminhao' ? rotuloCam(cam(id)) : t === 'motorista' ? nomeMot(id) : rotuloSemi(semi(id)); }
   if (tipo === 'motoristas' || tipo === 'mot-opc') return nomeMot(v);
   if (tipo === 'semis-opc') return rotuloSemi(semi(v));
   return rotuloCam(cam(v));
@@ -1662,6 +1745,7 @@ function calcAlertas() {
       else if (p.faltaDias <= 15) out.push({ nivel: 'breve', ordem: p.faltaDias, txt: `${p.tipo} do ${p.placa}: marcada para ${fmtData(p.proximaData)} (${p.faltaDias === 0 ? 'hoje' : 'em ' + p.faltaDias + ' dias'}).` });
     }
   }
+  out.push(...alertasMelhorias()); // preventiva, cursos dos motoristas e consumo
   const atuais = docsAtuais();
   for (const d of D.documentos.values()) {
     if (!atuais.has(d.id) || !d.vencimento) continue;
@@ -2248,6 +2332,7 @@ function ajustarCamposManut() {
   const c = ehCam && v ? cam(v.split(':')[1]) : null;
   $('#man-km-dica').textContent = c ? 'Hodômetro atual: ' + nf0.format(kmAtual(c.id)) : '';
   if (c && !$('#f-man').dataset.editando && !$('#man-km').value && kmAtual(c.id)) $('#man-km').placeholder = nf0.format(kmAtual(c.id));
+  ajustarItensPlano();
 }
 function nomeVeic(tipo, id) { const v = tipo === 'caminhao' ? cam(id) : semi(id); return v ? mostraPlaca(v.placa) : '(apagado)'; }
 function renderManut() {
@@ -2472,6 +2557,7 @@ const ROTULOS_DOC = {
   'Rastreador': { empresa: 'Empresa do rastreador', numero: 'Contrato', vencimento: 'Fim do contrato' },
 };
 function ajustarDoc() {
+  filtrarTiposDoc();
   const tipo = $('#doc-tipo').value;
   const r = ROTULOS_DOC[tipo] || {};
   $('#doc-outro-box').hidden = tipo !== 'Outro';
@@ -2958,7 +3044,7 @@ function planilhaTudo() {
     .sort((a, b) => porPlaca(a.v || {}, b.v || {}) || a.s.peso - b.s.peso)
     .map(({ d, v, s }) => {
       const seg = ehSeguro(d);
-      return [f(v ? mostraPlaca(v.placa) : ''), t(v ? v.apelido : ''), t(classeVeic(d.veiculoTipo, v)), f(nomeDoc(d)), t(seg ? '' : d.numero), dt(d.emissao), dt(d.vencimento),
+      return [f(v ? mostraPlaca(v.placa) : d.veiculoTipo === 'motorista' ? nomeMot(d.veiculoId) : ''), t(v ? v.apelido : ''), t(classeVeic(d.veiculoTipo, v)), f(nomeDoc(d)), t(seg ? '' : d.numero), dt(d.emissao), dt(d.vencimento),
         { v: s.txt, s: ({ vencido: XS.vencido, breve: XS.breve, ok: XS.ok }[s.nivel] || XS.neutro) }, r(seg ? '' : d.valor), t(d.arquivo ? d.arquivo.nome : ''), t(obsDocPlanilha(d)),
         seg ? f(d.empresa) : t(''), t(seg ? d.numero : ''), r(seg ? d.valor : ''), t(seg ? pagamentoTxt(d) : '')];
     });
@@ -3732,7 +3818,7 @@ function limparForm(f, manter) {
   if (msg) { msg.textContent = ''; msg.className = 'f-msg'; }
   if (f.id === 'f-dia') { $('#dia-calc').innerHTML = ''; $('#dia-conj-box').hidden = true; $('#dia-conj').checked = true; }
   if (f.id === 'f-ab') { $('#ab-calc').innerHTML = ''; delete $('#ab-valor').dataset.auto; ajustarTanque(''); $('#ab-onde-dica').textContent = ''; }
-  if (f.id === 'f-man') { $('#man-km').placeholder = ''; ajustarCamposManut(); mostrarPecas([]); }
+  if (f.id === 'f-man') { $('#man-km').placeholder = ''; ajustarCamposManut(); mostrarPecas([]); ajustarItensPlano([]); }
   if (f.id === 'f-doc') { delete f.dataset.substitui; $('#doc-arquivo').value = ''; $('#doc-arquivo-limpar').hidden = true; mostrarArquivoAtual(null); ajustarDoc(); }
 }
 function msgForm(f, txt, tipo) { const m = $('.f-msg', f); m.textContent = txt; m.className = 'f-msg ' + (tipo || ''); }
@@ -3818,6 +3904,7 @@ async function salvarForm(f) {
     if (o.proximaKm && o.km && o.proximaKm <= o.km) return marcarErro(f, 'proximaKm', 'A próxima precisa ser com mais km do que agora.');
     o.servico = o.servico || 0;
     o.pecas = pecas;
+    o.planoItens = vt === 'caminhao' ? itensPlanoMarcados() : []; // itens da Preventiva que esta manutenção zera
     o.valor = centavos(o.servico + pecas.reduce((t, p) => t + custoPeca(p), 0)); // o total: é o que os relatórios usam
     aviso = `Manutenção salva: ${o.tipo}, ${fR(o.valor)}.`;
     manter = ['data'];
@@ -3843,7 +3930,7 @@ async function salvarForm(f) {
       aviso = `Semirreboque ${mostraPlaca(o.placa)} salvo.`;
     }
   } else if (col === 'documentos') {
-    if (!o.veiculo) return marcarErro(f, 'veiculo', 'Escolha o caminhão ou o semirreboque.');
+    if (!o.veiculo) return marcarErro(f, 'veiculo', 'Escolha o veículo ou o motorista.');
     const [vt, vid] = o.veiculo.split(':');
     o.veiculoTipo = vt; o.veiculoId = vid; delete o.veiculo;
     if (o.tipo !== 'Outro') o.nomeOutro = '';
@@ -3868,7 +3955,7 @@ async function salvarForm(f) {
     const v = vt === 'caminhao' ? cam(vid) : semi(vid);
     const velho = !editando && f.dataset.substitui ? D.documentos.get(f.dataset.substitui) : null;
     if (velho && velho.veiculoId === vid && velho.tipo === o.tipo) o.substitui = velho.id;
-    aviso = `${nomeDoc(o)} do ${mostraPlaca(v ? v.placa : '')} salvo.`;
+    aviso = vt === 'motorista' ? `${nomeDoc(o)} de ${nomeMot(vid)} salvo.` : `${nomeDoc(o)} do ${mostraPlaca(v ? v.placa : '')} salvo.`;
   } else if (col === 'motoristas') {
     if (!o.nome) return marcarErro(f, 'nome', 'Escreva o nome do motorista.');
     if (o.situacao === 'desligado') { const c = camDoMot(editando); if (c) ops.push(['set', 'caminhoes', Object.assign({}, c, { motoristaId: '' })]); }
@@ -3932,7 +4019,7 @@ function editar(col, id) {
   modoForm(f, id);
   if (col === 'dias') calcDia();
   if (col === 'abastecimentos') { ajustarTanque(reg.tanqueId || ''); calcAb(); }
-  if (col === 'manutencoes') { ajustarCamposManut(); mostrarPecas(Array.isArray(reg.pecas) ? reg.pecas : []); }
+  if (col === 'manutencoes') { ajustarCamposManut(); mostrarPecas(Array.isArray(reg.pecas) ? reg.pecas : []); ajustarItensPlano(reg.planoItens || []); }
   if (col === 'documentos') { ajustarDoc(); mostrarArquivoAtual(reg); }
   f.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const primeiro = $('input, select', f);
@@ -3983,6 +4070,361 @@ async function salvarTroca(camId) {
     toast(`Troca salva no ${mostraPlaca(c.placa)}.`);
   } catch (e) { toast(msgErro(e), true); }
   agendarRender();
+}
+
+/* ====================================================================
+   PREVENTIVA, VENCIMENTOS E CONSUMO
+   O plano de preventiva fica no próprio caminhão (caminhoes[].preventiva) e a manutenção marca
+   os itens feitos (planoItens). Horas de munck: operações do Controle (mesmo id do caminhão).
+   ==================================================================== */
+/* percentuais das Configurações: "em breve" com X% do intervalo e consumo X% pior que a média */
+function percentuais() {
+  const p = D.config.get('percentuais') || {};
+  return { breve: p.breve > 0 && p.breve < 100 ? p.breve : 90, desvio: p.desvio > 0 && p.desvio < 100 ? p.desvio : 20 };
+}
+
+/* Controle de Operação (no Painel Deconto): as operações com horímetro de cada caminhão.
+   Sem Controle (arquivo local, ou a rota dá 404) as horas não contam: ficam km e data. */
+const OPER = { ok: false, km: [] };
+async function lerOperacao() {
+  if (!PAINEL) return;
+  let r;
+  try { r = await fetch('/operacao/api/dados', { credentials: 'same-origin' }); } catch (e) { return; } // sem internet: fica o que já tinha
+  const d = r.ok ? await r.json().catch(() => null) : null;
+  if (d && Array.isArray(d.km)) Object.assign(OPER, { ok: true, km: d.km });
+  else if (r.status === 404) Object.assign(OPER, { ok: false, km: [] });
+  agendarRender();
+}
+const horasOp = r => (r.horimetroFinal != null && r.horimetroInicial != null ? Math.max(0, r.horimetroFinal - r.horimetroInicial) : Number(r.horas) || 0); // a conta do Controle (horasDe)
+/* horas de munck do caminhão nas operações depois de uma data (e até outra); null sem Controle */
+function horasMunck(camId, depoisDe, ate) {
+  if (!OPER.ok) return null;
+  return OPER.km.reduce((t, r) => t + (r && r.caminhaoId === camId && r.data > (depoisDe || '') && (!ate || r.data <= ate) ? horasOp(r) : 0), 0);
+}
+/* km do caminhão naquela data: o maior km lançado até ela, ou o km do cadastro */
+function kmNaData(camId, data) {
+  const c = cam(camId);
+  let km = (c && c.kmInicial) || 0;
+  for (const r of D.dias.values()) if (r.caminhaoId === camId && r.data <= data && r.kmFinal > km) km = r.kmFinal;
+  for (const a of D.abastecimentos.values()) if (a.caminhaoId === camId && a.data <= data && a.km > km) km = a.km;
+  for (const m of D.manutencoes.values()) if (m.veiculoTipo === 'caminhao' && m.veiculoId === camId && m.data <= data && m.km > km) km = m.km;
+  return km || null;
+}
+/* a última vez do item: "última feita em" do plano ou a manutenção com o item marcado, a mais nova */
+function ultimaFeita(c, item) {
+  let u = item.ultimaData ? { data: item.ultimaData, km: item.ultimaKm > 0 ? item.ultimaKm : null } : null;
+  for (const m of D.manutencoes.values()) {
+    if (m.veiculoTipo !== 'caminhao' || m.veiculoId !== c.id || !m.data || !Array.isArray(m.planoItens) || !m.planoItens.includes(item.id)) continue;
+    if (!u || m.data > u.data || (m.data === u.data && (m.km || 0) >= (u.km || 0))) u = { data: m.data, km: m.km > 0 ? m.km : null, manutencaoId: m.id };
+  }
+  return u;
+}
+function somaPrazo(data, n, unidade) {
+  if (unidade !== 'meses') return somaDias(data, n);
+  const d = dataDe(data), dia = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + n);
+  d.setDate(Math.min(dia, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); // 31/01 + 1 mês = 28/02
+  return iso(d);
+}
+const fH = n => nf1.format(n).replace(/,0$/, '') + ' h';
+/* situação de um item do plano: vale o que chegar primeiro (a parte com mais do intervalo usado) */
+function situacaoItem(c, item) {
+  const ultima = ultimaFeita(c, item);
+  if (!ultima) return { ultima, partes: [], frac: null, nivel: 'sem', txt: 'Informe a última vez' };
+  const h = hojeISO(), partes = [];
+  const base = ultima.km || kmNaData(c.id, ultima.data);
+  if (item.km > 0 && base) {
+    const usado = kmAtual(c.id) - base, falta = item.km - usado;
+    partes.push({ tipo: 'km', falta, frac: usado / item.km, txt: falta > 0 ? 'faltam ' + fKm(falta) : 'passou ' + fKm(-falta) });
+  }
+  if (item.prazo > 0) {
+    const vence = somaPrazo(ultima.data, item.prazo, item.unidade), falta = difDias(h, vence);
+    partes.push({ tipo: 'data', falta, vence, frac: difDias(ultima.data, h) / Math.max(1, difDias(ultima.data, vence)),
+      txt: falta > 1 ? `faltam ${nf0.format(falta)} dias` : falta === 1 ? 'falta 1 dia' : falta === 0 ? 'vence hoje' : 'venceu há ' + plural(-falta, 'dia', 'dias') });
+  }
+  const horas = item.horas > 0 ? horasMunck(c.id, ultima.data) : null;
+  if (horas != null) {
+    const falta = item.horas - horas;
+    partes.push({ tipo: 'horas', falta, frac: horas / item.horas, txt: falta > 0 ? 'faltam ' + fH(falta) : 'passou ' + fH(-falta) });
+  }
+  if (!partes.length) return { ultima, partes, frac: null, nivel: 'sem', txt: 'Sem como medir' };
+  partes.sort((a, b) => b.frac - a.frac);
+  const frac = partes[0].frac;
+  const nivel = frac >= 1 ? 'vencida' : frac >= percentuais().breve / 100 ? 'breve' : 'ok';
+  return { ultima, partes, frac, nivel, txt: { vencida: 'Vencida', breve: 'Em breve', ok: 'Em dia' }[nivel] };
+}
+
+/* ---------- aba Preventiva ---------- */
+PADROES['f-pv'] = () => ({ unidade: 'meses' });
+const ORDEM_PREV = { vencida: 0, breve: 1, sem: 2, ok: 3 };
+const PILL_PREV = { vencida: 'bad vencido', breve: 'warn', sem: 'info', ok: 'ok' };
+/* "a cada" do item: 10.000 km ou 6 meses ou 250 h */
+function intervaloTxt(i) {
+  const dias = i.unidade === 'dias';
+  return [i.km > 0 ? fKm(i.km) : '', i.prazo > 0 ? plural(i.prazo, dias ? 'dia' : 'mês', dias ? 'dias' : 'meses') : '', i.horas > 0 ? fH(i.horas) : ''].filter(Boolean).join(' ou ');
+}
+function ultimaHTML(s) {
+  if (!s.ultima) return '<span class="sem">—</span>';
+  return esc(fmtData(s.ultima.data)) + (s.ultima.km ? `<div class="fraco">${fKm(s.ultima.km)}</div>` : '') + (s.ultima.manutencaoId ? '<div class="fraco">pela manutenção</div>' : '');
+}
+function situacaoHTML(s) { return `<span class="pill ${PILL_PREV[s.nivel]}">${esc(s.txt)}</span>${s.partes.length ? `<div class="fraco">${esc(s.partes.map(x => x.txt).join(' · '))}</div>` : ''}`; }
+const outrosDoTipo = c => (c.tipo ? todos('caminhoes').filter(x => x.id !== c.id && x.situacao !== 'fora' && x.tipo === c.tipo) : []);
+/* "Apagar? Sim/Não" com a chave própria de cada lista (a mesma chave em duas listas pergunta nas duas) */
+const simNao = (acao, id) => `<span class="conf">Apagar? <button class="lnk perigo" type="button" data-acao="${acao}" data-item="${esc(id)}">Sim, apagar</button><button class="lnk" type="button" data-acao="apagar-nao">Não</button></span>`;
+function acoesItem(id) {
+  if (UI.confirmar === 'pv:' + id) return simNao('pv-apagar-sim', id);
+  return `<button class="lnk" type="button" data-acao="pv-editar" data-item="${esc(id)}">Editar</button><button class="lnk" type="button" data-acao="pv-apagar" data-item="${esc(id)}">Apagar</button>`;
+}
+function renderPreventiva() {
+  $('#prev-horas').textContent = OPER.ok ? 'As horas de munck vêm das operações do Controle de Operação.' : 'Horas de munck só pelo Painel Deconto, com o Controle de Operação. Sem ele, valem o km e a data.';
+  // situação: todos os itens dos caminhões ativos, o mais urgente primeiro
+  const fc = $('#fp-cam').value, fs = $('#fp-sit').value;
+  const linhas = camAtivos().filter(c => !fc || c.id === fc).flatMap(c => (c.preventiva || []).map(item => ({ c, item, s: situacaoItem(c, item) })));
+  const n = { vencida: 0, breve: 0, sem: 0, ok: 0 };
+  linhas.forEach(x => { n[x.s.nivel]++; });
+  $('#prev-resumo').textContent = [n.vencida ? plural(n.vencida, 'vencida', 'vencidas') : '', n.breve ? plural(n.breve, 'vence em breve', 'vencem em breve') : '', n.sem ? nf0.format(n.sem) + ' sem a última vez' : '', n.ok ? nf0.format(n.ok) + ' em dia' : ''].filter(Boolean).join(' · ');
+  tabela('#t-prev', [['Caminhão'], ['Item'], ['A cada'], ['Última'], ['Situação']],
+    linhas.filter(x => !fs || x.s.nivel === fs).sort((a, b) => ORDEM_PREV[a.s.nivel] - ORDEM_PREV[b.s.nivel] || (b.s.frac || 0) - (a.s.frac || 0))
+      .map(({ c, item, s }) => `<tr><td>${celVeiculoCam(c, '')}</td><td class="forte">${esc(item.nome)}</td><td>${esc(intervaloTxt(item))}</td><td class="d">${ultimaHTML(s)}</td><td>${situacaoHTML(s)}</td></tr>`),
+    null, linhas.length ? 'Nenhum item com este filtro.' : 'Nenhum plano cadastrado ainda. Escolha o caminhão abaixo e cadastre os itens.');
+  // plano do caminhão escolhido
+  const sel = $('#pv-cam');
+  if (!sel.value && camAtivos().length) sel.value = camAtivos()[0].id;
+  const c = cam(sel.value), itens = c ? c.preventiva || [] : [];
+  $('#f-pv').hidden = !c;
+  tabela('#t-pv-itens', [['Item'], ['A cada'], ['Última'], ['Situação'], ['', 'n']],
+    itens.map(item => { const s = situacaoItem(c, item); return `<tr><td class="forte">${esc(item.nome)}</td><td>${esc(intervaloTxt(item))}</td><td class="d">${ultimaHTML(s)}</td><td>${situacaoHTML(s)}</td><td class="acoes">${acoesItem(item.id)}</td></tr>`; }),
+    null, c ? 'Este caminhão ainda não tem plano. Cadastre o primeiro item abaixo.' : 'Cadastre um caminhão na aba Frota.');
+  const iguais = itens.length ? outrosDoTipo(c) : [];
+  $('#pv-copiar-box').innerHTML = iguais.length ? `<button class="btn ghost small" type="button" data-acao="pv-copiar">Copiar este plano para ${iguais.length === 1 ? 'o outro caminhão' : 'os outros ' + iguais.length + ' caminhões'} do tipo ${esc(c.tipo)}</button>` : '';
+}
+async function salvarItemPlano() {
+  const f = $('#f-pv'), c = cam($('#pv-cam').value);
+  if (f.dataset.salvando) return;
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  if (!c) { msgForm(f, 'Escolha o caminhão.', 'erro'); return; }
+  const o = lerForm(f);
+  if (!o.nome) return marcarErro(f, 'nome', 'Escreva o item do plano, como Troca de óleo do motor.');
+  for (const [k, txt] of [['km', 'O km'], ['prazo', 'O tempo'], ['horas', 'As horas'], ['ultimaKm', 'O km da última vez']]) if (o[k] != null && (isNaN(o[k]) || o[k] < 0)) return marcarErro(f, k, txt + ' tem que ser só números.');
+  if (!(o.km > 0 || o.prazo > 0 || o.horas > 0)) return marcarErro(f, 'km', 'Escreva a cada quantos km, quanto tempo ou quantas horas de munck.');
+  if (o.ultimaData && o.ultimaData > hojeISO()) return marcarErro(f, 'ultimaData', 'A última vez não pode ser depois de hoje.');
+  const id = f.dataset.editando || novoId('pv'), antes = c.preventiva || [];
+  const item = { id, nome: o.nome, km: o.km || null, prazo: o.prazo || null, unidade: o.unidade === 'dias' ? 'dias' : 'meses', horas: o.horas || null, ultimaData: o.ultimaData || '', ultimaKm: o.ultimaKm || null };
+  const lista = antes.some(i => i.id === id) ? antes.map(i => (i.id === id ? item : i)) : [...antes, item];
+  f.dataset.salvando = '1';
+  try {
+    await gravar('caminhoes', Object.assign({}, c, { preventiva: lista }));
+    limparForm(f);
+    toast(`${item.nome} salvo no plano do ${mostraPlaca(c.placa)}.`);
+  } catch (e) { msgForm(f, msgErro(e), 'erro'); }
+  finally { delete f.dataset.salvando; }
+}
+function editarItemPlano(id) {
+  const c = cam($('#pv-cam').value), item = c && (c.preventiva || []).find(i => i.id === id);
+  if (!item) return;
+  const f = $('#f-pv');
+  limparForm(f);
+  preencherForm(f, item);
+  modoForm(f, id);
+  f.scrollIntoView({ block: 'start' });
+  $('#pv-nome').focus({ preventScroll: true });
+}
+async function apagarItemPlano(id) {
+  const c = cam($('#pv-cam').value);
+  UI.confirmar = null;
+  if (!c) { agendarRender(); return; }
+  try {
+    await gravar('caminhoes', Object.assign({}, c, { preventiva: (c.preventiva || []).filter(i => i.id !== id) }));
+    if ($('#f-pv').dataset.editando === id) limparForm($('#f-pv'));
+    toast('Apagado.');
+  } catch (e) { toast(msgErro(e), true); agendarRender(); }
+}
+/* copia os intervalos para os outros caminhões do mesmo tipo: item de mesmo nome muda o intervalo e
+   fica com a última vez dele; item que falta entra sem a última vez (cada caminhão tem a sua) */
+async function copiarPlano(camId) {
+  const c = cam(camId);
+  if (!c || !(c.preventiva || []).length) return 0;
+  const mesmoNome = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  const ops = outrosDoTipo(c).map(o => {
+    const lista = (o.preventiva || []).map(i => Object.assign({}, i));
+    for (const item of c.preventiva) {
+      const intervalo = { km: item.km || null, prazo: item.prazo || null, unidade: item.unidade === 'dias' ? 'dias' : 'meses', horas: item.horas || null };
+      const igual = lista.find(i => mesmoNome(i.nome, item.nome));
+      if (igual) Object.assign(igual, intervalo);
+      else lista.push(Object.assign({ id: novoId('pv'), nome: item.nome, ultimaData: '', ultimaKm: null }, intervalo));
+    }
+    return ['set', 'caminhoes', Object.assign({}, o, { preventiva: lista })];
+  });
+  if (!ops.length) return 0;
+  try { await gravarVarios(ops); toast(`Plano copiado para ${plural(ops.length, 'caminhão', 'caminhões')} do tipo ${c.tipo}.`); }
+  catch (e) { toast(msgErro(e), true); }
+  return ops.length;
+}
+
+/* ---------- itens do plano na Manutenção ---------- */
+const itensPlanoMarcados = () => $$('#man-plano input:checked').map(i => i.value);
+/* caixas dos itens do plano do caminhão escolhido; refaz quando muda o caminhão ou o plano,
+   mantendo as marcadas (ou marcando as que vierem) */
+function ajustarItensPlano(marcados) {
+  const v = $('#man-veic').value, c = v.startsWith('caminhao:') ? cam(v.split(':')[1]) : null;
+  const itens = (c && c.preventiva) || [], box = $('#man-plano');
+  const sig = JSON.stringify([v, itens.map(i => [i.id, i.nome])]);
+  if (marcados || box.dataset.sig !== sig) {
+    const marcar = new Set(marcados || itensPlanoMarcados());
+    box.innerHTML = itens.map(i => `<label class="check"><input type="checkbox" value="${esc(i.id)}"${marcar.has(i.id) ? ' checked' : ''}><span>${esc(i.nome)}</span></label>`).join('');
+    box.dataset.sig = sig;
+  }
+  $('#man-plano-box').hidden = !itens.length;
+}
+
+/* ---------- vencimentos: cursos dos motoristas e laudos dos veículos ---------- */
+ROTULOS_DOC['Laudo do munck/guindauto (ART)'] = { numero: 'Número da ART', emissao: 'Data do laudo', vencimento: 'Validade do laudo' };
+TIPOS_CURSO.forEach(t => { ROTULOS_DOC[t] = { numero: 'Número do certificado', emissao: 'Data do curso', vencimento: 'Validade' }; });
+/* o documento é de motorista (cursos) ou de veículo: o tipo mostra só os de cada um */
+function filtrarTiposDoc() {
+  const dono = $('#doc-veic').value.split(':')[0], sel = $('#doc-tipo');
+  const serve = t => t === 'Outro' || !dono || (dono === 'motorista') === TIPOS_CURSO.includes(t);
+  for (const o of sel.options) o.hidden = o.disabled = !serve(o.value); // o iPhone mostra opção escondida: desabilitada ele respeita
+  if (!serve(sel.value)) sel.value = dono === 'motorista' ? TIPOS_CURSO[0] : TIPOS_DOC[0];
+}
+/* tudo o que vence: CNH, exame e cursos dos motoristas ativos, documentos atuais dos veículos da frota */
+function vencimentos() {
+  const atuais = docsAtuais(), out = [];
+  const sitData = data => situacaoDoc({ id: '', vencimento: data }, new Set(['']));
+  for (const m of motsAtivos()) for (const [campo, nome] of [['validadeCnh', 'CNH'], ['validadeToxicologico', 'Exame toxicológico']]) {
+    if (m[campo]) out.push({ tipoDono: 'motorista', quem: m.nome, motoristaId: m.id, nome, numero: campo === 'validadeCnh' ? m.cnh || '' : '', data: m[campo], sit: sitData(m[campo]) });
+  }
+  for (const d of D.documentos.values()) {
+    // curso sem validade também entra ("Não vence"): é o único lugar onde os cursos aparecem
+    if (!atuais.has(d.id) || (!d.vencimento && d.veiculoTipo !== 'motorista')) continue;
+    const base = { nome: nomeDoc(d), numero: d.numero || '', data: d.vencimento || '', sit: situacaoDoc(d, atuais), doc: d };
+    if (d.veiculoTipo === 'motorista') { const m = mot(d.veiculoId); if (m && m.situacao !== 'desligado') out.push(Object.assign({ tipoDono: 'motorista', quem: m.nome }, base)); continue; }
+    const v = veiculoDoDoc(d);
+    if (v && v.situacao !== 'fora' && naCat(d.veiculoTipo, v)) out.push(Object.assign({ tipoDono: 'veiculo', quem: mostraPlaca(v.placa), veiculo: v }, base));
+  }
+  return out.sort((a, b) => (a.data || '9999').localeCompare(b.data || '9999'));
+}
+function renderVencimentos() {
+  const fq = $('#fv-quem').value, fs = $('#fv-sit').value, todosV = vencimentos();
+  tabela('#t-venc', [['De quem'], ['O quê'], ['Número'], ['Validade'], ['Situação'], ['Arquivo'], ['', 'n']],
+    todosV.filter(x => (!fq || x.tipoDono === fq) && (!fs || x.sit.nivel === fs)).map(x => `<tr>
+      <td>${x.veiculo ? placaHTML(x.veiculo.placa) : `<span class="forte">${esc(x.quem)}</span><div class="fraco">Motorista</div>`}</td>
+      <td class="forte">${esc(x.nome)}</td><td>${esc(x.numero)}</td><td class="d">${x.data ? esc(fmtData(x.data)) : '<span class="sem">—</span>'}</td><td><span class="pill ${x.sit.cls}">${esc(x.sit.txt)}</span></td>
+      <td>${x.doc ? celArquivo(x.doc) : '<span class="sem">—</span>'}</td>
+      <td class="acoes">${!x.doc ? `<button class="lnk" type="button" data-acao="editar" data-alvo="motoristas:${esc(x.motoristaId)}">Editar motorista</button>`
+        : UI.confirmar === 'venc:' + x.doc.id ? simNao('venc-apagar-sim', x.doc.id)
+        : `<button class="lnk" type="button" data-acao="renovar-doc" data-alvo="documentos:${esc(x.doc.id)}">Renovar</button><button class="lnk" type="button" data-acao="editar" data-alvo="documentos:${esc(x.doc.id)}">Editar</button><button class="lnk" type="button" data-acao="venc-apagar" data-item="${esc(x.doc.id)}">Apagar</button>`}</td></tr>`),
+    null, todosV.length ? 'Nada com este filtro.' : 'Nada com vencimento cadastrado ainda.');
+}
+
+/* ---------- consumo por caminhão ---------- */
+/* tanques do caminhão (de tanque cheio a tanque cheio), o último, a média dos tanques dos 90 dias
+   antes dele (sem ele), quanto pior ficou e o L/h do munck nos últimos 90 dias */
+function consumoCam(camId) {
+  const cons = consumos();
+  const ciclos = todos('abastecimentos').filter(a => a.caminhaoId === camId && cons.has(a.id)).sort((a, b) => a.km - b.km || (a.data < b.data ? -1 : 1))
+    .map(a => { const k = cons.get(a.id); return { id: a.id, data: a.data, km: k.km, litros: k.litros, kml: k.kml }; });
+  const ultimo = ciclos[ciclos.length - 1] || null;
+  const hist = ultimo ? ciclos.slice(0, -1).filter(x => x.data >= somaDias(ultimo.data, -90)) : [];
+  const media = hist.length ? soma(hist, x => x.km) / soma(hist, x => x.litros) : null;
+  const pior = media ? (media - ultimo.kml) / media : null;
+  const h = hojeISO(), desde = somaDias(h, -90), horas = horasMunck(camId, desde, h);
+  const litros = soma(todos('abastecimentos').filter(a => a.caminhaoId === camId && ehDiesel(a) && a.data > desde && a.data <= h), a => a.litros);
+  return { ciclos, ultimo, media, nHist: hist.length, pior, alerta: hist.length >= 3 && pior >= percentuais().desvio / 100 - 1e-9, lh: horas > 0 ? { litros, horas, lh: litros / horas } : null };
+}
+const pct = f => nf0.format(Math.round(Math.abs(f) * 100)) + '%';
+function renderConsumo() {
+  $('#consumo-hint').textContent = `km/l de um tanque cheio até o outro. Avisa quando o último tanque fica ${percentuais().desvio}% pior que a média dos 90 dias antes dele (com pelo menos 3 tanques).`;
+  const linhas = camAtivos().map(c => ({ c, r: consumoCam(c.id) })).filter(x => x.r.ultimo || x.r.lh);
+  tabela('#t-consumo', [['Caminhão'], ['Último tanque', 'n'], ['Média antes (90 dias)', 'n'], ['Diferença', 'n'], ['Munck (90 dias)', 'n'], ['Situação']],
+    linhas.map(({ c, r }) => `<tr>
+      <td>${celVeiculoCam(c, '')}</td>
+      <td class="n">${r.ultimo ? `${fKml(r.ultimo.kml)}<div class="fraco">${esc(fmtData(r.ultimo.data))}</div>` : '—'}</td>
+      <td class="n">${r.media ? `${fKml(r.media)}<div class="fraco">${plural(r.nHist, 'tanque', 'tanques')}</div>` : '—'}</td>
+      <td class="n">${r.pior == null ? '—' : pct(r.pior) === '0%' ? 'igual' : pct(r.pior) + (r.pior > 0 ? ' pior' : ' melhor')}</td>
+      <td class="n">${r.lh ? `${nf1.format(r.lh.lh)} L/h<div class="fraco">${fL(r.lh.litros)} em ${fH(r.lh.horas)}</div>` : '—'}</td>
+      <td>${r.alerta ? `<span class="pill bad">${pct(r.pior)} pior que a média</span>` : !r.ultimo ? '' : r.nHist < 3 ? '<span class="pill info">Poucos tanques para comparar</span>' : '<span class="pill ok">Normal</span>'}</td></tr>`),
+    null, 'Nenhum tanque cheio a tanque cheio ainda. Marque "Completou o tanque" nos abastecimentos.');
+  // gráfico: o caminhão escolhido, ou o primeiro com alerta, ou o primeiro com dois tanques
+  const sel = $('#cons-cam');
+  if (!sel.value) sel.value = (linhas.find(x => x.r.alerta) || linhas.find(x => x.r.ciclos.length > 1) || { c: {} }).c.id || '';
+  const r = sel.value ? consumoCam(sel.value) : { ciclos: [] };
+  graficoLinha($('#gr-consumo'), { pontos: r.ciclos.map(x => ({ data: x.data, v: x.kml, dica: `${fmtData(x.data)}\n${fKml(x.kml)}\n${fKm(x.km)} com ${fL(x.litros)}` })), cor: 'var(--s-comb)', titulo: 'Consumo de cada tanque', vazio: sel.value ? 'Este caminhão ainda não tem dois tanques cheios.' : 'Escolha o caminhão.' });
+}
+
+/* ---------- avisos no Painel ---------- */
+function alertasMelhorias() {
+  const out = [], h = hojeISO(), atuais = docsAtuais();
+  // cursos dos motoristas (os documentos dos veículos já avisam pelo Painel antigo)
+  for (const d of D.documentos.values()) {
+    if (d.veiculoTipo !== 'motorista' || !atuais.has(d.id) || !d.vencimento) continue;
+    const m = mot(d.veiculoId);
+    if (!m || m.situacao === 'desligado') continue;
+    const dd = difDias(h, d.vencimento), nome = nomeDoc(d) + ' de ' + m.nome;
+    if (dd < 0) out.push({ nivel: 'vencido', ordem: dd, txt: `${nome} venceu em ${fmtData(d.vencimento)}.` });
+    else if (dd <= avisosCfg().dias) out.push({ nivel: 'breve', ordem: dd, txt: `${nome} vence ${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : 'em ' + dd + ' dias'} (${fmtData(d.vencimento)}).` });
+  }
+  for (const c of camAtivos()) for (const item of c.preventiva || []) {
+    const s = situacaoItem(c, item);
+    if (s.nivel === 'vencida' || s.nivel === 'breve') out.push({ nivel: s.nivel === 'vencida' ? 'vencido' : 'breve', ordem: s.nivel === 'vencida' ? -100 * s.frac : 100 * (1 - s.frac), txt: `${item.nome} do ${mostraPlaca(c.placa)}: ${s.partes.map(x => x.txt).join(', ')}.` });
+  }
+  for (const c of camAtivos()) {
+    const r = consumoCam(c.id);
+    if (r.alerta) out.push({ nivel: 'aviso', ordem: -100 * r.pior, txt: `Consumo do ${mostraPlaca(c.placa)} no último tanque (${fmtData(r.ultimo.data)}): ${fKml(r.ultimo.kml)}, ${pct(r.pior)} pior que a média (${fKml(r.media)}).` });
+  }
+  return out;
+}
+
+/* ---------- Configurações (aba Frota) ---------- */
+function preencherConfig() {
+  const c = percentuais(), f = $('#f-config'), sig = JSON.stringify(c);
+  if (f.dataset.sig === sig || f.contains(document.activeElement)) return;
+  f.dataset.sig = sig;
+  $('#cfg-breve').value = c.breve;
+  $('#cfg-desvio').value = c.desvio;
+}
+async function salvarConfig() {
+  const breve = lerNumero($('#cfg-breve').value, true), desvio = lerNumero($('#cfg-desvio').value, true);
+  if (!(breve >= 1 && breve <= 99)) { toast('Escreva de 1 a 99 % para o “em breve” da preventiva.', true); $('#cfg-breve').focus(); return; }
+  if (!(desvio >= 1 && desvio <= 90)) { toast('Escreva de 1 a 90 % para o aviso de consumo.', true); $('#cfg-desvio').focus(); return; }
+  try {
+    await gravar('config', { id: 'percentuais', breve, desvio });
+    $('#f-config').dataset.sig = '';
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    toast(`Configurações salvas: em breve com ${breve}% do intervalo; consumo avisa com ${desvio}% pior.`);
+  } catch (e) { toast(msgErro(e), true); }
+}
+
+function renderMelhorias() {
+  if (UI.aba === 'preventiva') renderPreventiva();
+  else if (UI.aba === 'documentos') renderVencimentos();
+  else if (UI.aba === 'abastecer') renderConsumo();
+  else if (UI.aba === 'frota') preencherConfig();
+}
+function ligarMelhorias() {
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-acao]');
+    if (!b) return;
+    const acao = b.dataset.acao, id = b.dataset.item;
+    if (acao === 'pv-editar') editarItemPlano(id);
+    else if (acao === 'pv-apagar') { UI.confirmar = 'pv:' + id; render(); }
+    else if (acao === 'pv-apagar-sim') apagarItemPlano(id);
+    else if (acao === 'pv-copiar') copiarPlano($('#pv-cam').value);
+    else if (acao === 'venc-apagar') { UI.confirmar = 'venc:' + id; render(); const s = $('#t-venc [data-acao="apagar-nao"]'); if (s) s.focus(); }
+    else if (acao === 'venc-apagar-sim') apagarRegistro('documentos', id);
+    else if (acao === 'novo-curso') { const f = novoDocPara('', { tipo: TIPOS_CURSO[0] }); msgForm(f, 'Curso: escolha o motorista, o curso e a validade, e anexe o certificado.', ''); $('#doc-veic').focus({ preventScroll: true }); }
+  });
+  document.addEventListener('change', e => {
+    const id = e.target.id;
+    if (id === 'pv-cam') { limparForm($('#f-pv')); UI.confirmar = null; render(); }
+    else if (['fp-cam', 'fp-sit', 'fv-quem', 'fv-sit', 'cons-cam'].includes(id)) render();
+    else if (id === 'doc-veic') ajustarDoc();
+  });
+  document.addEventListener('submit', e => {
+    if (e.target.id === 'f-pv') { e.preventDefault(); salvarItemPlano(); }
+    else if (e.target.id === 'f-config') { e.preventDefault(); salvarConfig(); }
+  });
 }
 
 /* ====================================================================
@@ -4280,7 +4722,7 @@ function mostrarAba(aba) {
 }
 function rotear() {
   const h = (location.hash || '').replace('#', '');
-  mostrarAba(['painel', 'dia', 'abastecer', 'manutencao', 'documentos', 'relatorio', 'frota'].includes(h) ? h : 'painel');
+  mostrarAba(['painel', 'dia', 'abastecer', 'manutencao', 'preventiva', 'documentos', 'relatorio', 'frota'].includes(h) ? h : 'painel');
 }
 
 function ligarEventos() {
@@ -4423,7 +4865,7 @@ function ligarEventos() {
     e.preventDefault();
     if (e.target.id === 'f-metas') salvarMetas();
     else if (e.target.id === 'f-avisos') salvarAvisos();
-    else if (e.target.matches('form.ficha')) salvarForm(e.target);
+    else if (e.target.matches('form.ficha[data-col]')) salvarForm(e.target);
   });
 
   $('#btn-notif').addEventListener('click', async () => {
@@ -4455,7 +4897,7 @@ function montarListasFixas() {
   preencher('#cam-tipo', TIPOS_CAM.map(t => [t, t]));
   preencher('#semi-tipo', TIPOS_SEMI.map(t => [t, t]));
   preencher('#man-tipo', TIPOS_MANUT.map(t => [t, t]));
-  preencher('#doc-tipo', TIPOS_DOC.map(t => [t, t]));
+  preencher('#doc-tipo', [...TIPOS_DOC.filter(t => t !== 'Outro'), ...TIPOS_CURSO, 'Outro'].map(t => [t, t]));
   preencher('#cam-sit', Object.entries(SIT_CAM));
   $$('select[data-categorias]').forEach(sel => { sel.innerHTML = '<option value="">Sem categoria</option>' + CATEGORIAS.map(c => `<option>${esc(c)}</option>`).join(''); });
   $('#cat-global').innerHTML = '<option value="">Todas</option>' + CATEGORIAS.map(c => `<option>${esc(c)}</option>`).join('') + `<option value="${SEM_CAT}">Sem categoria</option>`;
@@ -4469,6 +4911,7 @@ function montarListasFixas() {
 async function iniciar() {
   montarListasFixas();
   ligarEventos();
+  ligarMelhorias();
   rotear();
   if (PAINEL) { iniciarServidor(); return; }
   if (window.claude && typeof window.claude.use === 'function') {
