@@ -12,7 +12,10 @@ para a fase 2.
 ## Sistemas
 
 1. **DECONTO** (`/frota/`): a frota, com km do dia, abastecimento, manutenção, documentos com
-   vencimento (e os PDFs guardados no servidor) e relatório.
+   vencimento (e os PDFs guardados no servidor) e relatório. Aba **Checklist**: o motorista faz o
+   checklist antes da operação pelo app do ponto (`/ponto/checklist`, item Não OK com foto e
+   comentário); cada Não OK vira pendência no Painel até lançar a manutenção ligada ou marcar
+   "resolvido"; o Painel avisa o caminhão com agenda hoje no Controle e sem checklist.
 2. **Controle de Operação** (`/operacao/`): o antigo Controle Munck, com agenda de operação,
    operações (cliente, destinos, valor, pago, km e horímetro), documento e seguro de cada
    caminhão, manutenção e relatório.

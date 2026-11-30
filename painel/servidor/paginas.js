@@ -181,7 +181,42 @@ const ESTILO_PONTO = `
 .comprovante { border-color: var(--ok); border-width: 2px; }
 .comprovante strong { font: 700 1.5rem/1.2 var(--display); color: var(--ok); }
 a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+/* checklist: OK / Não OK / Não se aplica como três botões grandes (rádios de verdade por baixo) */
+.ponto-wrap select, .ponto-wrap textarea { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 44px; width: 100%; }
+.ponto-wrap textarea { resize: vertical; }
+.ck-mod { font: 700 1.35rem var(--display); margin-top: 6px; }
+.ck-item { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px 12px; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.ck-item legend { font-weight: 700; padding: 0 4px; }
+.ck-item.falta { border: 2px solid var(--bad); }
+.ck-resp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ck-resp label { position: relative; flex-direction: row; align-items: center; justify-content: center; text-align: center; min-height: 48px; padding: 6px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); cursor: pointer; font-size: 0.95rem; }
+.ck-resp input { position: absolute; opacity: 0; pointer-events: none; }
+.ck-resp label:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.ck-resp .r-ok:has(input:checked) { background: var(--ok); border-color: var(--ok); color: var(--accent-ink); }
+.ck-resp .r-nok:has(input:checked) { background: var(--bad); border-color: var(--bad); color: var(--accent-ink); }
+.ck-resp .r-na:has(input:checked) { background: var(--sunk); border-color: var(--ink); }
+.ck-nok { display: flex; flex-direction: column; gap: 8px; }
+.ck-mini { width: 112px; height: 84px; object-fit: cover; border-radius: 8px; }
+.camera.traseira video { transform: none; }
 `;
+/* O que o ponto e o checklist usam igual: o local do GPS na hora, como liberar a câmera ou o local,
+   e o quadro da câmera agora, com ~1024 px no lado maior. */
+const JS_CAMERA = `function local() {
+  return new Promise(function (ok, falha) {
+    if (!navigator.geolocation) return falha({ code: 2 });
+    navigator.geolocation.getCurrentPosition(ok, falha, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  });
+}
+// como liberar a câmera ou o local, no Android (Chrome ou o app instalado) e no iPhone
+function comoLiberar(android, iphone) {
+  return ' Para liberar: no Android, toque no cadeado ao lado do endereço (no app instalado: segure o ícone › Informações do app) › Permissões › ' + android + ' › Permitir. No iPhone: Ajustes › Safari › ' + iphone + ' › Permitir. Depois tente de novo.';
+}
+function quadro(v) {
+  var k = Math.min(1, 1024 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
+  c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  return c;
+}`;
 /* App instalável (PWA): Android/Chrome oferece "Instalar app"; iPhone, "Adicionar à Tela de Início". */
 const MANIFEST_PONTO = JSON.stringify({
   id: '/ponto/', name: 'Ponto Deconto', short_name: 'Ponto', lang: 'pt-BR', description: 'Ponto pelo celular da Deconto, com foto e local.',
@@ -277,7 +312,7 @@ ${BARRA_PONTO}
     <p class="hint" id="ultimo"></p>
     <section class="bloco" id="aviso" hidden>
       <h2>Aviso de privacidade</h2>
-      <p>Ao registrar o ponto, este celular manda para o RH da Deconto uma foto sua e o local daquele momento. Nada é enviado fora do registro, e o RH usa só para conferir o ponto (LGPD).</p>
+      <p>Ao registrar o ponto, este celular manda para o RH da Deconto uma foto sua e o local daquele momento. No checklist do caminhão, manda para o escritório (DECONTO) as fotos dos itens Não OK e o local daquele momento. Nada é enviado fora disso, e a Deconto usa só para conferir o ponto e o checklist (LGPD).</p>
       <div><button class="btn" type="button" id="entendi">Entendi</button></div>
     </section>
     <button class="btn bater entrada" type="button" id="bater" hidden>Registrar entrada</button>
@@ -291,6 +326,7 @@ ${BARRA_PONTO}
       <p id="comp-det"></p>
     </section>
     <p class="hint">Ao tocar no botão, a câmera da frente abre para a foto e o celular pega o local na hora.</p>
+    <div><a class="btn sec" href="/ponto/checklist" id="ir-checklist">Checklist do caminhão</a></div>
   </div>
   <div><button class="btn sec" type="button" id="sair">Sair deste celular</button></div>
 </main>
@@ -312,16 +348,7 @@ function mostrar() {
   $('ultimo').textContent = P.ultimo ? 'Último registro: ' + NOME_TIPO[P.ultimo.tipo] + ' em ' + dataBR(P.ultimo.data) + ' às ' + P.ultimo.hora + '.' : 'Nenhum registro ainda.';
 }
 function msg(t, erro) { $('msg').textContent = t; $('msg').className = 'msg' + (erro ? ' erro' : ''); }
-function local() {
-  return new Promise(function (ok, falha) {
-    if (!navigator.geolocation) return falha({ code: 2 });
-    navigator.geolocation.getCurrentPosition(ok, falha, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
-  });
-}
-// como liberar a câmera ou o local, no Android (Chrome ou o app instalado) e no iPhone
-function comoLiberar(android, iphone) {
-  return ' Para liberar: no Android, toque no cadeado ao lado do endereço (no app instalado: segure o ícone › Informações do app) › Permissões › ' + android + ' › Permitir. No iPhone: Ajustes › Safari › ' + iphone + ' › Permitir. Depois tente de novo.';
-}
+${JS_CAMERA}
 var fluxo = null; // a câmera aberta
 function fecharCamera() {
   if (fluxo) fluxo.getTracks().forEach(function (t) { t.stop(); });
@@ -362,10 +389,7 @@ $('bater').addEventListener('click', async function () {
 $('video').addEventListener('loadeddata', function () { $('tirar').disabled = false; });
 $('cancelar').addEventListener('click', fecharCamera);
 $('tirar').addEventListener('click', async function () {
-  // a foto: o quadro da câmera agora, com ~1024 px no lado maior, em JPEG
-  var v = $('video'), k = Math.min(1, 1024 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
-  c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
-  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  var c = quadro($('video')); // a foto, em JPEG logo abaixo
   fecharCamera();
   $('bater').disabled = true;
   try {
@@ -431,4 +455,164 @@ setInterval(tic, 1000);
 `;
 }
 
-module.exports = { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, MANIFEST_PONTO, SW_PONTO };
+/* Checklist antes da operação (/ponto/checklist): o motorista escolhe o caminhão e responde cada item.
+   Não OK pede comentário e a foto da câmera de trás, ao vivo; o km (e o horímetro, se munck) e o local
+   vão juntos. O id do envio é sorteado aqui: mandar de novo (resposta perdida) não repete o checklist. */
+function paginaChecklist(estado) {
+  const dados = JSON.stringify(estado).replace(/</g, '\\u003c');
+  return cabecaPonto('Ponto Deconto · Checklist') + `<body>
+${BARRA_PONTO}
+<main class="wrap ponto-wrap">
+  <div><p class="hint"><a href="/ponto/">← Voltar ao ponto</a></p><h1 class="h1">Checklist do caminhão</h1>
+    <p class="hint">Antes de sair, confira cada item. Não OK precisa de foto e de comentário, e vai para a manutenção. Ao enviar, o celular manda também o local daquele momento.</p></div>
+  <form class="bloco" id="f-ck" novalidate>
+    <label>Caminhão <select id="ck-cam"><option value="">Escolha o caminhão</option></select></label>
+    <div id="ck-itens" style="display:contents"></div>
+    <div id="ck-resto" hidden style="display:contents">
+      <label>Km atual do caminhão <input id="ck-km" inputmode="numeric" autocomplete="off"></label>
+      <label id="ck-hor-box" hidden>Horímetro do munck <input id="ck-hor" inputmode="decimal" autocomplete="off"></label>
+      <button class="btn" id="ck-enviar" type="submit">Enviar o checklist</button>
+    </div>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+  </form>
+  <section class="bloco camera traseira" id="camera" hidden aria-label="Câmera">
+    <video id="video" autoplay playsinline muted></video>
+    <div class="botoes"><button class="btn" type="button" id="tirar" disabled>Tirar foto</button><button class="btn sec" type="button" id="cancelar">Cancelar</button></div>
+  </section>
+  <section class="bloco comprovante" id="comprovante" hidden aria-live="polite">
+    <strong id="comp-tipo"></strong>
+    <p id="comp-det"></p>
+    <div class="botoes"><a class="btn" href="/ponto/">Voltar ao ponto</a><a class="btn sec" href="/ponto/checklist">Outro checklist</a></div>
+  </section>
+</main>
+<script>
+var C = ${dados};
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var dataBR = function (s) { return s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4); };
+var ID = ''; // um por caminhão escolhido: o envio de outro caminhão não cai no "já recebido" do primeiro
+var novoID = function () { ID = 'ck-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), function (b) { return (b % 36).toString(36); }).join(''); };
+var fotos = {}; // item → foto em base64
+${JS_CAMERA}
+function msg(t, erro) { $('msg').textContent = t; $('msg').className = 'msg' + (erro ? ' erro' : ''); }
+var RESP = [['ok', 'OK'], ['nok', 'Não OK'], ['na', 'Não se aplica']];
+function itemHTML(m, i) {
+  var k = m.id + ':' + i.id;
+  return '<fieldset class="ck-item" data-k="' + esc(k) + '"><legend>' + esc(i.texto) + '</legend><div class="ck-resp">'
+    + RESP.map(function (r) { return '<label class="r-' + r[0] + '"><input type="radio" name="r-' + esc(k) + '" value="' + r[0] + '">' + r[1] + '</label>'; }).join('')
+    + '</div><div class="ck-nok" hidden><label>O que está errado <textarea class="ck-com" rows="2" maxlength="500"></textarea></label>'
+    + '<div class="botoes"><button class="btn sec ck-foto" type="button">Tirar foto</button><img class="ck-mini" alt="Foto do item" hidden></div><p class="msg erro ck-msg" role="status"></p></div></fieldset>';
+}
+function caminhao() { return C.caminhoes.find(function (c) { return c.id === $('ck-cam').value; }); }
+function montar() {
+  fecharCamera();
+  fotos = {};
+  novoID();
+  msg('');
+  var cam = caminhao(), mods = cam ? C.modelos.filter(function (m) { return cam.modelos.indexOf(m.id) >= 0; }) : [];
+  $('ck-itens').innerHTML = cam && !mods.length ? '<p class="msg erro">Este caminhão está sem checklist. Fale com o escritório.</p>'
+    : mods.map(function (m) { return '<h2 class="ck-mod">' + esc(m.nome) + '</h2>' + m.itens.map(function (i) { return itemHTML(m, i); }).join(''); }).join('');
+  $('ck-resto').hidden = !mods.length;
+  $('ck-hor-box').hidden = !mods.some(function (m) { return m.id === 'munck'; });
+}
+$('ck-cam').innerHTML += C.caminhoes.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.rotulo) + '</option>'; }).join('');
+$('ck-cam').value = C.sugerido || '';
+$('ck-cam').addEventListener('change', montar);
+$('ck-itens').addEventListener('change', function (e) {
+  var item = e.target.closest('.ck-item');
+  if (!item || e.target.type !== 'radio') return;
+  item.classList.remove('falta');
+  item.querySelector('.ck-nok').hidden = e.target.value !== 'nok';
+  if (e.target.value !== 'nok' && $('camera').closest('.ck-item') === item) fecharCamera();
+});
+// a foto do item: sempre ao vivo, da câmera de trás; não há como escolher uma da galeria
+var fluxo = null, itemFoto = null;
+function fecharCamera() {
+  if (fluxo) fluxo.getTracks().forEach(function (t) { t.stop(); });
+  fluxo = null;
+  $('video').srcObject = null;
+  $('camera').hidden = true;
+  $('f-ck').after($('camera')); // fora dos itens: trocar de caminhão refaz os itens
+}
+$('ck-itens').addEventListener('click', async function (e) {
+  var b = e.target.closest('.ck-foto');
+  if (!b) return;
+  var item = b.closest('.ck-item'), m = item.querySelector('.ck-msg');
+  m.textContent = '';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { m.textContent = 'Este navegador não abre a câmera. Use o Chrome (Android) ou o Safari (iPhone).'; return; }
+  fecharCamera();
+  b.disabled = true;
+  try { fluxo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false }); }
+  catch (er) {
+    m.textContent = er && (er.name === 'NotAllowedError' || er.name === 'SecurityError')
+      ? 'Sem a câmera não dá para tirar a foto do item: a câmera não foi liberada para o app do ponto.' + comoLiberar('Câmera', 'Câmera')
+      : 'Não consegui abrir a câmera deste celular. Feche outros apps que usam a câmera e tente de novo.';
+    return;
+  } finally { b.disabled = false; }
+  itemFoto = item;
+  $('tirar').disabled = true;
+  item.querySelector('.ck-nok').appendChild($('camera'));
+  $('video').srcObject = fluxo;
+  $('camera').hidden = false;
+  $('camera').scrollIntoView({ block: 'center' });
+});
+$('video').addEventListener('loadeddata', function () { $('tirar').disabled = false; });
+$('cancelar').addEventListener('click', fecharCamera);
+$('tirar').addEventListener('click', function () {
+  var url = quadro($('video')).toDataURL('image/jpeg', 0.8), item = itemFoto;
+  fecharCamera();
+  if (!item || url.length < 30) return;
+  fotos[item.dataset.k] = url.split(',')[1];
+  var img = item.querySelector('.ck-mini');
+  img.src = url; img.hidden = false;
+  item.querySelector('.ck-foto').textContent = 'Tirar outra foto';
+  item.classList.remove('falta');
+});
+$('f-ck').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  var cam = caminhao(), itens = [], falta = null;
+  if (!cam) { msg('Escolha o caminhão.', true); return; }
+  document.querySelectorAll('.ck-item').forEach(function (el) {
+    var r = el.querySelector('input:checked'), k = el.dataset.k, p = k.indexOf(':'), nome = el.querySelector('legend').textContent;
+    var x = { modelo: k.slice(0, p), id: k.slice(p + 1), resp: r ? r.value : '' };
+    if (x.resp === 'nok') { x.comentario = el.querySelector('.ck-com').value.trim(); x.foto = fotos[k]; }
+    var erro = !r ? 'Falta responder "' + nome + '".' : x.resp === 'nok' && !x.comentario ? '"' + nome + '" está Não OK: escreva o que está errado.' : x.resp === 'nok' && !x.foto ? '"' + nome + '" está Não OK: tire a foto.' : '';
+    if (erro && !falta) falta = [el, erro];
+    itens.push(x);
+  });
+  if (falta) { falta[0].classList.add('falta'); falta[0].scrollIntoView({ block: 'center' }); msg(falta[1], true); return; }
+  var km = $('ck-km').value.replace(/\\D/g, ''), hor = $('ck-hor').value.trim().replace(',', '.');
+  if (!km) { msg('Escreva o km atual do caminhão.', true); $('ck-km').focus(); return; }
+  if (!$('ck-hor-box').hidden && !hor) { msg('Escreva o horímetro do munck.', true); $('ck-hor').focus(); return; }
+  $('ck-enviar').disabled = true;
+  var r, d;
+  try {
+    msg('Pegando o local…');
+    var pos;
+    try { pos = await local(); } catch (er) {
+      msg(er && er.code === 1 ? 'Sem a localização o checklist não é enviado: o local não foi liberado para o app do ponto.' + comoLiberar('Local', 'Localização') : 'Sem a localização o checklist não é enviado, e não consegui pegar o local. Ligue o GPS (Localização), vá para um lugar aberto e tente de novo.', true);
+      return;
+    }
+    msg('Enviando…');
+    try {
+      r = await fetch('/ponto/checklist', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: ID, caminhaoId: cam.id, km: Number(km), horimetro: $('ck-hor-box').hidden ? undefined : hor, lat: pos.coords.latitude, lon: pos.coords.longitude, precisao: Math.round(pos.coords.accuracy || 0), itens: itens }) });
+      d = await r.json().catch(function () { return {}; });
+    } catch (er) { msg('Não deu para confirmar se o checklist chegou (sem internet?). Toque em Enviar de novo: ele não fica repetido.', true); return; }
+  } finally { $('ck-enviar').disabled = false; }
+  if (r.status === 401 || r.status === 403) { location.replace('/ponto/'); return; } // saiu deste celular ou tem de trocar a senha
+  if (!r.ok) { msg(d.erro || 'O checklist não foi enviado. Tente de novo.', true); return; }
+  $('f-ck').hidden = true;
+  $('comp-tipo').textContent = 'Checklist enviado';
+  $('comp-det').textContent = d.placa + ' · ' + dataBR(d.data) + ' às ' + d.hora + ' · ' + (d.pendencias ? (d.pendencias === 1 ? '1 item Não OK foi para a manutenção.' : d.pendencias + ' itens Não OK foram para a manutenção.') : 'tudo certo.');
+  $('comprovante').hidden = false;
+  window.scrollTo(0, 0);
+});
+montar();
+</script>
+</body>
+</html>
+`;
+}
+
+module.exports = { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, paginaChecklist, MANIFEST_PONTO, SW_PONTO };

@@ -39,6 +39,7 @@ done
 for f in financeiro.js publico/financeiro.html; do
   [ -f "$f" ] || erro "Falta o arquivo $f nesta pasta ($PASTA)."
 done
+[ -f checklist.js ] || erro "Falta o arquivo checklist.js nesta pasta ($PASTA)."
 
 # Primeira instalação = ainda não existe o usuário admin.
 PRIMEIRA=0

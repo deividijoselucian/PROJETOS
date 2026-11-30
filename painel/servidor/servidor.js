@@ -12,8 +12,9 @@ const path = require('path');
 const crypto = require('crypto');
 const SISTEMAS = require('./sistemas');
 const { criarBanco, criarArquivos, importarCarga, lerJSON, gravarJSON, TIPOS_ARQ, LIMITE_ARQ } = require('./banco');
-const { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, MANIFEST_PONTO, SW_PONTO } = require('./paginas');
+const { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, paginaChecklist, MANIFEST_PONTO, SW_PONTO } = require('./paginas');
 const backup = require('./backup');
+const checklist = require('./checklist');
 
 const PASTA = __dirname;
 lerEnv(path.join(PASTA, '.env'));
@@ -314,7 +315,8 @@ async function rotaPonto(req, res, rota, metodo) {
   if (metodo === 'GET' && Object.hasOwn(ARQS_PONTO, qual)) return enviar(res, 200, ARQS_PONTO[qual][0], ARQS_PONTO[qual][1]);
   const ses = sessaoPonto(req);
   if (qual === '' && metodo === 'GET') return html(res, 200, ses ? paginaPonto(Object.assign(estadoPonto(ses.f), { trocar: !!ses.acesso.trocar })) : paginaPontoEntrar());
-  const acao = metodo === 'POST' && ['entrar', 'senha', 'sair', 'registrar'].includes(qual) ? qual : null;
+  if (qual === 'checklist' && metodo === 'GET') return ses && !ses.acesso.trocar && bancos.frota ? html(res, 200, paginaChecklist(checklist.estadoChecklist(dadosChecklist(), ses.f))) : redirecionar(res, '/ponto/');
+  const acao = metodo === 'POST' && ['entrar', 'senha', 'sair', 'registrar', 'checklist'].includes(qual) ? qual : null;
   if (!acao) {
     req.resume();
     // o link pessoal da fase 1 (/ponto/<token>) não vale mais: manda usar o app
@@ -367,6 +369,7 @@ async function rotaPonto(req, res, rota, metodo) {
     return json(res, 200, { ok: true });
   }
   if (ses.acesso.trocar) { req.resume(); return json(res, 403, { erro: 'Troque a senha antes de bater o ponto.' }); }
+  if (acao === 'checklist') return enviarChecklist(req, res, ses.f);
   const f = ses.f;
   const tipoFoto = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
   const lat = numeroAte(req.headers['x-lat'], 90), lon = numeroAte(req.headers['x-lon'], 180), precisao = numeroAte(req.headers['x-precisao'], 1e7);
@@ -391,6 +394,50 @@ async function rotaPonto(req, res, rota, metodo) {
   if (!(await gravou(bancos.rh))) { arquivosDe.rh.apagarDeVez(foto.id); return json(res, 500, NAO_GRAVOU); }
   avisar('rh', op);
   return json(res, 200, { ok: true, tipo, data, hora, nome: f.nome, proximo: tipo === 'entrada' ? 'saida' : 'entrada' });
+}
+
+/* ---------- Checklist antes da operação (app do ponto → DECONTO) ----------
+   O motorista manda pelo app do ponto (sessão do ponto); o servidor grava em nome dele, com a hora daqui,
+   nas coleções checklists e pendencias do DECONTO (só o servidor grava). As fotos são arquivos do DECONTO.
+   A tela dele só leva os caminhões ativos e os modelos (checklist.estadoChecklist). */
+const LIMITE_CHECKLIST = 12 * 1024 * 1024; // o corpo inteiro, com as fotos em base64
+const CHECKLISTS_POR_DIA = 10; // um celular perdido não enche o disco com fotos
+const dadosChecklist = () => ({ caminhoes: bancos.frota.lista('caminhoes'), motoristas: bancos.frota.lista('motoristas'), config: bancos.frota.pegar('config', 'checklist'), caminhoesControle: bancos.operacao ? bancos.operacao.lista('caminhoes') : [] });
+const comprovanteChecklist = c => ({ ok: true, id: c.id, placa: c.placa, data: c.data, hora: c.hora, pendencias: c.itens.filter(i => i.resp === 'nok').length });
+async function enviarChecklist(req, res, f) {
+  if (!bancos.frota) { req.resume(); return json(res, 404, { erro: 'Não encontrado.' }); }
+  const corpo = (await lerJSONCorpo(req, LIMITE_CHECKLIST).catch(e => { if (e && e.status === 413) return 413; throw e; })) || {};
+  if (corpo === 413) return json(res, 413, { erro: 'As fotos passam do limite de 12 MB. Tire as fotos de novo e envie.' });
+  // a resposta se perdeu e o celular mandou de novo: o mesmo comprovante, sem gravar outra vez
+  const ja = bancos.frota.pegar('checklists', String(corpo.id || ''));
+  if (ja) return ja.funcionarioId === f.id ? json(res, 200, comprovanteChecklist(ja)) : json(res, 409, { erro: 'Envio inválido. Abra o checklist de novo.' });
+  const est = checklist.estadoChecklist(dadosChecklist(), f), cam = est.caminhoes.find(c => c.id === corpo.caminhaoId);
+  if (!cam) return json(res, 404, { erro: 'Esse caminhão não está mais na frota. Abra o checklist de novo.' });
+  const modelos = est.modelos.filter(m => cam.modelos.includes(m.id));
+  if (!modelos.length) return json(res, 400, { erro: 'Esse caminhão está sem checklist. Fale com o escritório.' });
+  const lido = checklist.lerEnvio(corpo, modelos, { FOTO_OK, LIMITE_FOTO });
+  if (lido.erro) return json(res, lido.status, { erro: lido.erro });
+  // daqui até aplicar não há await: dois envios iguais ao mesmo tempo não viram dois
+  const agora = new Date(), { data, hora } = noFuso(agora), em = agora.toISOString();
+  if (bancos.frota.lista('checklists').filter(x => x.funcionarioId === f.id && x.data === data).length >= CHECKLISTS_POR_DIA) return json(res, 429, { erro: 'Hoje já são muitos checklists pelo celular. Fale com o escritório.' });
+  const placa = checklist.normPlaca(bancos.frota.pegar('caminhoes', cam.id).placa);
+  const quem = { funcionarioId: f.id, motorista: f.nome, motoristaId: checklist.ligarMotorista(f, bancos.frota.lista('motoristas')) };
+  const fotos = [];
+  const itens = lido.itens.map(it => {
+    const x = { modelo: it.modelo, id: it.id, texto: it.texto, resp: it.resp };
+    if (it.buf) {
+      x.comentario = it.comentario;
+      x.foto = arquivosDe.frota.guardar(it.buf, { nome: `checklist-${placa}-${data}-${it.id}.${it.tipo === 'image/png' ? 'png' : 'jpg'}`, tipo: it.tipo });
+      fotos.push(x.foto.id);
+    }
+    return x;
+  });
+  const reg = Object.assign({ id: lido.id, caminhaoId: cam.id, placa, data, hora, em }, quem, { lat: lido.lat, lon: lido.lon, precisao: lido.precisao, km: lido.km, horimetro: lido.horimetro, modelos: modelos.map(m => m.id), itens, origem: 'celular' });
+  const pendencias = itens.filter(x => x.foto).map(x => Object.assign({ id: 'pd-' + crypto.randomBytes(12).toString('hex'), checklistId: reg.id, caminhaoId: cam.id, placa, modelo: x.modelo, itemId: x.id, item: x.texto, comentario: x.comentario, foto: x.foto, data, hora, em }, quem));
+  const ops = bancos.frota.aplicarLote([{ tipo: 'set', col: 'checklists', obj: reg }, ...pendencias.map(p => ({ tipo: 'set', col: 'pendencias', obj: p }))]);
+  if (!ops || !(await gravou(bancos.frota))) { fotos.forEach(id => arquivosDe.frota.apagarDeVez(id)); return json(res, 500, NAO_GRAVOU); }
+  avisar('frota', { tipo: 'lote', ops });
+  return json(res, 200, comprovanteChecklist(reg));
 }
 
 /* ---------- rotas ---------- */
@@ -497,10 +544,25 @@ async function rotear(req, res) {
     return json(res, 200, { ok: true, ponto: r.ponto });
   }
 
+  // pendência do checklist: o que o motorista mandou não muda; "resolvido" (sem manutenção) leva o porquê, quem e quando
+  if (sis.id === 'frota' && metodo === 'POST' && resto[0] === 'pendencias' && resto[2] === 'resolver' && resto.length === 3) {
+    const p = banco.pegar('pendencias', decodeURIComponent(resto[1]));
+    if (!p) { req.resume(); return json(res, 404, { erro: 'Pendência não encontrada.' }); }
+    const obs = String(((await lerJSONCorpo(req, 10000)) || {}).obs || '').trim().slice(0, 500);
+    if (!obs) return json(res, 400, { erro: 'Escreva o que foi feito (a observação).' });
+    if (p.resolvida) return json(res, 409, { erro: 'Essa pendência já foi resolvida.' });
+    const novo = Object.assign({}, p, { resolvida: { obs, por: u.usuario, em: new Date().toISOString() } });
+    const op = banco.aplicar({ tipo: 'set', col: 'pendencias', obj: novo });
+    if (!(await gravou(banco))) return json(res, 500, NAO_GRAVOU);
+    avisar(sis.id, op);
+    return json(res, 200, { ok: true, pendencia: novo });
+  }
+
   if (resto[0] === 'backup' && resto.length === 1 && metodo === 'GET') return backup.mandar(res, SEGURANCA, fonteBackup(sis));
   if (resto[0] === 'dados' && resto.length === 1 && metodo === 'GET') {
     const d = banco.todos();
     if (sis.id === 'rh') d.acessos = Object.keys(senhasPonto).map(id => ({ id, trocar: !!senhasPonto[id].trocar })); // sem hash nem sal
+    if (sis.id === 'frota' && !d.config.some(x => x.id === 'checklist')) d.config.push(checklist.MODELOS_PADRAO); // até o dono salvar o dele
     return json(res, 200, d);
   }
   if (resto[0] === 'dados' && resto.length === 3) {
