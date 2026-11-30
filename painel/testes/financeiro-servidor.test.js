@@ -388,3 +388,28 @@ test('multa paga pela empresa vira conta a pagar até ser paga; do motorista, ca
   assert.deepStrictEqual([sd.pagoEm, sd.valorPago], ['2026-11-25', 195.23]);
   assert.strictEqual(mexeNoFinanceiro('frota', { tipo: 'set', col: 'multas' }), true, 'gravar multa avisa o Financeiro');
 });
+
+test('sinistro: franquia a pagar e valor a receber, pagos e recebidos pelas datas do próprio sinistro', () => {
+  const sin = (id, extra) => Object.assign({ id, data: '2026-11-02', veiculoTipo: 'caminhao', veiculoId: 'cam-1', tipo: 'colisao', terceiro: 'Terceiro Exemplo', seguro: true, franquia: 2500.5, valorReceber: 1800.25, situacao: 'aberto' }, extra);
+  const r = calc({ frota: {
+    caminhoes: [{ id: 'cam-1', placa: 'ABC1D23', empresa: D }], semirreboques: [{ id: 'sr-1', placa: 'SRB1A11', empresa: M }],
+    sinistros: [
+      sin('si-1'),
+      sin('si-datas', { veiculoTipo: 'semirreboque', veiculoId: 'sr-1', franquiaVence: '2026-11-27', previsaoReceber: '2026-11-20', franquiaPagaEm: '2026-11-18', recebidoEm: '2026-11-19' }),
+      sin('si-sem-valor', { franquia: null, valorReceber: 0 }),
+      sin('si-sem-data', { data: '' }),
+    ],
+  } });
+  assert.deepStrictEqual(r.contas.map(c => c.id).sort(), ['auto:frota:sinistros:si-1:franquia', 'auto:frota:sinistros:si-1:receber', 'auto:frota:sinistros:si-datas:franquia', 'auto:frota:sinistros:si-datas:receber']);
+  const f = por(r, 'auto:frota:sinistros:si-1:franquia');
+  assert.deepStrictEqual([f.tipo, f.valor, f.situacao, f.vencimento, f.empresa, f.categoria, f.prazo, f.descricao],
+    ['pagar', 2500.5, 'aberta', '2026-11-02', D, 'Sinistros', 'vencida', 'Sinistro · franquia · ABC1D23'], 'sem vencimento da franquia: a data do sinistro');
+  assert.deepStrictEqual(f.origem, { sistema: 'frota', col: 'sinistros', id: 'si-1:franquia', link: '/frota/#sinistros' });
+  const rc = por(r, 'auto:frota:sinistros:si-1:receber');
+  assert.deepStrictEqual([rc.tipo, rc.valor, rc.situacao, rc.vencimento, rc.empresa, rc.categoria, rc.pessoa, rc.descricao],
+    ['receber', 1800.25, 'aberta', '2026-12-02', D, 'Sinistros', 'Terceiro Exemplo', 'Sinistro · a receber · ABC1D23'], 'sem previsão: 30 dias depois do sinistro');
+  const fd = por(r, 'auto:frota:sinistros:si-datas:franquia'), rd = por(r, 'auto:frota:sinistros:si-datas:receber');
+  assert.deepStrictEqual([fd.empresa, fd.vencimento, fd.situacao, fd.pagoEm, fd.valorPago], [M, '2026-11-27', 'paga', '2026-11-18', 2500.5]);
+  assert.deepStrictEqual([rd.vencimento, rd.situacao, rd.pagoEm, rd.valorPago], ['2026-11-20', 'paga', '2026-11-19', 1800.25]);
+  assert.strictEqual(mexeNoFinanceiro('frota', { tipo: 'set', col: 'sinistros' }), true, 'gravar sinistro avisa o Financeiro');
+});
