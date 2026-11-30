@@ -21,6 +21,7 @@ const SENHA = 'senhaTeste1';
 fs.mkdirSync(PUBLICO, { recursive: true });
 fs.copyFileSync(path.join(RAIZ, 'sistema-carlise', 'frota.html'), path.join(PUBLICO, 'frota.html'));
 fs.copyFileSync(path.join(RAIZ, 'munck', 'munck.html'), path.join(PUBLICO, 'operacao.html'));
+fs.copyFileSync(path.join(RAIZ, 'relatorios', 'relatorios.html'), path.join(PUBLICO, 'relatorios.html'));
 
 let proc = null, navegador = null, testeAtual = '';
 const errosDePagina = [], abertos = [];
@@ -121,4 +122,141 @@ teste('DECONTO: "Preencher empresa pelos proprietários" usa a observação e n�
 
   await p.click('[data-acao="preencher-empresas"]');
   await esperarToast(p, 'Nenhum veículo');
+});
+
+// ---------- Relatórios: o caso montado à mão (outubro de 2026; setembro é o mês anterior) ----------
+/* Conta feita à mão, por empresa, em outubro:
+   Alfa: km 600 + 300 = 900; diesel 200 + 120 = 320 L; combustível 1200 + 100 (Arla) + 720 = 2020; manutenção 300;
+         km/L 600 ÷ 200 = 3,00 (do tanque cheio de 30/09 ao de 06/10); custo (2020 + 300) ÷ 900 = 2,58;
+         operações 2, faturado 3000, a receber 1000, horas 4 + 2,5; resultado 3000 − 2020 − 300 = 680; manutenção no Controle 400 (à parte).
+   Beta: km 500; 250 L; combustível 1500; manutenção 200 (do semirreboque); km/L 500 ÷ 250 = 2,00 (nunca marcou tanque cheio);
+         custo 1700 ÷ 500 = 3,40; operação 1 (pela placa), faturado 1500, a receber 1500; resultado 1500 − 1500 − 200 = −200.
+   Sem empresa: manutenção 100; operações 2 (uma de caminhão apagado, sem valor), faturado 500, horas 1; resultado 400.
+   Todas: km 1400; 570 L; combustível 3520; preço do litro 3420 ÷ 570 = 6,00; km/L 3,00; manutenção 600; custo 4120 ÷ 1400 = 2,94;
+          operações 5; faturado 5000; a receber 2500; horas 7,5; resultado 880. Setembro: 1000 km e faturado 999. */
+const MES = '2026-10';
+const brl = n => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n).replace(/\s/g, ' ');
+const limpo = s => String(s).replace(/\s/g, ' ').trim();
+const kpi = async (p, k) => limpo(await p.$eval(`#kpis [data-k="${k}"] .kpi-val`, el => el.textContent));
+const kpiSub = async (p, k) => limpo(await p.$eval(`#kpis [data-k="${k}"] .kpi-sub`, el => el.textContent));
+const celula = async (p, sel, c) => limpo(await p.$eval(`${sel} td[data-c="${c}"]`, el => el.textContent));
+async function semear(ctx) {
+  const cam = (id, placa, empresa, extra) => ['caminhoes', Object.assign({ id, placa, tipo: 'Truck', situacao: 'rodando', empresa, criadoEm: CRIADO }, extra)];
+  const dia = (id, caminhaoId, data, kmInicial, kmFinal) => ['dias', { id, caminhaoId, data, kmInicial, kmFinal, motoristaId: '' }];
+  const ab = (id, caminhaoId, data, litros, valor, extra) => ['abastecimentos', Object.assign({ id, caminhaoId, data, litros, valor, combustivel: 'Diesel S10' }, extra)];
+  await lote(ctx, 'frota', [
+    cam('cam-a1', 'AAA1A11', 'Alfa Transportes', { apelido: 'Grande 1' }), cam('cam-a2', 'AAA2A22', 'Alfa Transportes'),
+    cam('cam-b1', 'BBB1B11', 'Beta Serviços'), cam('cam-s1', 'SSS1S11', ''),
+    ['semirreboques', { id: 'semi-1', placa: 'RRR1R11', tipo: 'Graneleiro', situacao: 'rodando', empresa: '  beta  serviços ', criadoEm: CRIADO }],
+    ['semirreboques', { id: 'semi-2', placa: 'RRR2R22', tipo: 'Graneleiro', situacao: 'rodando', empresa: 'Ômega <S&A>', criadoEm: CRIADO }],
+    dia('d1', 'cam-a1', '2026-10-05', 10000, 10400), dia('d2', 'cam-a1', '2026-10-06', 10400, 10600), dia('d3', 'cam-a2', '2026-10-07', 5000, 5300),
+    dia('d4', 'cam-b1', '2026-10-08', 20000, 20500), dia('d5', 'cam-a1', '2026-09-30', 9000, 10000), dia('d6', 'cam-s1', '2026-06-10', 7000, 7000),
+    ab('ab1', 'cam-a1', '2026-09-30', 100, 600, { km: 10000, tanqueCheio: true }), ab('ab2', 'cam-a1', '2026-10-06', 200, 1200, { km: 10600, tanqueCheio: true }),
+    ab('ab3', 'cam-a1', '2026-10-06', 20, 100, { combustivel: 'Arla 32' }), ab('ab4', 'cam-a2', '2026-10-07', 120, 720), ab('ab5', 'cam-b1', '2026-10-08', 250, 1500),
+    ['manutencoes', { id: 'm1', veiculoTipo: 'caminhao', veiculoId: 'cam-a1', data: '2026-10-10', tipo: 'Revisão', servico: 100, valor: 300, pecas: [{ origem: 'comprada', nome: 'Filtro', qtd: 1, valor: 200 }] }],
+    ['manutencoes', { id: 'm2', veiculoTipo: 'semirreboque', veiculoId: 'semi-1', data: '2026-10-11', tipo: 'Freios', valor: 200 }],
+    ['manutencoes', { id: 'm3', veiculoTipo: 'caminhao', veiculoId: 'cam-s1', data: '2026-10-12', tipo: 'Pneu', valor: 100 }],
+  ]);
+  const op = (id, caminhaoId, data, valor, pago, extra) => ['km', Object.assign({ id, caminhaoId, data, valor, pago, cliente: 'Cliente Teste', kmInicial: 0, kmFinal: 50 }, extra)];
+  await lote(ctx, 'operacao', [
+    ['caminhoes', { id: 'cam-a1', placa: 'QQQ0Q00', situacao: 'ativo' }],
+    ['caminhoes', { id: 'op-x', placa: 'BBB-1B11', situacao: 'ativo' }],
+    ['caminhoes', { id: 'op-z', placa: 'ZZZ9Z99', situacao: 'ativo' }],
+    op('o1', 'cam-a1', '2026-10-05', 2000, true, { horimetroInicial: 10, horimetroFinal: 14 }),
+    op('o2', 'cam-a1', '2026-10-06', 1000, false, { horimetroInicial: 14, horimetroFinal: 16.5 }),
+    op('o3', 'op-x', '2026-10-08', 1500, false), op('o4', 'op-z', '2026-10-09', 500, true, { horimetroInicial: 0, horimetroFinal: 1 }),
+    op('o5', 'op-x', '2026-09-20', 999, false), op('o6', 'cam-apagado', '2026-10-20', null, false),
+    ['manutencoes', { id: 'mc1', caminhaoId: 'cam-a1', data: '2026-10-15', tipo: 'Munck', valor: 400 }],
+  ]);
+}
+async function relatorio(ctx, mes = MES) {
+  const p = await abrir(ctx, '/relatorios/');
+  await p.waitForSelector('#kpis [data-k="km"]', { timeout: 15000 });
+  await p.selectOption('#f-mes', mes);
+  return p;
+}
+
+teste('Relatórios: os índices do mês batem com a conta feita à mão', async () => {
+  const ctx = await logado();
+  await semear(ctx);
+  const p = await relatorio(ctx);
+  const esperado = { km: '1.400 km', litros: '570 L', comb: brl(3520), precoL: brl(6), kml: '3,00 km/L', manut: brl(600), custo: brl(4120 / 1400) + '/km',
+    ops: '5', faturado: brl(5000), receber: brl(2500), horas: '7,5 h', resultado: brl(880) };
+  for (const [k, v] of Object.entries(esperado)) assert.strictEqual(await kpi(p, k), v, k);
+  assert.strictEqual(await kpiSub(p, 'km'), 'Mês anterior: 1.000 km');
+  assert.strictEqual(await kpiSub(p, 'faturado'), 'Mês anterior: ' + brl(999));
+  assert.ok(limpo(await p.textContent('#manut-controle')).includes(brl(400)), 'a manutenção do Controle aparece à parte');
+  assert.match(await p.textContent('#nota-resultado'), /só o Controle de Operação tem receita/);
+
+  const alfa = '#t-empresas tr[data-empresa="Alfa Transportes"]', beta = '#t-empresas tr[data-empresa="Beta Serviços"]', sem = '#t-empresas tr[data-empresa="Sem empresa"]';
+  assert.deepStrictEqual([await celula(p, alfa, 'km'), await celula(p, alfa, 'kml'), await celula(p, alfa, 'custo'), await celula(p, alfa, 'resultado'), await celula(p, alfa, 'manutControle')],
+    ['900 km', '3,00 km/L', brl(2320 / 900) + '/km', brl(680), brl(400)]);
+  assert.deepStrictEqual([await celula(p, beta, 'km'), await celula(p, beta, 'kml'), await celula(p, beta, 'custo'), await celula(p, beta, 'manut'), await celula(p, beta, 'resultado')],
+    ['500 km', '2,00 km/L', brl(3.4) + '/km', brl(200), brl(-200)]);
+  assert.deepStrictEqual([await celula(p, sem, 'custo'), await celula(p, sem, 'ops'), await celula(p, sem, 'resultado')], ['—', '2', brl(400)]);
+  assert.strictEqual(await p.locator('#t-empresas tbody tr[data-empresa]').last().getAttribute('data-empresa'), 'Sem empresa', 'Sem empresa por último');
+  assert.strictEqual(await celula(p, '#t-empresas tfoot tr', 'resultado'), brl(880), 'total da tabela');
+});
+
+teste('Relatórios: nada é contado duas vezes', async () => {
+  const p = await relatorio(await logado());
+  const r = await p.evaluate(mes => {
+    const { linhas } = calcular(S.F, S.C, mes);
+    const t = somar(linhas, S.F, mes);
+    const soma = (lista, k) => lista.reduce((s, l) => s + l[k], 0);
+    const porEmpresa = [...new Set(linhas.map(l => l.empresa))].map(e => somar(linhas.filter(l => l.empresa === e), S.F, mes));
+    const k = ['km', 'comb', 'manut', 'faturado', 'ops', 'horas', 'manutControle'];
+    return { t, linhas: Object.fromEntries(k.map(x => [x, soma(linhas, x)])), empresas: Object.fromEntries(k.map(x => [x, soma(porEmpresa, x)])), n: linhas.length };
+  }, MES);
+  for (const k of Object.keys(r.linhas)) {
+    assert.strictEqual(r.linhas[k], r.t[k], 'linhas × total: ' + k);
+    assert.strictEqual(r.empresas[k], r.t[k], 'empresas × total: ' + k);
+  }
+  assert.strictEqual(r.t.km, 1400, 'o km das operações do Controle não entra');
+  assert.strictEqual(r.t.manut, 600, 'a manutenção do Controle não entra na manutenção');
+  assert.strictEqual(r.t.manutControle, 400, 'mas aparece à parte');
+  assert.strictEqual(r.t.faturado, 5000);
+  assert.strictEqual(await p.locator('#t-caminhoes tbody tr').count(), r.n, 'uma linha por veículo');
+  assert.strictEqual(await p.locator('#t-caminhoes tr[data-chave="op:op-x"]').count(), 0, 'o caminhão do Controle achado pela placa não vira outra linha');
+});
+
+teste('Relatórios: o filtro de empresa mostra só a empresa', async () => {
+  const p = await relatorio(await logado());
+  await p.selectOption('#f-empresa', 'Beta Serviços');
+  assert.strictEqual(await kpi(p, 'km'), '500 km');
+  assert.strictEqual(await kpi(p, 'faturado'), brl(1500));
+  assert.strictEqual(await kpi(p, 'resultado'), brl(-200));
+  assert.deepStrictEqual((await p.$$eval('#t-caminhoes tbody tr', trs => trs.map(t => t.dataset.chave))).sort(), ['cam-b1', 'semi:semi-1']);
+  assert.deepStrictEqual(await p.$$eval('#t-empresas tbody tr', trs => trs.map(t => t.dataset.empresa)), ['Beta Serviços']);
+  await p.selectOption('#f-empresa', '');
+  assert.strictEqual(await kpi(p, 'km'), '1.400 km', 'volta para todas');
+});
+
+teste('Relatórios: o caminhão do Controle acha a empresa pelo id, senão pela placa', async () => {
+  const p = await relatorio(await logado());
+  const a1 = '#t-caminhoes tr[data-chave="cam-a1"]', b1 = '#t-caminhoes tr[data-chave="cam-b1"]';
+  assert.deepStrictEqual([await celula(p, a1, 'empresa'), await celula(p, a1, 'faturado'), await celula(p, a1, 'horas'), await celula(p, a1, 'ops')], ['Alfa Transportes', brl(3000), '6,5 h', '2']);
+  assert.ok(limpo(await p.textContent(a1)).includes('AAA-1A11') || limpo(await p.textContent(a1)).includes('AAA1A11'), 'a placa é a do DECONTO');
+  assert.deepStrictEqual([await celula(p, b1, 'empresa'), await celula(p, b1, 'faturado')], ['Beta Serviços', brl(1500)]);
+  assert.strictEqual(await celula(p, '#t-caminhoes tr[data-chave="op:op-z"]', 'empresa'), 'Sem empresa');
+  assert.strictEqual(await celula(p, '#t-caminhoes tr[data-chave="op:cam-apagado"]', 'empresa'), 'Sem empresa', 'operação de caminhão apagado');
+});
+
+teste('Relatórios: mês sem lançamento e nome de empresa com < e &', async () => {
+  const p = await relatorio(await logado(), '2026-08');
+  for (const k of ['kml', 'custo', 'precoL']) assert.strictEqual(await kpi(p, k), '—', k);
+  assert.strictEqual(await kpi(p, 'km'), '0 km');
+  assert.strictEqual(await kpi(p, 'resultado'), brl(0));
+  const nomes = await p.$$eval('#f-empresa option', os => os.map(o => o.textContent));
+  assert.ok(nomes.includes('Ômega <S&A>'), 'o nome aparece como foi escrito: ' + nomes);
+  assert.strictEqual(nomes.filter(n => /beta/i.test(n)).length, 1, 'Beta com outra grafia é a mesma empresa');
+  assert.strictEqual(nomes[nomes.length - 1], 'Sem empresa');
+});
+
+teste('Relatórios: sem os dados do Controle a página avisa', async () => {
+  const ctx = await logado();
+  await ctx.route('**/operacao/api/dados', r => r.abort());
+  const p = await abrir(ctx, '/relatorios/');
+  await p.waitForSelector('#erro:not([hidden])', { timeout: 15000 });
+  assert.match(await p.textContent('#erro'), /Não consegui carregar/);
 });

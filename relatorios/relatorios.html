@@ -1,3 +1,391 @@
 <title>Relatórios</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<main><p>Carregando…</p></main>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+:root {
+  /* Relatórios: a mesma barra escura e os mesmos cartões do Estoque; vinho do cartão dos Relatórios. */
+  --bg: #F5F1F3; --surface: #FFFFFF; --sunk: #EBE4E8; --ink: #1A1518; --muted: #5E525A; --line: #DCD2D8;
+  --accent: #9D174D; --accent-hover: #831843; --accent-ink: #FFFFFF; --accent-soft: #F8E1EB;
+  --ok: #0B7550; --bad: #BA2E29; --warn: #8A5300; --warn-soft: #FBEDD3;
+  --barra: #1C171A; --barra-ink: #F5F1F3; --barra-muted: #B2A6AD; --barra-line: #352C31; --faixa: #F2C230;
+  --chart-grid: #E6DEE2; --chart-base: #A4979E; --s-comb: #eb6834; --s-manut: #2a78d6; --realce: brightness(0.82);
+  --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+  --body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --sombra: 0 1px 2px rgba(26, 21, 24, 0.06), 0 6px 18px rgba(26, 21, 24, 0.05);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #120E10; --surface: #1B1519; --sunk: #241D21; --ink: #F0EAED; --muted: #AC9FA7; --line: #352C31;
+    --accent: #F9A8D4; --accent-hover: #FBCFE8; --accent-ink: #120E10; --accent-soft: #3B1A2A;
+    --ok: #4FCB96; --bad: #FF8F87; --warn: #F1B65C; --warn-soft: #3A2A0F;
+    --barra: #0C090B; --barra-line: #2A2226; --chart-grid: #2E262A; --chart-base: #5A4E55;
+    --s-comb: #d95926; --s-manut: #3987e5; --realce: brightness(1.22); --sombra: none; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #120E10; --surface: #1B1519; --sunk: #241D21; --ink: #F0EAED; --muted: #AC9FA7; --line: #352C31;
+  --accent: #F9A8D4; --accent-hover: #FBCFE8; --accent-ink: #120E10; --accent-soft: #3B1A2A;
+  --ok: #4FCB96; --bad: #FF8F87; --warn: #F1B65C; --warn-soft: #3A2A0F;
+  --barra: #0C090B; --barra-line: #2A2226; --chart-grid: #2E262A; --chart-base: #5A4E55;
+  --s-comb: #d95926; --s-manut: #3987e5; --realce: brightness(1.22); --sombra: none; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.5; min-height: 100vh; }
+h1, h2, h3, p { margin: 0; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.barra { position: sticky; top: 0; z-index: 5; background: var(--barra); color: var(--barra-ink); border-bottom: 1px solid var(--barra-line); }
+.barra-in, .wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.barra-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-block: 10px; }
+.marca { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.marca svg { width: 34px; height: 34px; flex: none; }
+.marca-nome { font-family: var(--display); font-weight: 700; font-size: 1.35rem; line-height: 1.1; }
+.marca-sub { font-size: 0.8rem; color: var(--barra-muted); line-height: 1.2; }
+.quem { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--barra-muted); margin-left: auto; }
+.quem button, .quem a { font: 600 0.85rem var(--body); color: var(--barra-ink); background: transparent; border: 1px solid var(--barra-line); border-radius: 8px; padding: 5px 10px; min-height: 34px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+.quem button:hover, .quem a:hover { border-color: var(--faixa); }
+@media (max-width: 520px) { .marca-sub, .quem #quem-nome, .quem .longo { display: none; } }
+.wrap { padding-block: 20px 64px; display: flex; flex-direction: column; gap: 20px; }
+.h1 { font-family: var(--display); font-weight: 700; font-size: 1.9rem; line-height: 1.1; }
+.h2 { font-family: var(--display); font-weight: 600; font-size: 1.35rem; line-height: 1.15; }
+.hint { color: var(--muted); font-size: 0.92rem; }
+.bloco { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.bloco-cab { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; justify-content: space-between; }
+.bloco-cab > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+select { font: inherit; font-size: 0.92rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-height: 40px; max-width: 100%; cursor: pointer; }
+select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 165px), 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; container-type: inline-size; box-shadow: var(--sombra); }
+.kpi-rot { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.kpi-val { font-family: var(--display); font-weight: 700; font-size: 1.8rem; font-size: min(1.8rem, 14cqi); line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kpi-sub { font-size: 0.84rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.kpi.destaque { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.kpi.destaque .kpi-rot, .kpi.destaque .kpi-sub { color: var(--accent-ink); opacity: 0.85; }
+.neg { color: var(--bad); }
+.kpi.destaque .neg { color: inherit; }
+.nota { border-left: 4px solid var(--line); padding: 4px 0 4px 12px; color: var(--muted); font-size: 0.92rem; }
+.nota.parte { border-left-color: var(--warn); background: var(--warn-soft); color: var(--ink); border-radius: 0 8px 8px 0; padding: 8px 12px; }
+.tabela-box { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.tabela { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+.tabela th, .tabela td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tabela th { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); background: var(--sunk); white-space: nowrap; }
+.tabela td.n, .tabela th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tabela tbody tr:last-child td { border-bottom: 0; }
+.tabela tfoot td { font-weight: 700; background: var(--sunk); border-bottom: 0; }
+.tabela .forte { font-weight: 700; }
+.tabela .fraco { color: var(--muted); font-size: 0.84rem; }
+.tabela th.parte, .tabela td.parte { background: var(--warn-soft); }
+.placa { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vazio-txt { color: var(--muted); padding: 18px; text-align: center; }
+.erro { background: var(--surface); border: 1px solid var(--bad); color: var(--bad); border-radius: 12px; padding: 14px 16px; font-weight: 600; }
+@media (max-width: 560px) { .h1 { font-size: 1.6rem; } .tabela th, .tabela td { padding: 8px; } }
+@media (pointer: coarse) { select, .quem button, .quem a { min-height: 44px; } }
+</style>
+
+<header class="barra">
+  <div class="barra-in">
+    <div class="marca">
+      <svg viewBox="0 0 34 34" aria-hidden="true">
+        <rect x="0.5" y="0.5" width="33" height="33" rx="7" fill="#9D174D"/>
+        <rect x="8" y="17" width="4.5" height="9" rx="1" fill="#FFFFFF"/><rect x="14.75" y="11" width="4.5" height="15" rx="1" fill="#F2C230"/><rect x="21.5" y="7" width="4.5" height="19" rx="1" fill="#FFFFFF"/>
+      </svg>
+      <div><div class="marca-nome">Relatórios</div><div class="marca-sub">Índices do mês por empresa</div></div>
+    </div>
+    <span class="quem" id="quem" hidden><a href="/" title="Voltar ao Painel Deconto">← Painel<span class="longo">&nbsp;Deconto</span></a><span id="quem-nome"></span><button type="button" data-acao="sair">Sair</button></span>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="bloco" id="sem-painel" hidden>
+    <h1 class="h1">Relatórios</h1>
+    <p>Os Relatórios funcionam dentro do Painel Deconto: as contas usam os dados do DECONTO e do Controle de Operação que estão no servidor.</p>
+  </section>
+  <p class="hint" id="carregando">Carregando os dados do DECONTO e do Controle de Operação…</p>
+  <p class="erro" id="erro" role="alert" hidden></p>
+
+  <div class="bloco" id="tudo" hidden>
+    <div class="bloco-cab">
+      <div><h1 class="h1">Relatórios</h1><p class="hint" id="titulo-mes"></p></div>
+      <div class="filtros">
+        <select id="f-mes" aria-label="Mês"></select>
+        <select id="f-empresa" aria-label="Empresa"></select>
+      </div>
+    </div>
+
+    <div class="kpis" id="kpis"></div>
+    <p class="nota" id="nota-resultado">Resultado = faturado − combustível − manutenção. Hoje só o Controle de Operação tem receita (as operações); o frete do DECONTO ainda não entra. Km, combustível e manutenção vêm do DECONTO.</p>
+    <p class="nota parte" id="manut-controle"></p>
+
+    <section class="bloco">
+      <h2 class="h2">Por empresa</h2>
+      <div class="tabela-box"><table class="tabela" id="t-empresas"></table></div>
+    </section>
+
+    <section class="bloco">
+      <div><h2 class="h2">Por caminhão</h2><p class="hint">Os caminhões ativos do DECONTO, os semirreboques com manutenção no mês e os caminhões que só estão no Controle. A empresa é a do cadastro do DECONTO; o caminhão do Controle usa a do mesmo caminhão no DECONTO (pelo cadastro ou pela placa).</p></div>
+      <div class="tabela-box"><table class="tabela" id="t-caminhoes"></table></div>
+    </section>
+  </div>
+</main>
+
+<script>
+'use strict';
+const PAINEL = window.PAINEL || null;
+const SEM = 'Sem empresa';
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const S = { F: {}, C: {} }; // o que /frota/api/dados e /operacao/api/dados devolvem
+const UI = { mes: '', empresa: '' };
+
+/* ---------- utilidades ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const hojeISO = () => iso(new Date());
+const mesDeHoje = () => hojeISO().slice(0, 7);
+function somaMes(m, n) { const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+const nomeMes = m => MESES[+m.slice(5, 7) - 1] + ' de ' + m.slice(0, 4);
+const mai = s => s.charAt(0).toUpperCase() + s.slice(1);
+const nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+const nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const fKm = n => nf0.format(n) + ' km';
+const fL = n => nf1.format(n) + ' L';
+const fR = n => (n == null ? '—' : brl.format(n));
+const fRkm = n => (n == null ? '—' : brl.format(n) + '/km');
+const fKml = n => (n == null ? '—' : nf2.format(n) + ' km/L');
+const fH = n => nf1.format(n) + ' h';
+const normPlaca = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const mostraPlaca = p => (/^[A-Z]{3}\d{4}$/.test(p) ? p.slice(0, 3) + '-' + p.slice(3) : p);
+const lista = (D, col) => (D && Array.isArray(D[col]) ? D[col] : []);
+const num = v => Number(v) || 0;
+const doMes = (x, mes) => String((x && x.data) || '').startsWith(mes);
+
+/* ---------- as fórmulas do DECONTO (frota.html) e do Controle (munck.html) ---------- */
+const kmDia = r => Math.max(0, num(r.kmFinal) - num(r.kmInicial));
+const ehDiesel = a => a.combustivel !== 'Arla 32';
+const horasDe = r => (r.horimetroFinal != null && r.horimetroInicial != null ? Math.max(0, r.horimetroFinal - r.horimetroInicial) : num(r.horas));
+/* km/l de tanque cheio a tanque cheio: id do abastecimento que fecha o trecho → { km, litros } */
+function trechos(abs) {
+  const res = new Map(), porCam = new Map();
+  for (const a of abs) {
+    if (!ehDiesel(a) || !a.km) continue;
+    if (!porCam.has(a.caminhaoId)) porCam.set(a.caminhaoId, []);
+    porCam.get(a.caminhaoId).push(a);
+  }
+  for (const doCam of porCam.values()) {
+    doCam.sort((x, y) => x.km - y.km || (x.data < y.data ? -1 : 1));
+    let base = null, litros = 0;
+    for (const a of doCam) {
+      if (!base) { if (a.tanqueCheio) { base = a; litros = 0; } continue; }
+      litros += num(a.litros);
+      if (a.tanqueCheio) {
+        const km = a.km - base.km;
+        if (km > 0 && litros > 0) res.set(a.id, { km, litros });
+        base = a; litros = 0;
+      }
+    }
+  }
+  return res;
+}
+let trechosDoF = null, trechosM = null;
+const trechosDe = F => { if (trechosDoF !== F) { trechosDoF = F; trechosM = trechos(lista(F, 'abastecimentos')); } return trechosM; };
+/* como o DECONTO: os trechos que fecham no mês; km ÷ litros só quando o grupo nunca marcou tanque cheio */
+function kmlDe(F, doGrupo, mes, km, litros) {
+  const tr = trechosDe(F);
+  let k = 0, l = 0, algum = false;
+  for (const a of lista(F, 'abastecimentos')) {
+    const t = tr.get(a.id);
+    if (!t || !doGrupo(a)) continue;
+    algum = true;
+    if (doMes(a, mes)) { k += t.km; l += t.litros; }
+  }
+  if (l) return k / l;
+  if (algum) return null;
+  return km && litros ? km / litros : null;
+}
+
+/* ---------- as contas do mês ---------- */
+const zero = () => ({ km: 0, litros: 0, comb: 0, gastoDiesel: 0, manut: 0, manutControle: 0, ops: 0, faturado: 0, receber: 0, horas: 0 });
+const CAMPOS = Object.keys(zero());
+const porEmpresa = (a, b) => (a === SEM) - (b === SEM) || a.localeCompare(b, 'pt-BR');
+/* Uma linha por veículo: caminhão ativo do DECONTO ou com lançamento no mês, semirreboque com manutenção
+   e caminhão que só está no Controle. km e custos vêm só do DECONTO; do Controle, as operações e as horas
+   (e a manutenção dele, à parte em manutControle): assim nada conta duas vezes. */
+function calcular(F, C, mes) {
+  const grafia = new Map(); // a mesma empresa com outra caixa ou espaços é uma só (vale a primeira grafia)
+  const empresaDe = v => {
+    const n = String((v && v.empresa) || '').trim().replace(/\s+/g, ' ');
+    if (!n) return SEM;
+    const k = n.toLocaleLowerCase('pt-BR');
+    if (!grafia.has(k)) grafia.set(k, n);
+    return grafia.get(k);
+  };
+  const cams = new Map(lista(F, 'caminhoes').map(c => [c.id, c]));
+  const semis = new Map(lista(F, 'semirreboques').map(s => [s.id, s]));
+  const empCam = new Map([...cams.values()].map(c => [c.id, empresaDe(c)]));
+  const empSemi = new Map([...semis.values()].map(s => [s.id, empresaDe(s)]));
+  const linhas = new Map();
+  const linha = (chave, tipo, v, empresa) => {
+    if (!linhas.has(chave)) linhas.set(chave, Object.assign({ chave, tipo, placa: (v && v.placa) || '', apelido: (v && v.apelido) || '', empresa }, zero()));
+    return linhas.get(chave);
+  };
+  const doCam = id => linha(id, 'caminhao', cams.get(id), empCam.get(id) || SEM);
+  for (const c of cams.values()) if (c.situacao !== 'fora') doCam(c.id);
+  for (const r of lista(F, 'dias')) if (doMes(r, mes)) doCam(r.caminhaoId).km += kmDia(r);
+  for (const a of lista(F, 'abastecimentos')) {
+    if (!doMes(a, mes)) continue;
+    const x = doCam(a.caminhaoId);
+    x.comb += num(a.valor);
+    if (ehDiesel(a)) { x.litros += num(a.litros); x.gastoDiesel += num(a.valor); }
+  }
+  for (const m of lista(F, 'manutencoes')) {
+    if (!doMes(m, mes)) continue;
+    const x = m.veiculoTipo === 'semirreboque' ? linha('semi:' + m.veiculoId, 'semirreboque', semis.get(m.veiculoId), empSemi.get(m.veiculoId) || SEM) : doCam(m.veiculoId);
+    x.manut += num(m.valor);
+  }
+  // o caminhão do Controle é o do DECONTO com o mesmo id; senão, o de mesma placa; senão fica "Sem empresa"
+  const camsC = new Map(lista(C, 'caminhoes').map(c => [c.id, c]));
+  const pelaPlaca = new Map([...cams.values()].filter(c => normPlaca(c.placa)).map(c => [normPlaca(c.placa), c.id]));
+  const doCamC = id => {
+    const c = camsC.get(id), noDeconto = cams.has(id) ? id : c && pelaPlaca.get(normPlaca(c.placa));
+    return noDeconto ? doCam(noDeconto) : linha('op:' + id, 'controle', c, SEM);
+  };
+  for (const r of lista(C, 'km')) {
+    if (!doMes(r, mes)) continue;
+    const x = doCamC(r.caminhaoId);
+    x.ops++;
+    x.faturado += num(r.valor);
+    if (r.pago !== true) x.receber += num(r.valor);
+    x.horas += horasDe(r);
+  }
+  for (const m of lista(C, 'manutencoes')) if (doMes(m, mes)) doCamC(m.caminhaoId).manutControle += num(m.valor);
+  const todas = [...linhas.values()];
+  const empresas = [...new Set([...empCam.values(), ...empSemi.values(), ...todas.map(l => l.empresa)])].sort(porEmpresa);
+  todas.sort((a, b) => porEmpresa(a.empresa, b.empresa) || (a.tipo === 'controle') - (b.tipo === 'controle') || a.placa.localeCompare(b.placa));
+  return { linhas: todas, empresas };
+}
+/* soma das linhas, com as contas que não se somam: km/L, preço do litro, custo/km e resultado */
+function somar(linhas, F, mes) {
+  const t = zero();
+  for (const l of linhas) for (const k of CAMPOS) t[k] += l[k];
+  const ids = new Set(linhas.filter(l => l.tipo === 'caminhao').map(l => l.chave));
+  t.kml = kmlDe(F, a => ids.has(a.caminhaoId), mes, t.km, t.litros);
+  t.precoL = t.litros ? t.gastoDiesel / t.litros : null;
+  t.custo = t.km ? (t.comb + t.manut) / t.km : null;
+  t.resultado = Math.round((t.faturado - t.comb - t.manut) * 100) / 100 || 0; // || 0: sem "-R$ 0,00"
+  return t;
+}
+
+/* ---------- tela ---------- */
+const INDICES = [
+  ['km', 'Km rodados', 'Km', t => fKm(t.km)],
+  ['litros', 'Litros de diesel', 'Litros', t => fL(t.litros)],
+  ['comb', 'Combustível', 'Combustível', t => fR(t.comb)],
+  ['precoL', 'Preço do litro', 'Preço/L', t => fR(t.precoL)],
+  ['kml', 'Consumo', 'km/L', t => fKml(t.kml)],
+  ['manut', 'Manutenção', 'Manutenção', t => fR(t.manut)],
+  ['custo', 'Custo por km', 'Custo/km', t => fRkm(t.custo)],
+  ['ops', 'Operações', 'Operações', t => nf0.format(t.ops)],
+  ['faturado', 'Faturado', 'Faturado', t => fR(t.faturado)],
+  ['receber', 'A receber', 'A receber', t => fR(t.receber)],
+  ['horas', 'Horas de munck', 'Horas', t => fH(t.horas)],
+  ['resultado', 'Resultado', 'Resultado', t => fR(t.resultado)],
+];
+const neg = (k, t) => (k === 'resultado' && t.resultado < 0 ? ' neg' : '');
+const celulas = t => INDICES.map(([k, , , f]) => `<td class="n${neg(k, t)}" data-c="${k}">${esc(f(t))}</td>`).join('') + `<td class="n parte" data-c="manutControle">${esc(fR(t.manutControle))}</td>`;
+const cabecalho = primeiras => `<thead><tr>${primeiras.map(x => `<th scope="col">${esc(x)}</th>`).join('')}${INDICES.map(([, , curto]) => `<th scope="col" class="n">${esc(curto)}</th>`).join('')}<th scope="col" class="n parte" title="Lançada no Controle de Operação: fica à parte, fora do custo por km e do resultado">Manut. no Controle</th></tr></thead>`;
+const vazia = (n, txt) => `<tbody><tr><td class="vazio-txt" colspan="${n}">${esc(txt)}</td></tr></tbody>`;
+
+/* meses do filtro: dos últimos 24 (ou do primeiro lançamento) até o mês de hoje (ou o último lançamento) */
+function meses() {
+  let fim = mesDeHoje(), ini = somaMes(fim, -23);
+  for (const [D, cols] of [[S.F, ['dias', 'abastecimentos', 'manutencoes']], [S.C, ['km', 'manutencoes']]]) {
+    for (const c of cols) for (const x of lista(D, c)) {
+      const m = String((x && x.data) || '').slice(0, 7);
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) continue;
+      if (m < ini) ini = m;
+      if (m > fim) fim = m;
+    }
+  }
+  const out = [];
+  for (let m = fim; m >= ini && out.length < 600; m = somaMes(m, -1)) out.push(m);
+  return out;
+}
+function render() {
+  const lm = meses();
+  if (!lm.includes(UI.mes)) UI.mes = lm.includes(mesDeHoje()) ? mesDeHoje() : lm[0];
+  $('#f-mes').innerHTML = lm.map(m => `<option value="${m}">${esc(mai(nomeMes(m)))}</option>`).join('');
+  $('#f-mes').value = UI.mes;
+  const mesAnt = somaMes(UI.mes, -1);
+  const R = calcular(S.F, S.C, UI.mes), A = calcular(S.F, S.C, mesAnt);
+  if (UI.empresa && !R.empresas.includes(UI.empresa)) UI.empresa = '';
+  $('#f-empresa').innerHTML = '<option value="">Todas as empresas</option>' + R.empresas.map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join('');
+  $('#f-empresa').value = UI.empresa;
+  $('#titulo-mes').textContent = mai(nomeMes(UI.mes)) + ' · ' + (UI.empresa || 'todas as empresas');
+
+  const daEmpresa = l => !UI.empresa || l.empresa === UI.empresa;
+  const linhas = R.linhas.filter(daEmpresa);
+  const t = somar(linhas, S.F, UI.mes), ta = somar(A.linhas.filter(daEmpresa), S.F, mesAnt);
+  $('#kpis').innerHTML = INDICES.map(([k, rot, , f]) => `<div class="kpi${k === 'resultado' ? ' destaque' : ''}" data-k="${k}"><span class="kpi-rot">${esc(rot)}</span><span class="kpi-val${neg(k, t)}">${esc(f(t))}</span><span class="kpi-sub">Mês anterior: ${esc(f(ta))}</span></div>`).join('');
+  $('#manut-controle').textContent = `Manutenção lançada no Controle de Operação neste mês: ${fR(t.manutControle)}. Fica à parte: não entra na manutenção, no custo por km nem no resultado, para não contar duas vezes o que também foi lançado no DECONTO.`;
+
+  // por empresa
+  const grupos = R.empresas.filter(e => (!UI.empresa || e === UI.empresa) && linhas.some(l => l.empresa === e));
+  const te = $('#t-empresas');
+  if (!grupos.length) te.innerHTML = vazia(14, 'Nenhum caminhão neste mês.');
+  else {
+    te.innerHTML = cabecalho(['Empresa']) + '<tbody>' + grupos.map(e => `<tr data-empresa="${esc(e)}"><td class="forte">${esc(e)}</td>${celulas(somar(linhas.filter(l => l.empresa === e), S.F, UI.mes))}</tr>`).join('') + '</tbody>'
+      + (grupos.length > 1 ? `<tfoot><tr><td>Todas</td>${celulas(t)}</tr></tfoot>` : '');
+  }
+
+  // por caminhão
+  const tc = $('#t-caminhoes');
+  if (!linhas.length) tc.innerHTML = vazia(15, 'Nenhum caminhão neste mês.');
+  else {
+    const veiculo = l => `<span class="placa">${l.placa ? esc(mostraPlaca(normPlaca(l.placa))) : '(apagado)'}</span>`
+      + `<div class="fraco">${esc(l.tipo === 'semirreboque' ? 'Semirreboque' : l.tipo === 'controle' ? 'Só no Controle' : l.apelido)}</div>`;
+    tc.innerHTML = cabecalho(['Veículo', 'Empresa']) + '<tbody>' + linhas.map(l => `<tr data-chave="${esc(l.chave)}"><td>${veiculo(l)}</td><td data-c="empresa">${esc(l.empresa)}</td>${celulas(somar([l], S.F, UI.mes))}</tr>`).join('') + '</tbody>';
+  }
+}
+
+/* ---------- servidor ---------- */
+async function ler(sis) {
+  const r = await fetch('/' + sis + '/api/dados', { credentials: 'same-origin' });
+  if (r.status === 401) { location.href = '/entrar'; throw new Error('sessão'); }
+  if (r.status === 404) return {}; // sistema que não está neste servidor: conta como vazio
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+function ligarEventos() {
+  document.addEventListener('change', e => {
+    if (e.target.id === 'f-mes') { UI.mes = e.target.value; render(); }
+    else if (e.target.id === 'f-empresa') { UI.empresa = e.target.value; render(); }
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-acao]');
+    if (b && b.dataset.acao === 'sair') fetch('/api/sair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', credentials: 'same-origin' }).catch(() => {}).then(() => { location.href = '/entrar'; });
+  });
+}
+async function iniciar() {
+  ligarEventos();
+  if (!PAINEL) { $('#carregando').hidden = true; $('#sem-painel').hidden = false; return; }
+  $('#quem').hidden = false;
+  $('#quem-nome').textContent = PAINEL.nome || PAINEL.usuario || '';
+  try { [S.F, S.C] = await Promise.all([ler('frota'), ler('operacao')]); }
+  catch (e) {
+    $('#carregando').hidden = true;
+    $('#erro').textContent = 'Não consegui carregar os dados do DECONTO e do Controle de Operação. Confira a internet e recarregue a página.';
+    $('#erro').hidden = false;
+    return;
+  }
+  $('#carregando').hidden = true;
+  $('#tudo').hidden = false;
+  render();
+}
+iniciar();
+</script>
