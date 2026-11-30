@@ -1096,7 +1096,7 @@ teste('RH: a central cadastra o funcionário, mostra a senha inicial com o ender
   const copiada = await p.evaluate(() => navigator.clipboard.readText());
   for (const x of [`${BASE}/ponto/`, senha1, '123.456.789-01']) assert.ok(copiada.includes(x), 'a mensagem traz ' + x + ': ' + copiada);
   await p.click('[data-acao="fechar-senha"]');
-  assert.strictEqual((await p.textContent('#se-senha')).trim(), '', 'a senha não fica na página');
+  await p.waitForFunction(() => !document.querySelector('#d-senha').open && document.querySelector('#se-senha').textContent.trim() === ''); // a senha não fica na página
   let d = await dados(ctx, 'rh');
   const f = d.funcionarios.find(x => x.nome === 'Carla Teste');
   assert.ok(f, 'gravado no servidor');
@@ -1121,10 +1121,12 @@ teste('RH: a central cadastra o funcionário, mostra a senha inicial com o ender
   p.once('dialog', dlg => dlg.accept());
   await p.click(botaoSenha);
   await p.waitForSelector('#d-senha[open]');
+  await p.waitForFunction(() => /^[a-z2-9]{8}$/.test(document.querySelector('#se-senha').textContent.trim()));
   const senha2 = (await p.textContent('#se-senha')).trim();
   assert.match(senha2, /^[a-z2-9]{8}$/);
   assert.notStrictEqual(senha2, senha1);
   await p.click('[data-acao="fechar-senha"]');
+  await p.waitForFunction(() => !document.querySelector('#d-senha').open && document.querySelector('#se-senha').textContent.trim() === '');
   assert.match(await telaDoCelular(ck1), /id="cpf"/, 'o celular saiu do app');
   // "Sair de todos os celulares"
   const ck2 = await celularPronto({ cpf: '12345678901', senha: senha2 });
@@ -1140,8 +1142,9 @@ teste('RH: a central cadastra o funcionário, mostra a senha inicial com o ender
   assert.strictEqual(await p.locator('[data-acao="sair-celulares"][data-id="f-fase1"]').count(), 0);
   await p.click('[data-acao="senha"][data-id="f-fase1"]');
   await p.waitForSelector('#d-senha[open]');
-  assert.match((await p.textContent('#se-senha')).trim(), /^[a-z2-9]{8}$/);
+  await p.waitForFunction(() => /^[a-z2-9]{8}$/.test(document.querySelector('#se-senha').textContent.trim()));
   await p.click('[data-acao="fechar-senha"]');
+  await p.waitForFunction(() => !document.querySelector('#d-senha').open && document.querySelector('#se-senha').textContent.trim() === '');
   // ex-funcionário da fase 1, sem CPF: o RH ainda edita (a jornada vale para o relatório)
   assert.strictEqual((await ctx.request.put(`${BASE}/rh/api/dados/funcionarios/f-ex`, { data: { id: 'f-ex', nome: 'Ivo Ex', cpf: '', jornadaMin: 480, situacao: 'desligado' } })).status(), 200);
   await p.waitForSelector('[data-acao="editar"][data-id="f-ex"]');
