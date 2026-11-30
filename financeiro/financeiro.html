@@ -267,6 +267,8 @@ function somarMeses(data, n) {
 }
 const cru = c => Object.fromEntries(CAMPOS.filter(k => c[k] !== undefined && c[k] !== null).map(k => [k, c[k]]));
 const dataDa = c => (c.situacao === 'paga' ? c.pagoEm : c.vencimento);
+const ehOperacao = c => !!c.origem && c.origem.col === 'km'; // a receber do Controle: "pago" fica na operação
+const origemDe = c => `${c.origem.sistema}:${c.origem.col}:${c.origem.id}`;
 const parcelaTxt = c => (c.parcelas > 1 ? ` (${c.parcela}/${c.parcelas})` : '');
 let toastTimer = null;
 function toast(txt, erro) {
@@ -377,7 +379,8 @@ function renderAvisos() {
     const l = S.contas.filter(c => c.prazo === g && doFiltro(c));
     if (!l.length) return '';
     const soma = t => l.filter(c => c.tipo === t).reduce((s, c) => s + c.valor, 0);
-    return `<div class="grupo" data-grupo="${g}"><h3>${esc(titulo)} <span class="hint">${esc(plural(l.length, 'conta', 'contas'))} · a pagar ${esc(fR(soma('pagar')))} · a receber ${esc(fR(soma('receber')))}</span></h3>
+    const resumo = [plural(l.length, 'conta', 'contas'), soma('pagar') && 'a pagar ' + fR(soma('pagar')), soma('receber') && 'a receber ' + fR(soma('receber'))].filter(Boolean).join(' · ');
+    return `<div class="grupo" data-grupo="${g}"><h3>${esc(titulo)} <span class="hint">${esc(resumo)}</span></h3>
       <ul class="avisos">${l.map(c => `<li class="${cls}" data-conta="${esc(c.id)}"><div><span class="pill ${c.tipo}">${c.tipo === 'receber' ? 'A receber' : 'A pagar'}</span> <strong>${esc(c.descricao + parcelaTxt(c))}</strong>
         <div class="hint">${esc([c.empresa, c.pessoa, 'vence ' + fmtData(c.vencimento), c.origem ? ORIGEM[c.origem.sistema][0] : ''].filter(Boolean).join(' · '))}</div></div>
         <div class="fim"><span class="valor">${esc(fR(c.valor))}</span><button class="btn small" type="button" data-acao="pagar" data-id="${esc(c.id)}">${nomeBotao(c)}</button></div></li>`).join('')}</ul></div>`;
@@ -406,7 +409,13 @@ function situacaoHTML(c) {
 const situacaoTxt = c => c.situacao === 'paga' ? (c.tipo === 'receber' ? 'Recebida' : 'Paga') : c.situacao === 'cancelada' ? 'Cancelada' : c.prazo === 'vencida' ? 'Vencida' : 'Aberta';
 function acoesHTML(c) {
   const b = (acao, txt, perigo) => `<button class="lnk${perigo ? ' perigo' : ''}" type="button" data-acao="${acao}" data-id="${esc(c.id)}">${txt}</button>`;
-  if (c.origem) return `<a class="lnk origem" href="${esc(c.origem.link)}">${esc(ORIGEM[c.origem.sistema][1])}</a>`;
+  // automática: só o que o Financeiro pode fazer com ela; corrigir é na origem
+  if (c.origem) {
+    const link = `<a class="lnk origem" href="${esc(c.origem.link)}">${esc(ORIGEM[c.origem.sistema][1])}</a>`;
+    if (ehOperacao(c)) return (c.situacao === 'paga' ? b('desfazer-op', 'Desfazer') : b('pagar', 'Receber')) + link;
+    if (!c.aPrazo) return b('prazo', 'A prazo') + link;
+    return (c.situacao === 'aberta' ? b('pagar', 'Pagar') : '') + b('tirar-prazo', 'Tirar o a prazo') + link;
+  }
   if (UI.confirmar === c.id) return b('apagar-sim', 'Apagar mesmo', true) + b('apagar-nao', 'Não');
   const l = c.situacao === 'aberta' ? [b('pagar', nomeBotao(c)), b('editar', 'Editar'), b('cancelar', 'Cancelar', true)]
     : c.situacao === 'paga' ? [b('reabrir', 'Reabrir'), b('editar', 'Editar')] : [b('reabrir', 'Reabrir')];
@@ -534,6 +543,8 @@ function abrirBaixa(id, modo) {
   UI.baixa = { id, modo };
   f.hidden = false;
   $$('#f-baixa [data-so]').forEach(el => { el.hidden = el.dataset.so !== modo; });
+  // a operação é recebida pelo valor dela (está no Controle): só a data
+  ['#b-valor', '#b-forma'].forEach(s => { if (ehOperacao(c)) $(s).closest('.campo').hidden = true; });
   const receber = c.tipo === 'receber';
   $('#b-titulo').textContent = (modo === 'prazo' ? 'A prazo: ' : receber ? 'Receber: ' : 'Pagar: ') + c.descricao + parcelaTxt(c) + ' (' + fR(c.valor) + ')';
   $('#b-data-rot').textContent = receber ? 'Recebido em' : 'Pago em';
@@ -550,16 +561,22 @@ function fecharBaixa() { UI.baixa = null; $('#f-baixa').hidden = true; }
 async function salvarBaixa(f) {
   if (f.dataset.salvando || !UI.baixa) return;
   $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
-  const c = S.porId.get(UI.baixa.id);
+  const c = S.porId.get(UI.baixa.id), prazo = UI.baixa.modo === 'prazo', op = ehOperacao(c || {});
   if (!c) { msgForm(f, 'Essa conta não existe mais.', 'erro'); return; }
-  const data = $('#b-data').value, v = lerNumero($('#b-valor').value);
-  if (!data) return erroCampo(f, '#b-data', 'Escolha a data.');
-  if (v == null || isNaN(v) || v < 0) return erroCampo(f, '#b-valor', 'Escreva o valor, como 1.500,00.');
+  const data = $('#b-data').value, v = op ? c.valor : lerNumero($('#b-valor').value), venc = $('#b-venc').value;
+  if (prazo && !venc) return erroCampo(f, '#b-venc', 'Escolha o vencimento.');
+  if (!prazo && !data) return erroCampo(f, '#b-data', 'Escolha a data.');
+  if (!prazo && (v == null || isNaN(v) || v < 0)) return erroCampo(f, '#b-valor', 'Escreva o valor, como 1.500,00.');
+  const agora = new Date().toISOString(), pago = { situacao: 'paga', pagoEm: data, valorPago: r2(v), forma: $('#b-forma').value, alteradoEm: agora };
   f.dataset.salvando = '1';
   renderEstado();
   try {
-    await gravar(Object.assign(cru(c), { situacao: 'paga', pagoEm: data, valorPago: r2(v), forma: $('#b-forma').value, alteradoEm: new Date().toISOString() }));
-    toast(`${c.tipo === 'receber' ? 'Recebida' : 'Paga'}: ${c.descricao}${parcelaTxt(c)}, ${fR(v)}.`);
+    // "a prazo": registro com o mesmo id da automática; o valor continua vindo da origem
+    if (prazo) await gravar({ id: c.id, origem: origemDe(c), vencimento: venc, situacao: 'aberta', criadoEm: agora });
+    else if (op) { await api('POST', 'api/receber/' + encodeURIComponent(c.origem.id), { pago: true, data }); pedirContas(); }
+    else if (c.origem) await gravar(Object.assign({ id: c.id, origem: origemDe(c), vencimento: c.vencimento }, pago));
+    else await gravar(Object.assign(cru(c), pago));
+    toast(prazo ? `${c.descricao}: a prazo, vence em ${fmtData(venc)}.` : `${c.tipo === 'receber' ? 'Recebida' : 'Paga'}: ${c.descricao}${parcelaTxt(c)}, ${fR(v)}.`);
     fecharBaixa();
   } catch (e) { msgForm(f, msgErro(e), 'erro'); }
   finally { delete f.dataset.salvando; renderEstado(); }
@@ -754,6 +771,9 @@ function ligarEventos() {
     switch (b.dataset.acao) {
       case 'sair': api('POST', '/api/sair', {}).catch(() => {}).then(() => { location.href = '/entrar'; }); break;
       case 'pagar': abrirBaixa(b.dataset.id, 'pagar'); break;
+      case 'prazo': abrirBaixa(b.dataset.id, 'prazo'); break;
+      case 'tirar-prazo': if (c) apagar(c.id).then(() => toast(`${c.descricao}: paga na data, sem prazo.`), er => toast(msgErro(er), true)); break;
+      case 'desfazer-op': if (c) api('POST', 'api/receber/' + encodeURIComponent(c.origem.id), { pago: false }).then(() => { pedirContas(); toast(`${c.descricao}: volta a receber.`); }, er => toast(msgErro(er), true)); break;
       case 'fechar-baixa': fecharBaixa(); break;
       case 'editar': if (c) editarConta(c); break;
       case 'cancelar-edicao': limparConta(); break;

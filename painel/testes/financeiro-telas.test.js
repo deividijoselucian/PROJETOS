@@ -269,6 +269,94 @@ teste('celular 390px: Financeiro sem rolagem para o lado', async () => {
   assert.ok(largura <= 390, 'largura: ' + largura);
 });
 
+// ---------- automáticos ----------
+teste('Financeiro: automáticos aparecem uma vez com link; "a prazo" vira conta aberta e paga', async () => {
+  const ctx = await logado();
+  const hoje = hojeSP();
+  await pedir(ctx, 'PUT', '/frota/api/dados/caminhoes/cam-fin', { placa: 'FIN1A23', empresa: 'Deconto Transportes', situacao: 'rodando', kmInicial: 1000 });
+  const man = valor => ({ data: hoje, veiculoTipo: 'caminhao', veiculoId: 'cam-fin', tipo: 'Freios', oficina: 'Oficina Boa', servico: valor, valor, criadoEm: new Date().toISOString() });
+  await pedir(ctx, 'PUT', '/frota/api/dados/manutencoes/man-fin', man(700));
+  await pedir(ctx, 'PUT', '/frota/api/dados/abastecimentos/ab-fin', { data: hoje, caminhaoId: 'cam-fin', litros: 160, valor: 950, posto: 'Posto Trevo', combustivel: 'Diesel S10', criadoEm: new Date().toISOString() });
+  await pedir(ctx, 'PUT', '/estoque/api/dados/materiais/mat-fin', { nome: 'Filtro de ar', categoria: 'Filtros', unidade: 'un', ativo: true });
+  await pedir(ctx, 'PUT', '/estoque/api/dados/movimentos/mv-fin', { tipo: 'entrada', materialId: 'mat-fin', data: hoje, qtd: 4, valorUnit: 25, fornecedor: 'Auto Peças Sul', criadoEm: new Date().toISOString() });
+  const p = await abrir(ctx, '/financeiro/');
+  await esperarServidor(p);
+  const MAN = 'auto:frota:manutencoes:man-fin', linha = x => `#t-contas tr[data-conta="${x}"]`;
+  for (const [x, link, txt] of [[MAN, '/frota/#manutencao', 'R$ 700,00'], ['auto:frota:abastecimentos:ab-fin', '/frota/#abastecer', 'R$ 950,00'], ['auto:estoque:movimentos:mv-fin', '/estoque/', 'R$ 100,00']]) {
+    await esperarTexto(p, linha(x), txt);
+    assert.strictEqual(await p.locator(linha(x)).count(), 1, 'uma linha só: ' + x);
+    assert.strictEqual(await p.getAttribute(linha(x) + ' a.origem', 'href'), link);
+    assert.match(await texto(p, linha(x)), /Paga/);
+    assert.strictEqual(await p.locator(`${linha(x)} [data-acao="editar"], ${linha(x)} [data-acao="apagar"], ${linha(x)} [data-acao="cancelar"]`).count(), 0, 'automática não se edita aqui');
+  }
+  // o valor vem da origem: corrigiu no DECONTO, muda aqui sem recarregar
+  await p.evaluate(() => { window.__semRecarregar = 'sim'; });
+  await pedir(ctx, 'PUT', '/frota/api/dados/manutencoes/man-fin', man(720));
+  await esperarTexto(p, linha(MAN), 'R$ 720,00');
+  // "a prazo": vira conta a pagar aberta, uma vez só
+  await p.click(`${linha(MAN)} [data-acao="prazo"]`);
+  assert.strictEqual(await p.isVisible('#b-venc'), true);
+  assert.strictEqual(await p.isVisible('#b-data'), false);
+  await p.fill('#b-venc', dia(3));
+  await limparToast(p);
+  await p.click('#f-baixa button[type="submit"]');
+  await esperarToast(p, 'a prazo');
+  await p.waitForSelector(`#avisos [data-grupo="semana"] [data-conta="${MAN}"]`);
+  assert.strictEqual(await p.locator(`#avisos [data-conta="${MAN}"]`).count(), 1);
+  const contas = async () => (await pedir(ctx, 'GET', '/financeiro/api/contas')).contas.filter(c => c.id === MAN);
+  let c = await contas();
+  assert.deepStrictEqual(c.map(x => [x.situacao, x.vencimento, x.aPrazo, x.valor]), [['aberta', dia(3), true, 720]]);
+  // pagar a conta a prazo
+  await p.click(`#avisos [data-conta="${MAN}"] [data-acao="pagar"]`);
+  assert.strictEqual(await p.inputValue('#b-valor'), '720,00');
+  await limparToast(p);
+  await p.click('#f-baixa button[type="submit"]');
+  await esperarToast(p, 'Paga');
+  c = await contas();
+  assert.deepStrictEqual(c.map(x => [x.situacao, x.pagoEm, x.valorPago, x.aPrazo]), [['paga', hoje, 720, true]]);
+  // tirar o "a prazo": volta a paga na data da manutenção, sem registro no Financeiro
+  await p.waitForSelector(`${linha(MAN)} [data-acao="tirar-prazo"]`);
+  await p.click(`${linha(MAN)} [data-acao="tirar-prazo"]`);
+  await p.waitForFunction(s => !document.querySelector(s), `${linha(MAN)} [data-acao="tirar-prazo"]`, { timeout: 8000 });
+  c = await contas();
+  assert.deepStrictEqual(c.map(x => [x.situacao, x.pagoEm, x.aPrazo]), [['paga', hoje, false]]);
+  assert.ok(!(await dadosFin(ctx)).some(x => x.id === MAN), 'o registro do "a prazo" saiu');
+  assert.strictEqual(await p.evaluate(() => window.__semRecarregar), 'sim');
+});
+
+teste('Financeiro: receber uma operação marca pago no Controle, que vê sem recarregar', async () => {
+  const ctx = await logado();
+  const hoje = hojeSP(), OP = 'auto:operacao:km:op-tela';
+  await pedir(ctx, 'PUT', '/operacao/api/dados/caminhoes/cam-op', { placa: 'OPE1R23', apelido: 'Munck 1', situacao: 'ativo' });
+  await pedir(ctx, 'PUT', '/operacao/api/dados/km/op-tela', { data: hoje, caminhaoId: 'cam-op', cliente: 'Construtora Gama', valor: 1800, pago: false, kmInicial: 100, kmFinal: 150, criadoEm: new Date().toISOString() });
+  const ctl = await abrir(await logado(), '/operacao/#operacao');
+  await esperarServidor(ctl);
+  const linhaCtl = () => ctl.evaluate(() => { const tr = [...document.querySelectorAll('#t-km tr')].find(t => t.textContent.includes('Construtora Gama')); return tr ? tr.textContent.replace(/\s+/g, ' ') : ''; });
+  await ctl.waitForFunction(() => [...document.querySelectorAll('#t-km tr')].some(t => t.textContent.includes('Construtora Gama')));
+  assert.match(await linhaCtl(), /A receber/);
+  await ctl.evaluate(() => { window.__semRecarregar = 'sim'; });
+  const p = await abrir(ctx, '/financeiro/');
+  await esperarServidor(p);
+  await p.waitForSelector(`#avisos [data-grupo="hoje"] [data-conta="${OP}"]`);
+  assert.match(await texto(p, `#avisos [data-conta="${OP}"] [data-acao="pagar"]`), /Receber/);
+  await p.click(`#avisos [data-conta="${OP}"] [data-acao="pagar"]`);
+  assert.strictEqual(await p.isVisible('#b-data'), true);
+  assert.strictEqual(await p.isVisible('#b-valor'), false, 'o valor é o da operação');
+  await limparToast(p);
+  await p.click('#f-baixa button[type="submit"]');
+  await esperarToast(p, 'Recebida');
+  const km = async () => (await pedir(ctx, 'GET', '/operacao/api/dados')).km.find(k => k.id === 'op-tela');
+  assert.deepStrictEqual([(await km()).pago, (await km()).recebidoEm], [true, hoje]);
+  await ctl.waitForFunction(() => { const tr = [...document.querySelectorAll('#t-km tr')].find(t => t.textContent.includes('Construtora Gama')); return !!tr && /Pago/.test(tr.textContent); }, null, { timeout: 8000 });
+  assert.strictEqual(await ctl.evaluate(() => window.__semRecarregar), 'sim', 'o Controle não recarregou');
+  // desfazer
+  await esperarTexto(p, `#t-contas tr[data-conta="${OP}"]`, 'Recebida');
+  await p.click(`#t-contas tr[data-conta="${OP}"] [data-acao="desfazer-op"]`);
+  await ctl.waitForFunction(() => { const tr = [...document.querySelectorAll('#t-km tr')].find(t => t.textContent.includes('Construtora Gama')); return !!tr && /A receber/.test(tr.textContent); }, null, { timeout: 8000 });
+  assert.strictEqual((await km()).pago, false);
+  await p.waitForSelector(`#avisos [data-conta="${OP}"]`);
+});
+
 // ---------- por último ----------
 teste('nenhum erro de página (pageerror) em nenhum teste', async () => {
   assert.deepStrictEqual(errosDePagina, []);
