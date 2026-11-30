@@ -5301,7 +5301,7 @@ function renderMultas() {
   $('#mu-resumo').textContent = lista.length ? `${plural(lista.length, 'multa', 'multas')}, ${fR(soma(lista, m => m.valor))}.` : '';
   tabela('#t-multas', [['Data'], ['Veículo'], ['Motorista'], ['Infração'], ['Pontos'], ['Valor', 'n'], ['Prazos'], ['Situação'], ['Arquivo'], ['', 'n']], lista.map(m => {
     const pi = prazoIndicacao(m), g = GRAVIDADE[m.gravidade];
-    return `<tr${m.situacao === 'cancelada' ? ' class="apagado"' : ''}><td class="d">${esc(fmtData(m.data))}${m.hora ? `<div class="fraco">${esc(m.hora)}</div>` : ''}</td>
+    return `<tr${m.situacao === 'cancelada' ? ' class="antigo"' : ''}><td class="d">${esc(fmtData(m.data))}${m.hora ? `<div class="fraco">${esc(m.hora)}</div>` : ''}</td>
       <td>${esc(nomeVeic(m.veiculoTipo, m.veiculoId))}</td><td>${m.motoristaId ? esc(nomeMot(m.motoristaId)) : '<span class="sem">—</span>'}</td>
       <td><span class="forte">${esc(m.infracao || 'Multa')}</span><div class="fraco">${esc([m.ait, m.orgao, m.local].filter(Boolean).join(' · '))}</div></td>
       <td>${g ? esc(g[0] + ' · ' + g[1] + ' pontos') : '<span class="sem">—</span>'}</td>
