@@ -689,7 +689,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
         <button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a edição</button>
       </div>
       <div class="campos">
-        <div class="campo"><label for="doc-veic">Caminhão ou semirreboque</label><select id="doc-veic" name="veiculo" data-lista="veiculos"></select></div>
+        <div class="campo"><label for="doc-veic">Veículo ou motorista</label><select id="doc-veic" name="veiculo" data-lista="donos-doc"></select></div>
         <div class="campo"><label for="doc-tipo">Documento</label><select id="doc-tipo" name="tipo"></select></div>
         <div class="campo" id="doc-outro-box" hidden><label for="doc-outro">Qual documento</label><input type="text" id="doc-outro" name="nomeOutro" autocomplete="off"></div>
         <div class="campo" data-doc-campo="empresa" hidden><label for="doc-empresa" id="doc-empresa-rot">Seguradora</label><input type="text" id="doc-empresa" name="empresa" list="lista-seguradoras" autocomplete="off"></div>
@@ -712,6 +712,18 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
       <div class="calc" id="doc-calc" aria-live="polite"></div>
       <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar documento" data-editar="Salvar alterações">Salvar documento</button><p class="f-msg" role="status"></p></div>
     </form>
+
+    <section class="bloco" id="bloco-venc">
+      <div class="bloco-cab">
+        <div><h2 class="h2">Vencimentos</h2><p class="hint">CNH, exame toxicológico e cursos dos motoristas, e os documentos e laudos dos veículos, do que vence primeiro ao último.</p></div>
+        <div class="filtros">
+          <label class="sr" for="fv-quem">De quem</label><select id="fv-quem"><option value="">Motoristas e veículos</option><option value="motorista">Só motoristas</option><option value="veiculo">Só veículos</option></select>
+          <label class="sr" for="fv-sit">Situação</label><select id="fv-sit"><option value="">Todas as situações</option><option value="vencido">Vencidos</option><option value="breve">Vencem em breve</option><option value="ok">Em dia</option></select>
+          <button class="btn ghost small" type="button" data-acao="novo-curso">Cadastrar curso de motorista</button>
+        </div>
+      </div>
+      <div class="tabela-box"><table class="tabela" id="t-venc"></table></div>
+    </section>
 
     <section class="bloco">
       <div class="bloco-cab">
@@ -902,7 +914,9 @@ const TIPOS_MANUT = ['Troca de óleo e filtros', 'Revisão preventiva', 'Pneus',
 const CATEGORIAS = ['Transporte', 'Rede', 'Rede Viva', 'Particular'];
 const SEM_CAT = '(sem)';
 const CHAVE_CAT = 'sistema-carlise:categoria';
-const TIPOS_DOC = ['CRLV (licenciamento)', 'IPVA', 'Seguro do veículo', 'RNTRC (ANTT)', 'Aferição do tacógrafo', 'AET (autorização especial)', 'CIV (inspeção veicular)', 'CIPP (produtos perigosos)', 'Licença ambiental', 'Rastreador', 'Extintor', 'Laudo de opacidade', 'Outro'];
+const TIPOS_DOC = ['CRLV (licenciamento)', 'IPVA', 'Seguro do veículo', 'RNTRC (ANTT)', 'Aferição do tacógrafo', 'AET (autorização especial)', 'CIV (inspeção veicular)', 'CIPP (produtos perigosos)', 'Licença ambiental', 'Rastreador', 'Extintor', 'Laudo de opacidade', 'Laudo do munck/guindauto (ART)', 'Outro'];
+/* cursos do motorista: documentos com veiculoTipo 'motorista' ("Outro" serve aos dois) */
+const TIPOS_CURSO = ['NR-11 (operador de munck)', 'NR-10 (linha viva)', 'NR-35 (trabalho em altura)', 'Direção defensiva', 'MOPP (produtos perigosos)'];
 /* documentos que cada veículo deve ter: carro e caminhonete não precisam de tacógrafo nem de RNTRC;
    RNTRC só para cavalo mecânico e para quem é da categoria Transporte */
 function docsEssenciais(tipo, v) {
@@ -916,6 +930,7 @@ function docsEssenciais(tipo, v) {
 /* nome da classe do veículo nas planilhas: caminhão, caminhonete, automóvel ou semirreboque */
 function classeVeic(tipo, v) {
   if (tipo === 'semirreboque') return 'Semirreboque';
+  if (tipo === 'motorista') return 'Motorista';
   if (v && (v.tipo === 'Caminhonete' || v.tipo === 'Automóvel')) return v.tipo;
   return 'Caminhão';
 }
@@ -1602,6 +1617,7 @@ function htmlLista(tipo, el) {
     case 'veiculos': return '<option value="">Escolha o veículo</option>'
       + '<optgroup label="Caminhões">' + opcoes(camAtivos().map(c => ['caminhao:' + c.id, rotuloCam(c)])) + '</optgroup>'
       + '<optgroup label="Semirreboques">' + opcoes(semisAtivos().map(s => ['semirreboque:' + s.id, rotuloSemi(s)])) + '</optgroup>';
+    case 'donos-doc': return htmlLista('veiculos', el) + '<optgroup label="Motoristas (cursos)">' + opcoes(motsAtivos().map(m => ['motorista:' + m.id, m.nome])) + '</optgroup>';
     case 'filtro-caminhoes': return `<option value="">${esc(vazio)}</option>` + opcoes(todos('caminhoes').filter(c => naCat('caminhao', c)).sort(porPlaca).map(c => [c.id, rotuloCam(c) + (c.situacao === 'fora' ? ' (fora da frota)' : '')]));
     case 'filtro-veiculos': return `<option value="">${esc(vazio)}</option>`
       + '<optgroup label="Caminhões">' + opcoes(todos('caminhoes').filter(c => naCat('caminhao', c)).sort(porPlaca).map(c => ['caminhao:' + c.id, rotuloCam(c)])) + '</optgroup>'
@@ -1620,7 +1636,7 @@ function htmlLista(tipo, el) {
 }
 function rotuloDoValor(tipo, v) {
   if (!v) return '';
-  if (tipo === 'veiculos' || tipo === 'filtro-veiculos') { const [t, id] = v.split(':'); return t === 'caminhao' ? rotuloCam(cam(id)) : rotuloSemi(semi(id)); }
+  if (tipo === 'veiculos' || tipo === 'filtro-veiculos' || tipo === 'donos-doc') { const [t, id] = v.split(':'); return t === 'caminhao' ? rotuloCam(cam(id)) : t === 'motorista' ? nomeMot(id) : rotuloSemi(semi(id)); }
   if (tipo === 'motoristas' || tipo === 'mot-opc') return nomeMot(v);
   if (tipo === 'semis-opc') return rotuloSemi(semi(v));
   return rotuloCam(cam(v));
@@ -2515,6 +2531,7 @@ const ROTULOS_DOC = {
   'Rastreador': { empresa: 'Empresa do rastreador', numero: 'Contrato', vencimento: 'Fim do contrato' },
 };
 function ajustarDoc() {
+  filtrarTiposDoc();
   const tipo = $('#doc-tipo').value;
   const r = ROTULOS_DOC[tipo] || {};
   $('#doc-outro-box').hidden = tipo !== 'Outro';
@@ -3001,7 +3018,7 @@ function planilhaTudo() {
     .sort((a, b) => porPlaca(a.v || {}, b.v || {}) || a.s.peso - b.s.peso)
     .map(({ d, v, s }) => {
       const seg = ehSeguro(d);
-      return [f(v ? mostraPlaca(v.placa) : ''), t(v ? v.apelido : ''), t(classeVeic(d.veiculoTipo, v)), f(nomeDoc(d)), t(seg ? '' : d.numero), dt(d.emissao), dt(d.vencimento),
+      return [f(v ? mostraPlaca(v.placa) : d.veiculoTipo === 'motorista' ? nomeMot(d.veiculoId) : ''), t(v ? v.apelido : ''), t(classeVeic(d.veiculoTipo, v)), f(nomeDoc(d)), t(seg ? '' : d.numero), dt(d.emissao), dt(d.vencimento),
         { v: s.txt, s: ({ vencido: XS.vencido, breve: XS.breve, ok: XS.ok }[s.nivel] || XS.neutro) }, r(seg ? '' : d.valor), t(d.arquivo ? d.arquivo.nome : ''), t(obsDocPlanilha(d)),
         seg ? f(d.empresa) : t(''), t(seg ? d.numero : ''), r(seg ? d.valor : ''), t(seg ? pagamentoTxt(d) : '')];
     });
@@ -3867,7 +3884,7 @@ async function salvarForm(f) {
       aviso = `Semirreboque ${mostraPlaca(o.placa)} salvo.`;
     }
   } else if (col === 'documentos') {
-    if (!o.veiculo) return marcarErro(f, 'veiculo', 'Escolha o caminhão ou o semirreboque.');
+    if (!o.veiculo) return marcarErro(f, 'veiculo', 'Escolha o veículo ou o motorista.');
     const [vt, vid] = o.veiculo.split(':');
     o.veiculoTipo = vt; o.veiculoId = vid; delete o.veiculo;
     if (o.tipo !== 'Outro') o.nomeOutro = '';
@@ -3892,7 +3909,7 @@ async function salvarForm(f) {
     const v = vt === 'caminhao' ? cam(vid) : semi(vid);
     const velho = !editando && f.dataset.substitui ? D.documentos.get(f.dataset.substitui) : null;
     if (velho && velho.veiculoId === vid && velho.tipo === o.tipo) o.substitui = velho.id;
-    aviso = `${nomeDoc(o)} do ${mostraPlaca(v ? v.placa : '')} salvo.`;
+    aviso = vt === 'motorista' ? `${nomeDoc(o)} de ${nomeMot(vid)} salvo.` : `${nomeDoc(o)} do ${mostraPlaca(v ? v.placa : '')} salvo.`;
   } else if (col === 'motoristas') {
     if (!o.nome) return marcarErro(f, 'nome', 'Escreva o nome do motorista.');
     if (o.situacao === 'desligado') { const c = camDoMot(editando); if (c) ops.push(['set', 'caminhoes', Object.assign({}, c, { motoristaId: '' })]); }
@@ -4213,9 +4230,55 @@ function ajustarItensPlano(marcados) {
   $('#man-plano-box').hidden = !itens.length;
 }
 
+/* ---------- vencimentos: cursos dos motoristas e laudos dos veículos ---------- */
+ROTULOS_DOC['Laudo do munck/guindauto (ART)'] = { numero: 'Número da ART', emissao: 'Data do laudo', vencimento: 'Validade do laudo' };
+TIPOS_CURSO.forEach(t => { ROTULOS_DOC[t] = { numero: 'Número do certificado', emissao: 'Data do curso', vencimento: 'Validade' }; });
+/* o documento é de motorista (cursos) ou de veículo: o tipo mostra só os de cada um */
+function filtrarTiposDoc() {
+  const dono = $('#doc-veic').value.split(':')[0], sel = $('#doc-tipo');
+  const serve = t => t === 'Outro' || !dono || (dono === 'motorista') === TIPOS_CURSO.includes(t);
+  for (const o of sel.options) o.hidden = !serve(o.value);
+  if (!serve(sel.value)) sel.value = dono === 'motorista' ? TIPOS_CURSO[0] : TIPOS_DOC[0];
+}
+/* tudo o que vence: CNH, exame e cursos dos motoristas ativos, documentos atuais dos veículos da frota */
+function vencimentos() {
+  const atuais = docsAtuais(), out = [];
+  const sitData = data => situacaoDoc({ id: '', vencimento: data }, new Set(['']));
+  for (const m of motsAtivos()) for (const [campo, nome] of [['validadeCnh', 'CNH'], ['validadeToxicologico', 'Exame toxicológico']]) {
+    if (m[campo]) out.push({ tipoDono: 'motorista', quem: m.nome, motoristaId: m.id, nome, numero: campo === 'validadeCnh' ? m.cnh || '' : '', data: m[campo], sit: sitData(m[campo]) });
+  }
+  for (const d of D.documentos.values()) {
+    if (!atuais.has(d.id) || !d.vencimento) continue;
+    const base = { nome: nomeDoc(d), numero: d.numero || '', data: d.vencimento, sit: situacaoDoc(d, atuais), doc: d };
+    if (d.veiculoTipo === 'motorista') { const m = mot(d.veiculoId); if (m && m.situacao !== 'desligado') out.push(Object.assign({ tipoDono: 'motorista', quem: m.nome }, base)); continue; }
+    const v = veiculoDoDoc(d);
+    if (v && v.situacao !== 'fora' && naCat(d.veiculoTipo, v)) out.push(Object.assign({ tipoDono: 'veiculo', quem: mostraPlaca(v.placa), veiculo: v }, base));
+  }
+  return out.sort((a, b) => a.data.localeCompare(b.data));
+}
+function renderVencimentos() {
+  const fq = $('#fv-quem').value, fs = $('#fv-sit').value, todosV = vencimentos();
+  tabela('#t-venc', [['De quem'], ['O quê'], ['Número'], ['Validade'], ['Situação'], ['Arquivo'], ['', 'n']],
+    todosV.filter(x => (!fq || x.tipoDono === fq) && (!fs || x.sit.nivel === fs)).map(x => `<tr>
+      <td>${x.veiculo ? placaHTML(x.veiculo.placa) : `<span class="forte">${esc(x.quem)}</span><div class="fraco">Motorista</div>`}</td>
+      <td class="forte">${esc(x.nome)}</td><td>${esc(x.numero)}</td><td class="d">${esc(fmtData(x.data))}</td><td><span class="pill ${x.sit.cls}">${esc(x.sit.txt)}</span></td>
+      <td>${x.doc ? celArquivo(x.doc) : '<span class="sem">—</span>'}</td>
+      <td class="acoes">${x.doc ? `<button class="lnk" type="button" data-acao="renovar-doc" data-alvo="documentos:${esc(x.doc.id)}">Renovar</button>${acoesHTML('documentos', x.doc.id)}` : `<button class="lnk" type="button" data-acao="editar" data-alvo="motoristas:${esc(x.motoristaId)}">Editar motorista</button>`}</td></tr>`),
+    null, todosV.length ? 'Nada com este filtro.' : 'Nada com vencimento cadastrado ainda.');
+}
+
 /* ---------- avisos no Painel ---------- */
 function alertasMelhorias() {
-  const out = [];
+  const out = [], h = hojeISO(), atuais = docsAtuais();
+  // cursos dos motoristas (os documentos dos veículos já avisam pelo Painel antigo)
+  for (const d of D.documentos.values()) {
+    if (d.veiculoTipo !== 'motorista' || !atuais.has(d.id) || !d.vencimento) continue;
+    const m = mot(d.veiculoId);
+    if (!m || m.situacao === 'desligado') continue;
+    const dd = difDias(h, d.vencimento), nome = nomeDoc(d) + ' de ' + m.nome;
+    if (dd < 0) out.push({ nivel: 'vencido', ordem: dd, txt: `${nome} venceu em ${fmtData(d.vencimento)}.` });
+    else if (dd <= avisosCfg().dias) out.push({ nivel: 'breve', ordem: dd, txt: `${nome} vence ${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : 'em ' + dd + ' dias'} (${fmtData(d.vencimento)}).` });
+  }
   for (const c of camAtivos()) for (const item of c.preventiva || []) {
     const s = situacaoItem(c, item);
     if (s.nivel === 'vencida' || s.nivel === 'breve') out.push({ nivel: s.nivel === 'vencida' ? 'vencido' : 'breve', ordem: s.nivel === 'vencida' ? -100 * s.frac : 100 * (1 - s.frac), txt: `${item.nome} do ${mostraPlaca(c.placa)}: ${s.partes.map(x => x.txt).join(', ')}.` });
@@ -4225,6 +4288,7 @@ function alertasMelhorias() {
 
 function renderMelhorias() {
   if (UI.aba === 'preventiva') renderPreventiva();
+  else if (UI.aba === 'documentos') renderVencimentos();
 }
 function ligarMelhorias() {
   document.addEventListener('click', e => {
@@ -4235,11 +4299,13 @@ function ligarMelhorias() {
     else if (acao === 'pv-apagar') { UI.confirmar = 'pv:' + id; render(); }
     else if (acao === 'pv-apagar-sim') apagarItemPlano(id);
     else if (acao === 'pv-copiar') copiarPlano($('#pv-cam').value);
+    else if (acao === 'novo-curso') { const f = novoDocPara('', { tipo: TIPOS_CURSO[0] }); msgForm(f, 'Curso: escolha o motorista, o curso e a validade, e anexe o certificado.', ''); $('#doc-veic').focus({ preventScroll: true }); }
   });
   document.addEventListener('change', e => {
     const id = e.target.id;
     if (id === 'pv-cam') { limparForm($('#f-pv')); UI.confirmar = null; render(); }
-    else if (id === 'fp-cam' || id === 'fp-sit') render();
+    else if (['fp-cam', 'fp-sit', 'fv-quem', 'fv-sit'].includes(id)) render();
+    else if (id === 'doc-veic') ajustarDoc();
   });
   document.addEventListener('submit', e => {
     if (e.target.id === 'f-pv') { e.preventDefault(); salvarItemPlano(); }
@@ -4714,7 +4780,7 @@ function montarListasFixas() {
   preencher('#cam-tipo', TIPOS_CAM.map(t => [t, t]));
   preencher('#semi-tipo', TIPOS_SEMI.map(t => [t, t]));
   preencher('#man-tipo', TIPOS_MANUT.map(t => [t, t]));
-  preencher('#doc-tipo', TIPOS_DOC.map(t => [t, t]));
+  preencher('#doc-tipo', [...TIPOS_DOC.filter(t => t !== 'Outro'), ...TIPOS_CURSO, 'Outro'].map(t => [t, t]));
   preencher('#cam-sit', Object.entries(SIT_CAM));
   $$('select[data-categorias]').forEach(sel => { sel.innerHTML = '<option value="">Sem categoria</option>' + CATEGORIAS.map(c => `<option>${esc(c)}</option>`).join(''); });
   $('#cat-global').innerHTML = '<option value="">Todas</option>' + CATEGORIAS.map(c => `<option>${esc(c)}</option>`).join('') + `<option value="${SEM_CAT}">Sem categoria</option>`;

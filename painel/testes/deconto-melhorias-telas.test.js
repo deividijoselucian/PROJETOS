@@ -271,3 +271,75 @@ teste('manutenção marcada sem km recomeça no km do caminhão naquela data', a
   assert.strictEqual(s.nivel, 'ok');
   assert.match(semEspaco(s.partes[0].txt), /faltam 10\.000 km/, 'conta a partir dos 60.000 do caminhão');
 });
+
+// ---------- Vencimentos: cursos e laudos ----------
+const tipoVisivel = (p, tipo) => p.evaluate(t => { const o = [...document.querySelector('#doc-tipo').options].find(x => x.value === t); return !!o && !o.hidden; }, tipo);
+const doc = (id, veiculoTipo, veiculoId, tipo, vencimento) => ({ id, veiculoTipo, veiculoId, tipo, nomeOutro: '', numero: '', emissao: '', vencimento, valor: null, obs: '', arquivo: null, criadoEm: '2026-11-01T10:00:00.000Z' });
+teste('curso do motorista com PDF avisa 30 dias antes e vencido; desligado não avisa', async () => {
+  const ctx = await logado();
+  await gravar(ctx, 'frota', 'motoristas', { id: 'mot-cv1', nome: 'Ademir Teste', categoria: 'E', situacao: 'ativo' });
+  await gravar(ctx, 'frota', 'motoristas', { id: 'mot-cv2', nome: 'Bruno Desligado', categoria: 'E', situacao: 'desligado' });
+  await gravar(ctx, 'frota', 'documentos', doc('doc-cv2', 'motorista', 'mot-cv2', 'NR-35 (trabalho em altura)', dia(-5)));
+  await gravar(ctx, 'frota', 'documentos', doc('doc-cv3', 'motorista', 'mot-cv1', 'MOPP (produtos perigosos)', dia(-3)));
+  const p = await abrir(ctx, '/frota/#documentos');
+  await p.selectOption('#doc-veic', 'motorista:mot-cv1');
+  assert.strictEqual(await tipoVisivel(p, 'CRLV (licenciamento)'), false, 'motorista não tem CRLV');
+  assert.strictEqual(await tipoVisivel(p, 'NR-11 (operador de munck)'), true);
+  assert.strictEqual(await tipoVisivel(p, 'Outro'), true);
+  await p.selectOption('#doc-tipo', 'NR-11 (operador de munck)');
+  await p.fill('#doc-num', 'CERT-11');
+  await p.fill('#doc-venc', dia(20));
+  await p.setInputFiles('#doc-arquivo', ARQ_PDF);
+  await p.click('#f-doc button[type="submit"]');
+  await esperarToast(p, 'NR-11 (operador de munck) de Ademir Teste salvo');
+  const d = (await dados(ctx)).documentos.find(x => x.veiculoId === 'mot-cv1' && x.tipo === 'NR-11 (operador de munck)');
+  assert.ok(d, 'gravado');
+  assert.strictEqual(d.veiculoTipo, 'motorista');
+  assert.strictEqual(d.arquivo && d.arquivo.onde, 'servidor', 'PDF no servidor');
+  await esperarTexto(p, '#t-venc', 'Vence em 20 dias');
+  const venc = semEspaco(await p.textContent('#t-venc'));
+  assert.match(venc, /Ademir Teste.*NR-11 \(operador de munck\).*CERT-11/);
+  assert.match(venc, /Ver PDF/);
+  assert.doesNotMatch(venc, /Bruno Desligado/);
+  assert.doesNotMatch(await p.textContent('#docs-grupos'), /NR-11/, 'curso não aparece nos documentos por veículo');
+  await p.selectOption('#fv-quem', 'veiculo');
+  await p.waitForFunction(() => !document.querySelector('#t-venc').textContent.includes('Ademir'));
+  // Painel de avisos
+  await p.evaluate(() => { location.hash = 'painel'; });
+  await esperarTexto(p, '#alertas', 'NR-11 (operador de munck) de Ademir Teste vence em 20 dias');
+  const al = semEspaco(await p.textContent('#alertas'));
+  assert.match(al, /MOPP \(produtos perigosos\) de Ademir Teste venceu em/);
+  assert.doesNotMatch(al, /Bruno Desligado/);
+  // renovar abre o formulário do mesmo motorista e do mesmo curso
+  await p.evaluate(() => { location.hash = 'documentos'; });
+  await p.selectOption('#fv-quem', 'motorista');
+  await p.click('#t-venc [data-acao="renovar-doc"][data-alvo="documentos:doc-cv3"]');
+  assert.deepStrictEqual(await p.evaluate(() => [document.querySelector('#doc-veic').value, document.querySelector('#doc-tipo').value]), ['motorista:mot-cv1', 'MOPP (produtos perigosos)']);
+  // Excel de tudo com o curso
+  const xlsx = await p.evaluate(async () => { const z = planilhaTudo(); const b = z instanceof Blob ? new Uint8Array(await z.arrayBuffer()) : z; return new TextDecoder().decode(b); });
+  assert.match(xlsx, /Ademir Teste/);
+  assert.match(xlsx, />Motorista</);
+});
+
+teste('laudo do munck do caminhão com PDF e aviso de vencido', async () => {
+  const ctx = await logado();
+  await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-lm1', 'LMA5E01'));
+  const p = await abrir(ctx, '/frota/#documentos');
+  await p.selectOption('#doc-veic', 'caminhao:cam-lm1');
+  assert.strictEqual(await tipoVisivel(p, 'NR-11 (operador de munck)'), false, 'curso não é do caminhão');
+  await p.selectOption('#doc-tipo', 'Laudo do munck/guindauto (ART)');
+  assert.strictEqual((await p.textContent('#doc-num-rot')).trim(), 'Número da ART');
+  await p.fill('#doc-num', 'ART-777');
+  await p.fill('#doc-venc', dia(-1));
+  await p.setInputFiles('#doc-arquivo', ARQ_PDF);
+  await p.click('#f-doc button[type="submit"]');
+  await esperarToast(p, 'salvo');
+  const d = (await dados(ctx)).documentos.find(x => x.veiculoId === 'cam-lm1');
+  assert.strictEqual(d.tipo, 'Laudo do munck/guindauto (ART)');
+  assert.strictEqual(d.arquivo && d.arquivo.onde, 'servidor');
+  await esperarTexto(p, '#docs-grupos', 'Laudo do munck/guindauto (ART)');
+  await esperarTexto(p, '#t-venc', 'Venceu há 1 dia');
+  assert.match(semEspaco(await p.textContent('#t-venc')), /LMA5E01.*Laudo do munck\/guindauto \(ART\).*ART-777/);
+  await p.evaluate(() => { location.hash = 'painel'; });
+  await esperarTexto(p, '#alertas', 'Laudo do munck/guindauto (ART) do LMA5E01 venceu');
+});
