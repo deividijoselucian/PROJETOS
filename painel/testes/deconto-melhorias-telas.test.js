@@ -460,3 +460,42 @@ teste('celular 390px: Preventiva, Manutenção, Abastecer, Documentos, Frota e P
   }
   assert.deepStrictEqual(Object.entries(larguras).filter(([, w]) => w > 390), [], 'larguras: ' + JSON.stringify(larguras));
 });
+
+// ---------- revisão final ----------
+teste('revisão: apagar em "Documentos por veículo" pergunta só lá; na lista Vencimentos pergunta só nela', async () => {
+  const ctx = await logado();
+  await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-rv1', 'RVA8H01'));
+  await gravar(ctx, 'frota', 'documentos', doc('doc-rv1', 'caminhao', 'cam-rv1', 'CRLV (licenciamento)', dia(100)));
+  const p = await abrir(ctx, '/frota/#documentos');
+  await esperarTexto(p, '#t-venc', 'RVA8H01');
+  await p.click('#docs-grupos [data-acao="apagar"][data-alvo="documentos:doc-rv1"]');
+  await p.waitForSelector('#docs-grupos [data-acao="apagar-sim"]');
+  assert.strictEqual(await p.locator('#t-venc [data-acao="apagar-sim"], #t-venc [data-acao="venc-apagar-sim"]').count(), 0, 'Vencimentos não pergunta');
+  await p.click('#docs-grupos [data-acao="apagar-nao"]');
+  await p.click('#t-venc [data-acao="venc-apagar"][data-item="doc-rv1"]');
+  assert.strictEqual(await p.locator('#docs-grupos [data-acao="apagar-sim"]').count(), 0, 'Documentos por veículo não pergunta');
+  await p.click('#t-venc [data-acao="venc-apagar-sim"][data-item="doc-rv1"]');
+  await esperarToast(p, 'Apagado');
+  assert.ok(!(await dados(ctx)).documentos.some(x => x.id === 'doc-rv1'));
+});
+
+teste('revisão: curso salvo sem validade aparece em Vencimentos como "Não vence"', async () => {
+  const ctx = await logado();
+  await gravar(ctx, 'frota', 'motoristas', { id: 'mot-rv2', nome: 'Celso Sem Validade', categoria: 'E', situacao: 'ativo' });
+  await gravar(ctx, 'frota', 'documentos', doc('doc-rv2', 'motorista', 'mot-rv2', 'Direção defensiva', ''));
+  const p = await abrir(ctx, '/frota/#documentos');
+  await esperarTexto(p, '#t-venc', 'Celso Sem Validade');
+  assert.match(semEspaco(await p.textContent('#t-venc')), /Celso Sem Validade.*Direção defensiva.*Não vence/);
+});
+
+teste('revisão: tipos do outro dono ficam desabilitados (o iPhone mostra opção escondida)', async () => {
+  const ctx = await logado();
+  const p = await abrir(ctx, '/frota/#documentos');
+  await p.selectOption('#doc-veic', 'motorista:mot-cv1');
+  const estado = t => p.evaluate(x => { const o = [...document.querySelector('#doc-tipo').options].find(y => y.value === x); return o.disabled; }, t);
+  assert.strictEqual(await estado('CRLV (licenciamento)'), true);
+  assert.strictEqual(await estado('NR-11 (operador de munck)'), false);
+  await p.selectOption('#doc-veic', 'caminhao:cam-lm1');
+  assert.strictEqual(await estado('NR-11 (operador de munck)'), true);
+  assert.strictEqual(await estado('Outro'), false);
+});

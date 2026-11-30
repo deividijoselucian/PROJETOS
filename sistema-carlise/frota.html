@@ -4145,8 +4145,10 @@ function ultimaHTML(s) {
 }
 function situacaoHTML(s) { return `<span class="pill ${PILL_PREV[s.nivel]}">${esc(s.txt)}</span>${s.partes.length ? `<div class="fraco">${esc(s.partes.map(x => x.txt).join(' · '))}</div>` : ''}`; }
 const outrosDoTipo = c => (c.tipo ? todos('caminhoes').filter(x => x.id !== c.id && x.situacao !== 'fora' && x.tipo === c.tipo) : []);
+/* "Apagar? Sim/Não" com a chave própria de cada lista (a mesma chave em duas listas pergunta nas duas) */
+const simNao = (acao, id) => `<span class="conf">Apagar? <button class="lnk perigo" type="button" data-acao="${acao}" data-item="${esc(id)}">Sim, apagar</button><button class="lnk" type="button" data-acao="apagar-nao">Não</button></span>`;
 function acoesItem(id) {
-  if (UI.confirmar === 'pv:' + id) return `<span class="conf">Apagar? <button class="lnk perigo" type="button" data-acao="pv-apagar-sim" data-item="${esc(id)}">Sim, apagar</button><button class="lnk" type="button" data-acao="apagar-nao">Não</button></span>`;
+  if (UI.confirmar === 'pv:' + id) return simNao('pv-apagar-sim', id);
   return `<button class="lnk" type="button" data-acao="pv-editar" data-item="${esc(id)}">Editar</button><button class="lnk" type="button" data-acao="pv-apagar" data-item="${esc(id)}">Apagar</button>`;
 }
 function renderPreventiva() {
@@ -4258,7 +4260,7 @@ TIPOS_CURSO.forEach(t => { ROTULOS_DOC[t] = { numero: 'Número do certificado', 
 function filtrarTiposDoc() {
   const dono = $('#doc-veic').value.split(':')[0], sel = $('#doc-tipo');
   const serve = t => t === 'Outro' || !dono || (dono === 'motorista') === TIPOS_CURSO.includes(t);
-  for (const o of sel.options) o.hidden = !serve(o.value);
+  for (const o of sel.options) o.hidden = o.disabled = !serve(o.value); // o iPhone mostra opção escondida: desabilitada ele respeita
   if (!serve(sel.value)) sel.value = dono === 'motorista' ? TIPOS_CURSO[0] : TIPOS_DOC[0];
 }
 /* tudo o que vence: CNH, exame e cursos dos motoristas ativos, documentos atuais dos veículos da frota */
@@ -4269,22 +4271,25 @@ function vencimentos() {
     if (m[campo]) out.push({ tipoDono: 'motorista', quem: m.nome, motoristaId: m.id, nome, numero: campo === 'validadeCnh' ? m.cnh || '' : '', data: m[campo], sit: sitData(m[campo]) });
   }
   for (const d of D.documentos.values()) {
-    if (!atuais.has(d.id) || !d.vencimento) continue;
-    const base = { nome: nomeDoc(d), numero: d.numero || '', data: d.vencimento, sit: situacaoDoc(d, atuais), doc: d };
+    // curso sem validade também entra ("Não vence"): é o único lugar onde os cursos aparecem
+    if (!atuais.has(d.id) || (!d.vencimento && d.veiculoTipo !== 'motorista')) continue;
+    const base = { nome: nomeDoc(d), numero: d.numero || '', data: d.vencimento || '', sit: situacaoDoc(d, atuais), doc: d };
     if (d.veiculoTipo === 'motorista') { const m = mot(d.veiculoId); if (m && m.situacao !== 'desligado') out.push(Object.assign({ tipoDono: 'motorista', quem: m.nome }, base)); continue; }
     const v = veiculoDoDoc(d);
     if (v && v.situacao !== 'fora' && naCat(d.veiculoTipo, v)) out.push(Object.assign({ tipoDono: 'veiculo', quem: mostraPlaca(v.placa), veiculo: v }, base));
   }
-  return out.sort((a, b) => a.data.localeCompare(b.data));
+  return out.sort((a, b) => (a.data || '9999').localeCompare(b.data || '9999'));
 }
 function renderVencimentos() {
   const fq = $('#fv-quem').value, fs = $('#fv-sit').value, todosV = vencimentos();
   tabela('#t-venc', [['De quem'], ['O quê'], ['Número'], ['Validade'], ['Situação'], ['Arquivo'], ['', 'n']],
     todosV.filter(x => (!fq || x.tipoDono === fq) && (!fs || x.sit.nivel === fs)).map(x => `<tr>
       <td>${x.veiculo ? placaHTML(x.veiculo.placa) : `<span class="forte">${esc(x.quem)}</span><div class="fraco">Motorista</div>`}</td>
-      <td class="forte">${esc(x.nome)}</td><td>${esc(x.numero)}</td><td class="d">${esc(fmtData(x.data))}</td><td><span class="pill ${x.sit.cls}">${esc(x.sit.txt)}</span></td>
+      <td class="forte">${esc(x.nome)}</td><td>${esc(x.numero)}</td><td class="d">${x.data ? esc(fmtData(x.data)) : '<span class="sem">—</span>'}</td><td><span class="pill ${x.sit.cls}">${esc(x.sit.txt)}</span></td>
       <td>${x.doc ? celArquivo(x.doc) : '<span class="sem">—</span>'}</td>
-      <td class="acoes">${x.doc ? `<button class="lnk" type="button" data-acao="renovar-doc" data-alvo="documentos:${esc(x.doc.id)}">Renovar</button>${acoesHTML('documentos', x.doc.id)}` : `<button class="lnk" type="button" data-acao="editar" data-alvo="motoristas:${esc(x.motoristaId)}">Editar motorista</button>`}</td></tr>`),
+      <td class="acoes">${!x.doc ? `<button class="lnk" type="button" data-acao="editar" data-alvo="motoristas:${esc(x.motoristaId)}">Editar motorista</button>`
+        : UI.confirmar === 'venc:' + x.doc.id ? simNao('venc-apagar-sim', x.doc.id)
+        : `<button class="lnk" type="button" data-acao="renovar-doc" data-alvo="documentos:${esc(x.doc.id)}">Renovar</button><button class="lnk" type="button" data-acao="editar" data-alvo="documentos:${esc(x.doc.id)}">Editar</button><button class="lnk" type="button" data-acao="venc-apagar" data-item="${esc(x.doc.id)}">Apagar</button>`}</td></tr>`),
     null, todosV.length ? 'Nada com este filtro.' : 'Nada com vencimento cadastrado ainda.');
 }
 
@@ -4381,6 +4386,8 @@ function ligarMelhorias() {
     else if (acao === 'pv-apagar') { UI.confirmar = 'pv:' + id; render(); }
     else if (acao === 'pv-apagar-sim') apagarItemPlano(id);
     else if (acao === 'pv-copiar') copiarPlano($('#pv-cam').value);
+    else if (acao === 'venc-apagar') { UI.confirmar = 'venc:' + id; render(); const s = $('#t-venc [data-acao="apagar-nao"]'); if (s) s.focus(); }
+    else if (acao === 'venc-apagar-sim') apagarRegistro('documentos', id);
     else if (acao === 'novo-curso') { const f = novoDocPara('', { tipo: TIPOS_CURSO[0] }); msgForm(f, 'Curso: escolha o motorista, o curso e a validade, e anexe o certificado.', ''); $('#doc-veic').focus({ preventScroll: true }); }
   });
   document.addEventListener('change', e => {
