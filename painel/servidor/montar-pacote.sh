@@ -19,6 +19,9 @@ cp "$AQUI/icones/icone-192.png" "$AQUI/icones/icone-512.png" "$DEST/icones/"
 # Estoque: o cálculo do saldo e a página
 cp "$AQUI/estoque.js" "$DEST/"
 cp "$RAIZ/estoque/estoque.html" "$DEST/publico/estoque.html"
+# Financeiro: o cálculo das contas e a página
+cp "$AQUI/financeiro.js" "$DEST/"
+cp "$RAIZ/financeiro/financeiro.html" "$DEST/publico/financeiro.html"
 cp "$RAIZ/sistema-carlise/frota.html" "$DEST/publico/frota.html"
 cp "$RAIZ/munck/munck.html" "$DEST/publico/operacao.html"
 cp "$RAIZ/rh/rh.html" "$DEST/publico/rh.html"

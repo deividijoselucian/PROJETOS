@@ -151,9 +151,16 @@ function mexeNoEstoque(sisId, msg) {
   const cols = MEXE_NO_ESTOQUE[sisId];
   return !cols || (msg.tipo === 'lote' ? msg.ops : [msg]).some(op => op && cols.includes(op.col));
 }
+// Financeiro: as contas automáticas mudam quando o Controle, o DECONTO ou o Estoque gravam (financeiro.js)
+const { calcularFinanceiro, fluxoDoMes, avisoPainel, mexeNoFinanceiro, operacaoRecebida } = require('./financeiro');
+const contasFinanceiro = () => {
+  const de = id => (bancos[id] ? bancos[id].todos() : undefined);
+  return calcularFinanceiro({ financeiro: de('financeiro'), frota: de('frota'), operacao: de('operacao'), estoque: de('estoque') }, noFuso(new Date()).data);
+};
 function avisar(sisId, msg) {
   mandarAviso(sisId, msg);
   if (mexeNoEstoque(sisId, msg)) for (const id in MEXE_NO_ESTOQUE) if (ouvintes[id]) mandarAviso(id, { tipo: 'estoque' });
+  if (ouvintes.financeiro && mexeNoFinanceiro(sisId, msg)) mandarAviso('financeiro', { tipo: 'financeiro' });
 }
 function mandarAviso(sisId, msg) {
   const linha = 'data: ' + JSON.stringify(msg) + '\n\n';
@@ -427,7 +434,7 @@ async function rotear(req, res) {
   if (ehApi && (metodo === 'POST' || metodo === 'PUT') && !ehJSON && !(partes[2] === 'arquivos' && metodo === 'POST')) return json(res, 415, { erro: 'Formato inválido.' });
 
   // ----- painel -----
-  if (rota === '/' && metodo === 'GET') return html(res, 200, paginaInicial(u, SISTEMAS));
+  if (rota === '/' && metodo === 'GET') return html(res, 200, paginaInicial(u, SISTEMAS, bancos.financeiro ? { financeiro: avisoPainel(contasFinanceiro().contas) } : {}));
   if (rota === '/api/sair' && metodo === 'POST') {
     const chave = chaveSessao(s.tok);
     delete sessoes[chave];
@@ -562,6 +569,23 @@ async function rotear(req, res) {
   if (sis.id === 'estoque' && resto[0] === 'saldos' && resto.length === 1 && metodo === 'GET') {
     const de = id => (bancos[id] ? bancos[id].todos() : undefined);
     return json(res, 200, calcularSaldos({ estoque: banco.todos(), frota: de('frota'), operacao: de('operacao') }, new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })));
+  }
+  // Financeiro: contas lançadas + automáticas, calculadas na hora, e o fluxo do mês (?mes=AAAA-MM&empresa=)
+  if (sis.id === 'financeiro' && resto[0] === 'contas' && resto.length === 1 && metodo === 'GET') {
+    const r = contasFinanceiro(), mes = url.searchParams.get('mes') || '';
+    r.fluxo = fluxoDoMes(r.contas, /^\d{4}-(0[1-9]|1[0-2])$/.test(mes) ? mes : r.hoje.slice(0, 7), url.searchParams.get('empresa') || '');
+    return json(res, 200, r);
+  }
+  // "Receber" uma operação do Controle: grava pago na própria operação, que avisa o Controle e o Financeiro
+  if (sis.id === 'financeiro' && resto[0] === 'receber' && resto.length === 2 && metodo === 'POST') {
+    const corpo = await lerJSONCorpo(req, 10000);
+    if (!bancos.operacao) return json(res, 404, { erro: 'O Controle de Operação não está neste painel.' });
+    const r = operacaoRecebida(bancos.operacao.pegar('km', decodeURIComponent(resto[1])), corpo, noFuso(new Date()).data);
+    if (r.erro) return json(res, r.status, { erro: r.erro });
+    const op = bancos.operacao.aplicar({ tipo: 'set', col: 'km', obj: r.obj });
+    if (!(await gravou(bancos.operacao))) return json(res, 500, NAO_GRAVOU);
+    avisar('operacao', op);
+    return json(res, 200, { ok: true });
   }
   return json(res, 404, { erro: 'Não encontrado.' });
 }

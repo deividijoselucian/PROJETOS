@@ -45,6 +45,7 @@ a.cartao:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; 
 .cartao h2 { font: 700 1.5rem/1.1 var(--display); }
 .cartao p { color: var(--muted); font-size: 0.95rem; }
 .cartao .abrir { margin-top: auto; align-self: flex-start; font-weight: 700; color: var(--accent); }
+.cartao .aviso { font-weight: 700; font-size: 0.92rem; color: var(--bad); }
 .cartao.breve { opacity: 0.7; border-style: dashed; }
 .cartao.breve .abrir { color: var(--muted); }
 .bloco { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; max-width: 560px; }
@@ -95,9 +96,10 @@ document.getElementById('f').addEventListener('submit', async e => {
 `;
 }
 
-function paginaInicial(u, sistemas) {
+// avisos: { <id do sistema>: 'texto' } aparece no cartão (ex.: contas vencendo no Financeiro)
+function paginaInicial(u, sistemas, avisos = {}) {
   const cartoes = sistemas.filter(s => !s.soAdmin || u.admin).map(s => s.pronto
-    ? `<a class="cartao" href="/${esc(s.id)}/" style="--cor:${esc(s.cor)}"><span class="num">Sistema ${s.numero}</span><h2>${esc(s.nome)}</h2><p>${esc(s.descricao)}</p><span class="abrir">Abrir →</span></a>`
+    ? `<a class="cartao" href="/${esc(s.id)}/" style="--cor:${esc(s.cor)}"><span class="num">Sistema ${s.numero}</span><h2>${esc(s.nome)}</h2><p>${esc(s.descricao)}</p>${avisos[s.id] ? `<span class="aviso">${esc(avisos[s.id])}</span>` : ''}<span class="abrir">Abrir →</span></a>`
     : `<div class="cartao breve" style="--cor:${esc(s.cor)}" aria-disabled="true"><span class="num">Sistema ${s.numero}</span><h2>${esc(s.nome)}</h2><p>Em desenvolvimento.</p><span class="abrir">Em breve</span></div>`).join('\n    ');
   return cabeca('Painel Deconto') + `<body>
 <header class="barra"><div class="barra-in"><div class="marca">${MARCA}<div><strong>Painel Deconto</strong><span>Sistemas do grupo Deconto</span></div></div>

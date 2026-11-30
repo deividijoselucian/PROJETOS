@@ -10,6 +10,7 @@ on:
       - ".github/workflows/painel-deconto.yml"
       - "estoque/estoque.html"
       - "relatorios/relatorios.html"
+      - "financeiro/financeiro.html"
   workflow_dispatch:
 
 permissions:
@@ -30,12 +31,14 @@ jobs:
           node --check painel/servidor/backup.js
           bash -n painel/servidor/instalar-no-servidor.sh
           node --check painel/servidor/estoque.js
+          node --check painel/servidor/financeiro.js
 
       - name: Testes do servidor
         run: |
           node --test painel/testes/servidor.test.js painel/testes/estoque-servidor.test.js
           node --test painel/testes/backup-servidor.test.js
           node --test painel/testes/relatorios-servidor.test.js
+          node --test painel/testes/financeiro-servidor.test.js
 
       - name: Montar o pacote
         run: bash painel/servidor/montar-pacote.sh dist

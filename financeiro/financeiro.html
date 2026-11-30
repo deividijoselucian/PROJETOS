@@ -1,0 +1,822 @@
+<title>Financeiro</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+:root {
+  /* Financeiro: a mesma barra escura e os mesmos cartões do Estoque; o âmbar do cartão do Financeiro. */
+  --bg: #F5F2EC; --surface: #FFFFFF; --sunk: #ECE6DA; --ink: #1C1812; --muted: #5E5546; --line: #DDD4C4;
+  --accent: #8A5300; --accent-hover: #6E4200; --accent-ink: #FFFFFF; --accent-soft: #F6EBD6;
+  --ok: #0B7550; --ok-soft: #DBF2E7; --warn: #8A5300; --warn-soft: #FBEDD3; --bad: #BA2E29; --bad-soft: #FBE2E0;
+  --barra: #1D1A15; --barra-ink: #F5F3EF; --barra-muted: #B3AA9B; --barra-line: #353027; --faixa: #F2C230;
+  --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+  --body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --sombra: 0 1px 2px rgba(28, 24, 18, 0.06), 0 6px 18px rgba(28, 24, 18, 0.05);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12100C; --surface: #1B1813; --sunk: #25211A; --ink: #EFEBE3; --muted: #A9A090; --line: #352F25;
+    --accent: #F1B65C; --accent-hover: #F6C981; --accent-ink: #12100C; --accent-soft: #3A2A0F;
+    --ok: #4FCB96; --ok-soft: #12372A; --warn: #F1B65C; --warn-soft: #3A2A0F; --bad: #FF8F87; --bad-soft: #421D1C;
+    --barra: #0C0B08; --barra-line: #2A251D; --sombra: none; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12100C; --surface: #1B1813; --sunk: #25211A; --ink: #EFEBE3; --muted: #A9A090; --line: #352F25;
+  --accent: #F1B65C; --accent-hover: #F6C981; --accent-ink: #12100C; --accent-soft: #3A2A0F;
+  --ok: #4FCB96; --ok-soft: #12372A; --warn: #F1B65C; --warn-soft: #3A2A0F; --bad: #FF8F87; --bad-soft: #421D1C;
+  --barra: #0C0B08; --barra-line: #2A251D; --sombra: none; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.5; min-height: 100vh; }
+h1, h2, h3, p { margin: 0; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.barra { position: sticky; top: 0; z-index: 5; background: var(--barra); color: var(--barra-ink); border-bottom: 1px solid var(--barra-line); }
+.barra-in, .wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.barra-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-block: 10px; }
+.marca { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.marca svg { width: 34px; height: 34px; flex: none; }
+.marca-nome { font-family: var(--display); font-weight: 700; font-size: 1.35rem; line-height: 1.1; }
+.marca-sub { font-size: 0.8rem; color: var(--barra-muted); line-height: 1.2; }
+.barra-dir { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; min-width: 0; margin-left: auto; }
+.quem { display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--barra-muted); white-space: nowrap; }
+.quem button, .quem a { font: 600 0.85rem var(--body); color: var(--barra-ink); background: transparent; border: 1px solid var(--barra-line); border-radius: 8px; padding: 5px 10px; min-height: 34px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+.quem button:hover, .quem a:hover { border-color: var(--faixa); }
+.estado { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; color: var(--barra-muted); border: 1px solid var(--barra-line); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+.estado::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--barra-muted); }
+.estado[data-modo="nuvem"]::before { background: #4FCB96; }
+.estado[data-modo="erro"]::before { background: #FF8F87; }
+@media (max-width: 520px) { .estado { font-size: 0; gap: 0; padding: 7px; } .marca-sub, .quem #quem-nome, .quem .longo { display: none; } }
+.wrap { padding-block: 20px 64px; display: flex; flex-direction: column; gap: 20px; }
+.h1 { font-family: var(--display); font-weight: 700; font-size: 1.9rem; line-height: 1.1; }
+.h2 { font-family: var(--display); font-weight: 600; font-size: 1.35rem; line-height: 1.15; }
+.hint { color: var(--muted); font-size: 0.92rem; }
+.bloco { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.bloco-cab { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; justify-content: space-between; }
+.bloco-cab > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.grupos { display: flex; flex-direction: column; gap: 14px; }
+.grupo h3 { font-family: var(--display); font-weight: 600; font-size: 1.1rem; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-bottom: 6px; }
+.grupo h3 .hint { font-family: var(--body); font-weight: 500; font-size: 0.85rem; }
+.avisos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.avisos li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; border-radius: 10px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--line); min-width: 0; }
+.avisos li.bad { border-left-color: var(--bad); }
+.avisos li.warn { border-left-color: var(--warn); }
+.avisos li > div { min-width: 0; overflow-wrap: anywhere; }
+.avisos .valor { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.avisos .fim { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; box-shadow: var(--sombra); min-width: 0; }
+.kpi span { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.kpi strong { font-family: var(--display); font-size: 1.45rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kpi.ok strong { color: var(--ok); }
+.kpi.bad strong { color: var(--bad); }
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; font-weight: 700; border-radius: 999px; padding: 2px 9px; white-space: nowrap; background: var(--sunk); color: var(--muted); line-height: 1.5; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.pagar { background: var(--bad-soft); color: var(--bad); }
+.pill.receber { background: var(--ok-soft); color: var(--ok); }
+.tabela-box { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.tabela { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
+.tabela th, .tabela td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tabela th { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); background: var(--sunk); white-space: nowrap; }
+.tabela td.n, .tabela th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tabela td.d { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tabela tbody tr:last-child td { border-bottom: 0; }
+.tabela tfoot td { font-weight: 700; background: var(--sunk); border-bottom: 0; }
+.tabela td.acoes { white-space: nowrap; text-align: right; }
+.tabela .fraco { color: var(--muted); font-size: 0.86rem; }
+.tabela .forte { font-weight: 700; }
+.tabela td.neg { color: var(--bad); }
+.tabela tr.apagado td { color: var(--muted); }
+.vazio-txt { color: var(--muted); padding: 18px; text-align: center; }
+.btn { font: 700 0.98rem var(--body); border-radius: 9px; padding: 10px 18px; min-height: 44px; cursor: pointer; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+.btn:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn.ghost:hover { background: var(--accent-soft); }
+.btn.small { font-size: 0.88rem; padding: 7px 12px; min-height: 40px; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.lnk { font: 600 0.9rem var(--body); background: none; border: 0; color: var(--accent); cursor: pointer; padding: 8px 6px; min-height: 36px; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; display: inline-flex; align-items: center; }
+.lnk.perigo { color: var(--bad); }
+.acoes-linha { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ficha { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 16px; box-shadow: var(--sombra); scroll-margin-top: 90px; }
+.ficha.editando, .ficha.baixa { border: 2px dashed var(--accent); }
+.campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 14px; }
+.campo { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.campo.largo { grid-column: 1 / -1; }
+.campo > label { font-weight: 600; font-size: 0.9rem; }
+.campo .dica { font-size: 0.82rem; color: var(--muted); }
+input[type="text"], input[type="date"], input[type="month"], input:not([type]), select {
+  font: inherit; font-size: 1rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 8px; padding: 9px 11px; min-height: 44px; width: 100%; min-width: 0;
+}
+input[type="file"] { font: inherit; font-size: 0.92rem; max-width: 100%; min-width: 0; }
+select { cursor: pointer; }
+input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); background: var(--surface); }
+[aria-invalid="true"] { border-color: var(--bad) !important; }
+.filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.filtros select, .filtros input { width: auto; max-width: 100%; min-height: 40px; padding: 7px 10px; font-size: 0.92rem; background: var(--surface); }
+.f-msg { font-weight: 600; font-size: 0.95rem; }
+.f-msg.erro { color: var(--bad); }
+.toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 20; background: var(--ink); color: var(--bg); font-weight: 600; padding: 11px 18px; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.22); max-width: calc(100% - 32px); width: max-content; }
+.toast.erro { background: var(--bad); color: #FFFFFF; }
+@media (pointer: coarse) { .lnk { min-height: 44px; padding: 10px 8px; } .btn.small, .filtros select, .filtros input { min-height: 44px; } }
+@media (max-width: 560px) { .h1 { font-size: 1.6rem; } .ficha { padding: 14px; } .tabela th, .tabela td { padding: 8px; } }
+</style>
+
+<header class="barra">
+  <div class="barra-in">
+    <div class="marca">
+      <svg viewBox="0 0 34 34" aria-hidden="true">
+        <rect x="0.5" y="0.5" width="33" height="33" rx="7" fill="#8A5300"/>
+        <rect x="7" y="20" width="4.5" height="7" rx="1" fill="#FFFFFF"/><rect x="14.75" y="14" width="4.5" height="13" rx="1" fill="#FFFFFF"/><rect x="22.5" y="8" width="4.5" height="19" rx="1" fill="#F2C230"/>
+      </svg>
+      <div><div class="marca-nome">Financeiro</div><div class="marca-sub">Contas a pagar e a receber</div></div>
+    </div>
+    <div class="barra-dir">
+      <span class="quem" id="quem" hidden><a href="/" title="Voltar ao Painel Deconto">← Painel<span class="longo">&nbsp;Deconto</span></a><span id="quem-nome"></span><a href="api/backup" download id="baixar-backup">Baixar backup</a><button type="button" data-acao="sair">Sair</button></span>
+      <span class="estado" id="estado" data-modo="carregando" role="status">Carregando…</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="bloco" id="sem-painel" hidden>
+    <h1 class="h1">Financeiro</h1>
+    <p>O Financeiro funciona dentro do Painel Deconto: as contas do Controle, do DECONTO e do Estoque são calculadas no servidor.</p>
+  </section>
+
+  <div id="tudo" class="bloco" style="gap:20px" hidden>
+  <div class="bloco" style="gap:4px"><h1 class="h1">Financeiro</h1><p class="hint">Contas lançadas aqui e as que entram sozinhas: operações a receber do Controle, manutenções, abastecimentos no posto e compras do Estoque (já pagas na data).</p></div>
+
+  <section class="bloco" id="bloco-avisos" hidden>
+    <h2 class="h2">Contas vencendo</h2>
+    <div class="grupos" id="avisos"></div>
+  </section>
+
+  <form class="ficha baixa" id="f-baixa" novalidate hidden>
+    <h2 class="h2" id="b-titulo">Pagar</h2>
+    <div class="campos">
+      <div class="campo" data-so="pagar"><label for="b-data" id="b-data-rot">Pago em</label><input type="date" id="b-data"></div>
+      <div class="campo" data-so="pagar"><label for="b-valor" id="b-valor-rot">Valor pago (R$)</label><input id="b-valor" inputmode="decimal" autocomplete="off"></div>
+      <div class="campo" data-so="pagar"><label for="b-forma">Forma</label><select id="b-forma"></select></div>
+      <div class="campo" data-so="prazo"><label for="b-venc">Vencimento</label><input type="date" id="b-venc"><span class="dica">Vira conta a pagar aberta até ser paga.</span></div>
+    </div>
+    <div class="acoes-linha"><button class="btn" type="submit">Salvar</button><button class="btn ghost" type="button" data-acao="fechar-baixa">Fechar</button><span class="f-msg" role="status"></span></div>
+  </form>
+
+  <form class="ficha" id="f-conta" novalidate>
+    <div class="bloco-cab"><h2 class="h2" id="c-titulo">Lançar conta</h2><button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a correção</button></div>
+    <div class="campos">
+      <div class="campo"><label for="c-tipo">Tipo</label><select id="c-tipo"><option value="pagar">A pagar</option><option value="receber">A receber</option></select></div>
+      <div class="campo"><label for="c-desc">Descrição</label><input id="c-desc" autocomplete="off" placeholder="Ex.: Aluguel do pátio"></div>
+      <div class="campo"><label for="c-empresa">Empresa</label><input id="c-empresa" autocomplete="off" list="lista-empresas"></div>
+      <div class="campo"><label for="c-cat">Categoria</label><input id="c-cat" autocomplete="off" list="lista-categorias"></div>
+      <div class="campo"><label for="c-pessoa" id="c-pessoa-rot">Fornecedor</label><input id="c-pessoa" autocomplete="off" list="lista-pessoas"></div>
+      <div class="campo"><label for="c-valor">Valor (R$)</label><input id="c-valor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 1.500,00"><span class="dica" id="c-valor-dica"></span></div>
+      <div class="campo"><label for="c-venc" id="c-venc-rot">Vencimento</label><input type="date" id="c-venc"></div>
+      <div class="campo" id="c-parcelas-box"><label for="c-parcelas">Parcelas</label><input id="c-parcelas" inputmode="numeric" autocomplete="off" value="1"><span class="dica">Divide o valor e vence uma por mês.</span></div>
+      <div class="campo"><label for="c-forma">Forma</label><select id="c-forma"></select></div>
+      <div class="campo"><label for="c-arquivo">Anexo (boleto ou nota)</label><input type="file" id="c-arquivo" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif"><span class="dica" id="c-arquivo-dica">PDF ou foto, até 15 MB.</span></div>
+      <div class="campo largo"><label for="c-obs">Observação</label><input id="c-obs" autocomplete="off"></div>
+    </div>
+    <div class="acoes-linha"><button class="btn" type="submit">Salvar</button><span class="f-msg" role="status"></span></div>
+  </form>
+
+  <section class="bloco">
+    <div class="bloco-cab">
+      <div><h2 class="h2" id="fluxo-titulo">Fluxo de caixa do mês</h2><p class="hint">Pago e recebido no dia em que foi; aberto no vencimento. O saldo começa em zero no mês.</p></div>
+      <div class="filtros">
+        <input type="month" id="f-mes" aria-label="Mês">
+        <select id="f-empresa" aria-label="Empresa"></select>
+        <select id="f-tipo" aria-label="Tipo"><option value="">A pagar e a receber</option><option value="pagar">Só a pagar</option><option value="receber">Só a receber</option></select>
+        <button class="btn ghost small" type="button" data-acao="excel">Baixar no Excel (.xlsx)</button>
+      </div>
+    </div>
+    <div class="kpis" id="fluxo-resumo"></div>
+    <div class="tabela-box"><table class="tabela" id="t-fluxo"></table></div>
+  </section>
+
+  <section class="bloco">
+    <div class="bloco-cab"><div><h2 class="h2">Contas do mês</h2><p class="hint" id="contas-resumo"></p></div></div>
+    <div class="tabela-box"><table class="tabela" id="t-contas"></table></div>
+  </section>
+  </div>
+</main>
+<datalist id="lista-empresas"></datalist>
+<datalist id="lista-categorias"></datalist>
+<datalist id="lista-pessoas"></datalist>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+'use strict';
+/* ====================================================================
+   Financeiro do Painel Deconto. As contas automáticas não são guardadas aqui:
+   o servidor calcula (GET api/contas) com o Controle, o DECONTO e o Estoque, e
+   junta com as contas lançadas (coleção contas). Qualquer gravação nesses sistemas
+   chega pelos avisos ao vivo e a página busca as contas de novo.
+   ==================================================================== */
+const PAINEL = window.PAINEL || null;
+const CATEGORIAS = ['Combustível', 'Manutenção', 'Peças', 'Salários', 'Impostos', 'Aluguel', 'Serviços', 'Outros'];
+const FORMAS = ['Pix', 'Boleto', 'Dinheiro', 'Cartão'];
+// só os campos do registro: o que o servidor calcula (prazo, origem...) não vai para a gravação
+const CAMPOS = ['id', 'tipo', 'descricao', 'empresa', 'categoria', 'pessoa', 'valor', 'vencimento', 'situacao', 'pagoEm', 'valorPago', 'forma', 'obs', 'arquivo', 'grupo', 'parcela', 'parcelas', 'criadoEm', 'alteradoEm'];
+const TIPOS_ARQ = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const LIMITE_ARQ = 15 * 1024 * 1024;
+const ORIGEM = { operacao: ['do Controle', 'Abrir no Controle'], frota: ['do DECONTO', 'Abrir no DECONTO'], estoque: ['do Estoque', 'Abrir no Estoque'] };
+const GRUPOS = [['vencida', 'Vencidas', 'bad'], ['hoje', 'Vencem hoje', 'warn'], ['semana', 'Próximos 7 dias', '']];
+const S = { contas: [], empresas: [], fluxo: null, hoje: '', porId: new Map() };
+const UI = { modo: 'carregando', semConexao: false, mes: '', confirmar: '', baixa: null };
+
+/* ---------- utilidades ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function novoId(prefixo) { return prefixo + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+const hojeISO = () => S.hoje || iso(new Date());
+const agoraHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const fmtData = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '';
+const fmtDM = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '';
+const nf = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+const nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const fR = n => n == null ? '—' : brl.format(n);
+const plural = (n, um, varios) => nf.format(n) + ' ' + (n === 1 ? um : varios);
+const r2 = n => Math.round(n * 100) / 100;
+const nomeMes = m => /^\d{4}-\d{2}$/.test(m || '') ? new Date(m + '-01T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) : '';
+function lerNumero(txt) {
+  let s = String(txt ?? '').trim().replace(/\s|R\$/g, '');
+  if (!s) return null;
+  if (/[^\d.,-]/.test(s)) return NaN;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  const n = Number(s);
+  return Number.isFinite(n) ? n : NaN;
+}
+// a parcela seguinte vence no mesmo dia do mês seguinte; dia 31 cai no último dia do mês
+function somarMeses(data, n) {
+  const [a, m, d] = data.split('-').map(Number);
+  const alvo = new Date(Date.UTC(a, m - 1 + n, 1)), ultimo = new Date(Date.UTC(alvo.getUTCFullYear(), alvo.getUTCMonth() + 1, 0)).getUTCDate();
+  alvo.setUTCDate(Math.min(d, ultimo));
+  return alvo.toISOString().slice(0, 10);
+}
+const cru = c => Object.fromEntries(CAMPOS.filter(k => c[k] !== undefined && c[k] !== null).map(k => [k, c[k]]));
+const dataDa = c => (c.situacao === 'paga' ? c.pagoEm : c.vencimento);
+const ehOperacao = c => !!c.origem && c.origem.col === 'km'; // a receber do Controle: "pago" fica na operação
+const origemDe = c => `${c.origem.sistema}:${c.origem.col}:${c.origem.id}`;
+const parcelaTxt = c => (c.parcelas > 1 ? ` (${c.parcela}/${c.parcelas})` : '');
+let toastTimer = null;
+function toast(txt, erro) {
+  const t = $('#toast');
+  t.textContent = txt;
+  t.className = 'toast' + (erro ? ' erro' : '');
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, erro ? 7000 : 3500);
+}
+function msgForm(f, txt, tipo) { const m = $('.f-msg', f); m.textContent = txt; m.className = 'f-msg ' + (tipo || ''); }
+function erroCampo(f, sel, txt) { const el = $(sel); el.setAttribute('aria-invalid', 'true'); el.focus(); msgForm(f, txt, 'erro'); return false; }
+
+/* ---------- servidor ---------- */
+async function api(metodo, caminho, corpo) {
+  let r;
+  try {
+    r = await fetch(caminho, { method: metodo, credentials: 'same-origin', headers: corpo !== undefined ? { 'Content-Type': 'application/json' } : {}, body: corpo !== undefined ? JSON.stringify(corpo) : undefined });
+  } catch (e) { throw { code: 'servidor' }; }
+  if (r.status === 401) { location.href = '/entrar'; throw { code: 'sessao' }; }
+  if (r.status === 403) { location.href = '/'; throw { code: 'proibido' }; }
+  let dados = null;
+  try { dados = await r.json(); } catch (e) { dados = null; }
+  if (!r.ok) throw { code: 'servidor', message: dados && dados.erro };
+  return dados;
+}
+const msgErro = e => (e && e.message) || 'O servidor não respondeu. Confira a internet e tente de novo.';
+let pedidoN = 0;
+async function lerContas() {
+  const n = ++pedidoN;
+  const d = await api('GET', 'api/contas?' + new URLSearchParams({ mes: UI.mes, empresa: $('#f-empresa').value }));
+  if (n !== pedidoN) return; // um pedido mais novo (outro filtro) já saiu
+  S.contas = (d.contas || []).map(c => Object.assign(c, { descricao: String(c.descricao || '(sem descrição)') }));
+  S.empresas = d.empresas || [];
+  S.fluxo = d.fluxo;
+  S.hoje = d.hoje;
+  S.porId = new Map(S.contas.map(c => [c.id, c]));
+  if (!UI.mes) { UI.mes = d.fluxo.mes; $('#f-mes').value = UI.mes; }
+  UI.modo = 'servidor';
+  UI.semConexao = false;
+  render();
+}
+let pedido = null;
+function pedirContas() { clearTimeout(pedido); pedido = setTimeout(() => lerContas().catch(semConexao), 250); }
+function semConexao(e) {
+  if (e && (e.code === 'sessao' || e.code === 'proibido')) return;
+  UI.semConexao = true;
+  renderEstado();
+}
+/* Atrás do nginx, enquanto o Node reinicia, a reconexão recebe 502 e o navegador desiste de vez:
+   abrimos outra daqui a 3 s. Uma conexão só por vez. */
+let avisosAoVivo = null, reabrir = null;
+function ouvirServidor() {
+  clearTimeout(reabrir);
+  reabrir = null;
+  if (avisosAoVivo) avisosAoVivo.close();
+  const es = avisosAoVivo = new EventSource('api/eventos');
+  let abriu = false;
+  es.onmessage = () => pedirContas();
+  es.onopen = () => { abriu = true; lerContas().catch(semConexao); };
+  es.onerror = () => {
+    UI.semConexao = true;
+    renderEstado();
+    if (!abriu) api('GET', 'api/contas').catch(() => {}); // a entrada pode ter vencido: a API leva para o login
+    if (es.readyState === EventSource.CLOSED && es === avisosAoVivo && !reabrir) reabrir = setTimeout(ouvirServidor, 3000);
+  };
+}
+async function gravar(obj) { await api('PUT', `api/dados/contas/${encodeURIComponent(obj.id)}`, obj); pedirContas(); }
+async function apagar(id) { await api('DELETE', `api/dados/contas/${encodeURIComponent(id)}`); pedirContas(); }
+async function enviarArquivo(arq) {
+  let r;
+  try { r = await fetch('api/arquivos', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': arq.type, 'X-Nome-Arquivo': encodeURIComponent(arq.name || 'documento') }, body: arq }); } catch (e) { throw { code: 'servidor' }; }
+  const d = await r.json().catch(() => null);
+  if (r.status === 401) { location.href = '/entrar'; throw { code: 'sessao' }; }
+  if (!r.ok || !d) throw { code: 'servidor', message: (d && d.erro) || 'Não consegui enviar o anexo.' };
+  return d;
+}
+
+/* ---------- tela ---------- */
+function renderEstado() {
+  const el = $('#estado');
+  let modo = 'carregando', txt = 'Carregando…';
+  if (!PAINEL) { modo = 'erro'; txt = 'Só no Painel Deconto'; }
+  else if (UI.semConexao) { modo = 'erro'; txt = UI.modo === 'servidor' ? 'Sem conexão com o servidor' : 'Tentando falar com o servidor…'; }
+  else if (UI.modo === 'servidor') { modo = 'nuvem'; txt = 'Salvo no servidor'; }
+  el.dataset.modo = modo;
+  el.textContent = txt;
+  $$('form.ficha button[type="submit"]').forEach(b => { b.disabled = UI.modo !== 'servidor' || !!b.form.dataset.salvando; });
+}
+function trocarOpcoes(sel, html) {
+  if (sel.dataset.html === html) return;
+  const v = sel.value;
+  sel.innerHTML = html;
+  sel.dataset.html = html;
+  if ([...sel.options].some(o => o.value === v)) sel.value = v;
+}
+const unicos = l => [...new Set(l.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+function renderListas() {
+  trocarOpcoes($('#f-empresa'), '<option value="">Todas as empresas</option>' + S.empresas.map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join(''));
+  $('#lista-empresas').innerHTML = S.empresas.filter(e => e !== 'Sem empresa').map(e => `<option value="${esc(e)}">`).join('');
+  $('#lista-categorias').innerHTML = unicos([...CATEGORIAS, ...S.contas.map(c => c.categoria)]).map(e => `<option value="${esc(e)}">`).join('');
+  $('#lista-pessoas').innerHTML = unicos(S.contas.map(c => c.pessoa)).slice(0, 300).map(e => `<option value="${esc(e)}">`).join('');
+}
+const doFiltro = c => { const e = $('#f-empresa').value, t = $('#f-tipo').value; return (!e || c.empresa === e) && (!t || c.tipo === t); };
+const nomeBotao = c => (c.tipo === 'receber' ? 'Receber' : 'Pagar');
+function renderAvisos() {
+  const html = GRUPOS.map(([g, titulo, cls]) => {
+    // a pagar primeiro: as operações do Controle a receber não escondem as contas a pagar
+    const l = S.contas.filter(c => c.prazo === g && doFiltro(c)).sort((a, b) => (a.tipo === 'receber') - (b.tipo === 'receber'));
+    if (!l.length) return '';
+    const soma = t => l.filter(c => c.tipo === t).reduce((s, c) => s + c.valor, 0);
+    const resumo = [plural(l.length, 'conta', 'contas'), soma('pagar') && 'a pagar ' + fR(soma('pagar')), soma('receber') && 'a receber ' + fR(soma('receber'))].filter(Boolean).join(' · ');
+    return `<div class="grupo" data-grupo="${g}"><h3>${esc(titulo)} <span class="hint">${esc(resumo)}</span></h3>
+      <ul class="avisos">${l.map(c => `<li class="${cls}" data-conta="${esc(c.id)}"><div><span class="pill ${c.tipo}">${c.tipo === 'receber' ? 'A receber' : 'A pagar'}</span> <strong>${esc(c.descricao + parcelaTxt(c))}</strong>
+        <div class="hint">${esc([c.empresa, c.pessoa, 'vence ' + fmtData(c.vencimento), c.origem ? ORIGEM[c.origem.sistema][0] : ''].filter(Boolean).join(' · '))}</div></div>
+        <div class="fim"><span class="valor">${esc(fR(c.valor))}</span><button class="btn small" type="button" data-acao="pagar" data-id="${esc(c.id)}">${nomeBotao(c)}</button></div></li>`).join('')}</ul></div>`;
+  }).join('');
+  $('#bloco-avisos').hidden = !html;
+  $('#avisos').innerHTML = html;
+}
+function renderFluxo() {
+  const f = S.fluxo;
+  if (!f) return;
+  const t = f.totais;
+  $('#fluxo-titulo').textContent = 'Fluxo de caixa de ' + nomeMes(f.mes) + (f.empresa ? ' · ' + f.empresa : '');
+  $('#fluxo-resumo').innerHTML = [['Recebido', t.entradas, 'ok'], ['A receber', t.entradasPrev, ''], ['Pago', t.saidas, 'bad'], ['A pagar', t.saidasPrev, ''], ['Saldo do mês', t.saldo, t.saldo < 0 ? 'bad' : 'ok']]
+    .map(([rot, v, cls]) => `<div class="kpi ${cls}"><span>${esc(rot)}</span><strong>${esc(fR(v))}</strong></div>`).join('');
+  const cab = '<thead><tr><th>Dia</th><th class="n">Recebido</th><th class="n">A receber</th><th class="n">Pago</th><th class="n">A pagar</th><th class="n">Saldo</th></tr></thead>';
+  const v = n => (n ? esc(fR(n)) : '<span class="fraco">—</span>');
+  $('#t-fluxo').innerHTML = cab + '<tbody>' + (f.dias.length ? f.dias.map(d => `<tr data-dia="${esc(d.data)}"><td class="d">${esc(fmtData(d.data))}</td><td class="n">${v(d.entradas)}</td><td class="n">${v(d.entradasPrev)}</td><td class="n">${v(d.saidas)}</td><td class="n">${v(d.saidasPrev)}</td><td class="n forte${d.saldo < 0 ? ' neg' : ''}">${esc(fR(d.saldo))}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="vazio-txt">Nada neste mês.</td></tr>') + '</tbody>'
+    + (f.dias.length ? `<tfoot><tr><td>Total</td><td class="n">${esc(fR(t.entradas))}</td><td class="n">${esc(fR(t.entradasPrev))}</td><td class="n">${esc(fR(t.saidas))}</td><td class="n">${esc(fR(t.saidasPrev))}</td><td class="n${t.saldo < 0 ? ' neg' : ''}">${esc(fR(t.saldo))}</td></tr></tfoot>` : '');
+}
+function situacaoHTML(c) {
+  if (c.situacao === 'paga') return `<span class="pill ok">${c.tipo === 'receber' ? 'Recebida' : 'Paga'} em ${esc(fmtDM(c.pagoEm))}</span>`;
+  if (c.situacao === 'cancelada') return '<span class="pill">Cancelada</span>';
+  return { vencida: '<span class="pill bad">Vencida</span>', hoje: '<span class="pill warn">Vence hoje</span>' }[c.prazo] || '<span class="pill warn">Aberta</span>';
+}
+const situacaoTxt = c => c.situacao === 'paga' ? (c.tipo === 'receber' ? 'Recebida' : 'Paga') : c.situacao === 'cancelada' ? 'Cancelada' : c.prazo === 'vencida' ? 'Vencida' : 'Aberta';
+function acoesHTML(c) {
+  const b = (acao, txt, perigo) => `<button class="lnk${perigo ? ' perigo' : ''}" type="button" data-acao="${acao}" data-id="${esc(c.id)}">${txt}</button>`;
+  // automática: só o que o Financeiro pode fazer com ela; corrigir é na origem
+  if (c.origem) {
+    const link = `<a class="lnk origem" href="${esc(c.origem.link)}">${esc(ORIGEM[c.origem.sistema][1])}</a>`;
+    if (ehOperacao(c)) return (c.situacao === 'paga' ? b('desfazer-op', 'Desfazer') : b('pagar', 'Receber')) + link;
+    if (!c.aPrazo) return b('prazo', 'A prazo') + link;
+    return (c.situacao === 'aberta' ? b('pagar', 'Pagar') : '') + b('tirar-prazo', 'Tirar o a prazo') + link;
+  }
+  if (UI.confirmar === c.id) return b('apagar-sim', 'Apagar mesmo', true) + b('apagar-nao', 'Não');
+  const l = c.situacao === 'aberta' ? [b('pagar', nomeBotao(c)), b('editar', 'Editar'), b('cancelar', 'Cancelar', true)]
+    : c.situacao === 'paga' ? [b('reabrir', 'Reabrir'), b('editar', 'Editar')] : [b('reabrir', 'Reabrir')];
+  return l.join('') + b('apagar', 'Apagar', true);
+}
+const contasDaTela = () => S.contas.filter(c => dataDa(c).slice(0, 7) === UI.mes && doFiltro(c)).sort((a, b) => dataDa(a).localeCompare(dataDa(b)) || a.descricao.localeCompare(b.descricao, 'pt-BR'));
+function renderContas() {
+  const lista = contasDaTela();
+  const n = t => lista.filter(c => c.tipo === t && c.situacao !== 'cancelada').length;
+  $('#contas-resumo').textContent = `${nomeMes(UI.mes)}: ${plural(n('pagar'), 'conta a pagar', 'contas a pagar')} e ${plural(n('receber'), 'a receber', 'a receber')}. As pagas aparecem no mês em que foram pagas.`;
+  const cab = '<thead><tr><th>Data</th><th>Conta</th><th>Empresa</th><th>Categoria</th><th class="n">Valor</th><th>Situação</th><th class="n"></th></tr></thead>';
+  if (!lista.length) { $('#t-contas').innerHTML = cab + '<tbody><tr><td colspan="7" class="vazio-txt">Nenhuma conta neste mês.</td></tr></tbody>'; return; }
+  $('#t-contas').innerHTML = cab + '<tbody>' + lista.map(c => {
+    const det = [c.pessoa, c.origem ? ORIGEM[c.origem.sistema][0] : '', c.obs].filter(Boolean).map(esc).join(' · ');
+    const anexo = c.arquivo && c.arquivo.id ? ` <a class="lnk anexo" href="api/arquivos/${esc(c.arquivo.id)}" target="_blank" rel="noopener">Anexo</a>` : '';
+    const pago = c.situacao === 'paga' && c.valorPago !== c.valor ? `<div class="fraco">${c.tipo === 'receber' ? 'recebido' : 'pago'} ${esc(fR(c.valorPago))}</div>` : '';
+    return `<tr data-conta="${esc(c.id)}"${c.situacao === 'cancelada' ? ' class="apagado"' : ''}><td class="d">${esc(fmtData(c.vencimento))}</td>
+      <td><span class="pill ${c.tipo}">${c.tipo === 'receber' ? 'A receber' : 'A pagar'}</span> <span class="forte">${esc(c.descricao + parcelaTxt(c))}</span>${anexo}${det ? `<div class="fraco">${det}</div>` : ''}</td>
+      <td>${esc(c.empresa)}</td><td>${esc(c.categoria)}</td><td class="n forte">${esc(fR(c.valor))}${pago}</td><td>${situacaoHTML(c)}</td><td class="acoes">${acoesHTML(c)}</td></tr>`;
+  }).join('') + '</tbody>';
+}
+function render() {
+  $('#sem-painel').hidden = !!PAINEL;
+  $('#tudo').hidden = !PAINEL;
+  renderEstado();
+  if (!PAINEL) return;
+  renderListas();
+  renderAvisos();
+  renderFluxo();
+  renderContas();
+}
+
+/* ---------- conta lançada ---------- */
+function ajustarConta() {
+  const receber = $('#c-tipo').value === 'receber', n = lerNumero($('#c-parcelas').value), v = lerNumero($('#c-valor').value);
+  $('#c-pessoa-rot').textContent = receber ? 'Cliente' : 'Fornecedor';
+  $('#c-venc-rot').textContent = n > 1 ? '1º vencimento' : 'Vencimento';
+  $('#c-valor-dica').textContent = n > 1 && v > 0 ? `Valor total: ${n} parcelas de ${fR(Math.floor(Math.round(v * 100) / n) / 100)}.` : '';
+}
+function limparConta() {
+  const f = $('#f-conta');
+  delete f.dataset.editando;
+  f.classList.remove('editando');
+  $('#c-titulo').textContent = 'Lançar conta';
+  $('#f-conta [data-acao="cancelar-edicao"]').hidden = true;
+  $('#c-parcelas-box').hidden = false;
+  ['#c-desc', '#c-empresa', '#c-cat', '#c-pessoa', '#c-valor', '#c-venc', '#c-obs', '#c-arquivo'].forEach(s => { $(s).value = ''; });
+  $('#c-parcelas').value = '1';
+  $('#c-forma').value = '';
+  $('#c-arquivo-dica').textContent = 'PDF ou foto, até 15 MB.';
+  msgForm(f, '', '');
+  ajustarConta();
+}
+function editarConta(c) {
+  const f = $('#f-conta');
+  limparConta();
+  f.dataset.editando = c.id;
+  f.classList.add('editando');
+  $('#c-titulo').textContent = 'Corrigir ' + c.descricao + parcelaTxt(c);
+  $('#f-conta [data-acao="cancelar-edicao"]').hidden = false;
+  $('#c-parcelas-box').hidden = true;
+  $('#c-tipo').value = c.tipo;
+  $('#c-desc').value = c.descricao;
+  $('#c-empresa').value = c.empresa === 'Sem empresa' ? '' : c.empresa;
+  $('#c-cat').value = c.categoria || '';
+  $('#c-pessoa').value = c.pessoa || '';
+  $('#c-valor').value = nf2.format(c.valor);
+  $('#c-venc').value = c.vencimento;
+  $('#c-forma').value = c.forma || '';
+  $('#c-obs').value = c.obs || '';
+  if (c.arquivo && c.arquivo.nome) $('#c-arquivo-dica').textContent = `Anexo: ${c.arquivo.nome}. Escolha outro para trocar.`;
+  ajustarConta();
+  f.scrollIntoView({ block: 'start' });
+  $('#c-desc').focus({ preventScroll: true });
+}
+async function salvarConta(f) {
+  if (f.dataset.salvando) return;
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const editando = f.dataset.editando, antigo = editando ? S.porId.get(editando) : null;
+  const tipo = $('#c-tipo').value, descricao = $('#c-desc').value.trim(), valor = lerNumero($('#c-valor').value), venc = $('#c-venc').value;
+  const n = editando ? 1 : lerNumero($('#c-parcelas').value || '1'), arq = $('#c-arquivo').files[0];
+  if (editando && !antigo) { msgForm(f, 'Essa conta não existe mais.', 'erro'); return; }
+  if (!descricao) return erroCampo(f, '#c-desc', 'Escreva a descrição.');
+  if (!(valor > 0)) return erroCampo(f, '#c-valor', 'Escreva o valor (ex.: 1.500,00).');
+  if (!venc) return erroCampo(f, '#c-venc', 'Escolha o vencimento.');
+  if (!Number.isInteger(n) || n < 1 || n > 60) return erroCampo(f, '#c-parcelas', 'Parcelas: de 1 a 60.');
+  if (arq && !TIPOS_ARQ.includes(arq.type)) return erroCampo(f, '#c-arquivo', 'O anexo precisa ser PDF ou foto (JPG, PNG).');
+  if (arq && arq.size > LIMITE_ARQ) return erroCampo(f, '#c-arquivo', 'O anexo passa de 15 MB.');
+  f.dataset.salvando = '1';
+  renderEstado();
+  try {
+    const agora = new Date().toISOString();
+    const base = { tipo, descricao, empresa: $('#c-empresa').value.trim(), categoria: $('#c-cat').value.trim(), pessoa: $('#c-pessoa').value.trim(), forma: $('#c-forma').value, obs: $('#c-obs').value.trim(), alteradoEm: agora };
+    const arquivo = arq ? await enviarArquivo(arq) : null; // o anexo sobe antes: a conta só grava com ele no servidor
+    if (arquivo) base.arquivo = arquivo;
+    if (editando) {
+      await gravar(Object.assign(cru(antigo), base, { id: editando, valor: r2(valor), vencimento: venc }));
+      toast(`${descricao} corrigida.`);
+    } else if (n === 1) {
+      await gravar(Object.assign(base, { id: novoId('ct'), valor: r2(valor), vencimento: venc, situacao: 'aberta', criadoEm: agora }));
+      toast(`${tipo === 'receber' ? 'Conta a receber' : 'Conta a pagar'} salva: ${descricao}, ${fR(valor)}.`);
+    } else {
+      // centavos inteiros: o que sobra da divisão vai na 1ª parcela
+      const grupo = novoId('gr'), total = Math.round(valor * 100), parte = Math.floor(total / n);
+      const ops = Array.from({ length: n }, (_, i) => ({ tipo: 'set', col: 'contas', obj: Object.assign({}, base, {
+        id: novoId('ct'), grupo, parcela: i + 1, parcelas: n, valor: (parte + (i === 0 ? total - parte * n : 0)) / 100, vencimento: somarMeses(venc, i), situacao: 'aberta', criadoEm: agora,
+      }) }));
+      await api('POST', 'api/lote', { ops });
+      pedirContas();
+      toast(`${descricao}: ${n} parcelas salvas, a 1ª vence em ${fmtData(venc)}.`);
+    }
+    limparConta();
+  } catch (e) { msgForm(f, msgErro(e), 'erro'); }
+  finally { delete f.dataset.salvando; renderEstado(); }
+}
+async function mudar(c, mudanca, aviso) {
+  try { await gravar(mudanca(cru(c))); toast(aviso); }
+  catch (e) { toast(msgErro(e), true); }
+}
+
+/* ---------- pagar, receber e "a prazo" ---------- */
+function abrirBaixa(id, modo) {
+  const c = S.porId.get(id), f = $('#f-baixa');
+  if (!c) return;
+  UI.baixa = { id, modo };
+  f.hidden = false;
+  $$('#f-baixa [data-so]').forEach(el => { el.hidden = el.dataset.so !== modo; });
+  // a operação é recebida pelo valor dela (está no Controle): só a data
+  ['#b-valor', '#b-forma'].forEach(s => { if (ehOperacao(c)) $(s).closest('.campo').hidden = true; });
+  const receber = c.tipo === 'receber';
+  $('#b-titulo').textContent = (modo === 'prazo' ? 'A prazo: ' : receber ? 'Receber: ' : 'Pagar: ') + c.descricao + parcelaTxt(c) + ' (' + fR(c.valor) + ')';
+  $('#b-data-rot').textContent = receber ? 'Recebido em' : 'Pago em';
+  $('#b-valor-rot').textContent = receber ? 'Valor recebido (R$)' : 'Valor pago (R$)';
+  $('#b-data').value = hojeISO();
+  $('#b-valor').value = nf2.format(c.valor);
+  $('#b-forma').value = c.forma || '';
+  $('#b-venc').value = '';
+  msgForm(f, '', '');
+  f.scrollIntoView({ block: 'start' });
+  $(modo === 'prazo' ? '#b-venc' : '#b-data').focus({ preventScroll: true });
+}
+function fecharBaixa() { UI.baixa = null; $('#f-baixa').hidden = true; }
+async function salvarBaixa(f) {
+  if (f.dataset.salvando || !UI.baixa) return;
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const c = S.porId.get(UI.baixa.id), prazo = UI.baixa.modo === 'prazo', op = ehOperacao(c || {});
+  if (!c) { msgForm(f, 'Essa conta não existe mais.', 'erro'); return; }
+  const data = $('#b-data').value, v = op ? c.valor : lerNumero($('#b-valor').value), venc = $('#b-venc').value;
+  if (prazo && !venc) return erroCampo(f, '#b-venc', 'Escolha o vencimento.');
+  if (!prazo && !data) return erroCampo(f, '#b-data', 'Escolha a data.');
+  if (!prazo && (v == null || isNaN(v) || v < 0)) return erroCampo(f, '#b-valor', 'Escreva o valor, como 1.500,00.');
+  const agora = new Date().toISOString(), pago = { situacao: 'paga', pagoEm: data, valorPago: r2(v), forma: $('#b-forma').value, alteradoEm: agora };
+  f.dataset.salvando = '1';
+  renderEstado();
+  try {
+    // "a prazo": registro com o mesmo id da automática; o valor continua vindo da origem
+    if (prazo) await gravar({ id: c.id, origem: origemDe(c), vencimento: venc, situacao: 'aberta', criadoEm: agora });
+    else if (op) { await api('POST', 'api/receber/' + encodeURIComponent(c.origem.id), { pago: true, data }); pedirContas(); }
+    else if (c.origem) await gravar(Object.assign({ id: c.id, origem: origemDe(c), vencimento: c.vencimento }, pago));
+    else await gravar(Object.assign(cru(c), pago));
+    toast(prazo ? `${c.descricao}: a prazo, vence em ${fmtData(venc)}.` : `${c.tipo === 'receber' ? 'Recebida' : 'Paga'}: ${c.descricao}${parcelaTxt(c)}, ${fR(v)}.`);
+    fecharBaixa();
+  } catch (e) { msgForm(f, msgErro(e), 'erro'); }
+  finally { delete f.dataset.salvando; renderEstado(); }
+}
+
+/* ---------- planilha do Excel (.xlsx), montada aqui mesmo: a mesma do Estoque e do Controle de Operação ---------- */
+const XLSX_TIPO = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const TABELA_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = TABELA_CRC[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+/* zip sem compressão (método "store"), nomes em UTF-8 */
+function zipar(arquivos) {
+  const enc = new TextEncoder();
+  const partes = [], central = [];
+  let pos = 0;
+  for (const a of arquivos) {
+    const nome = enc.encode(a.nome), dados = enc.encode(a.texto), crc = crc32(dados);
+    const loc = new DataView(new ArrayBuffer(30));
+    loc.setUint32(0, 0x04034b50, true); loc.setUint16(4, 20, true); loc.setUint16(6, 0x0800, true); loc.setUint16(8, 0, true);
+    loc.setUint16(10, 0, true); loc.setUint16(12, 0x5B79, true); loc.setUint32(14, crc, true); loc.setUint32(18, dados.length, true);
+    loc.setUint32(22, dados.length, true); loc.setUint16(26, nome.length, true); loc.setUint16(28, 0, true);
+    partes.push(new Uint8Array(loc.buffer), nome, dados);
+    const cen = new DataView(new ArrayBuffer(46));
+    cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true); cen.setUint16(8, 0x0800, true);
+    cen.setUint16(10, 0, true); cen.setUint16(12, 0, true); cen.setUint16(14, 0x5B79, true); cen.setUint32(16, crc, true);
+    cen.setUint32(20, dados.length, true); cen.setUint32(24, dados.length, true); cen.setUint16(28, nome.length, true);
+    cen.setUint32(42, pos, true);
+    central.push(new Uint8Array(cen.buffer), nome);
+    pos += 30 + nome.length + dados.length;
+  }
+  const tamCentral = central.reduce((t, p) => t + p.length, 0);
+  const fim = new DataView(new ArrayBuffer(22));
+  fim.setUint32(0, 0x06054b50, true); fim.setUint16(8, arquivos.length, true); fim.setUint16(10, arquivos.length, true);
+  fim.setUint32(12, tamCentral, true); fim.setUint32(16, pos, true);
+  return new Blob([...partes, ...central, new Uint8Array(fim.buffer)], { type: XLSX_TIPO });
+}
+/* estilos da planilha (índices de cellXfs) */
+const XS = { cab: 1, data: 2, moeda: 3, txt: 4, forte: 5, vencido: 6, breve: 7, ok: 8, neutro: 9, titulo: 10, fraco: 11, inteiro: 12, grupo: 13, moedaForte: 14, cinza: 15, dataCinza: 16, moedaCinza: 17, intForte: 18, cabSeg: 19, grupoDoc: 20, grupoSeg: 21 };
+const ESTILOS_XLSX = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="&quot;R$&quot; #,##0.00"/></numFmts>
+<fonts count="9">
+<font><sz val="11"/><name val="Calibri"/><family val="2"/></font>
+<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>
+<font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font>
+<font><b/><sz val="16"/><color rgb="FF151A23"/><name val="Calibri"/><family val="2"/></font>
+<font><sz val="10"/><color rgb="FF535E72"/><name val="Calibri"/><family val="2"/></font>
+<font><b/><sz val="11"/><color rgb="FFBA2E29"/><name val="Calibri"/><family val="2"/></font>
+<font><b/><sz val="11"/><color rgb="FF8A5300"/><name val="Calibri"/><family val="2"/></font>
+<font><b/><sz val="11"/><color rgb="FF0B7550"/><name val="Calibri"/><family val="2"/></font>
+<font><sz val="11"/><color rgb="FF7A8496"/><name val="Calibri"/><family val="2"/></font>
+</fonts>
+<fills count="9">
+<fill><patternFill patternType="none"/></fill>
+<fill><patternFill patternType="gray125"/></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FF171C24"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFFBE2E0"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFFBEDD3"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFDBF2E7"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFE4E8EF"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFE2E8FA"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FF2B3F8C"/><bgColor indexed="64"/></patternFill></fill>
+</fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFD3D9E3"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="22">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top"/></xf>
+<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="5" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="6" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="7" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="8" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="2" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="165" fontId="2" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="8" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf numFmtId="164" fontId="8" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top"/></xf>
+<xf numFmtId="165" fontId="8" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="2" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="1" fillId="8" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="2" fillId="6" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
+<xf numFmtId="0" fontId="2" fillId="7" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+const xmlEsc = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function letraColuna(i) { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; }
+const serialExcel = d => Math.round((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 86400000);
+/* célula: texto ou número, ou { v, s } com estilo, ou { d: 'aaaa-mm-dd', s } para data */
+function celulaXlsx(ref, c) {
+  if (c == null || c === '') return '';
+  let v = c, s = 0;
+  if (typeof c === 'object') {
+    s = c.s || 0;
+    if ('d' in c) return c.d && /^\d{4}-\d{2}-\d{2}$/.test(c.d) ? `<c r="${ref}" s="${s || XS.data}"><v>${serialExcel(c.d)}</v></c>` : (s ? `<c r="${ref}" s="${s}"/>` : '');
+    v = c.v;
+  }
+  const est = s ? ` s="${s}"` : '';
+  if (v == null || v === '') return s ? `<c r="${ref}"${est}/>` : '';
+  if (typeof v === 'number') return isFinite(v) ? `<c r="${ref}"${est}><v>${v}</v></c>` : '';
+  return `<c r="${ref}" t="inlineStr"${est}><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+}
+/* aba: { nome, larguras, linhas, cabecalho (índice da linha do cabeçalho, para congelar e filtrar) } */
+function abaXlsx(aba) {
+  const nCols = Math.max(1, ...aba.linhas.map(l => l.length));
+  const linhas = aba.linhas.map((l, i) => `<row r="${i + 1}">${l.map((c, j) => celulaXlsx(letraColuna(j) + (i + 1), c)).join('')}</row>`).join('');
+  const cab = aba.cabecalho;
+  const painel = cab != null ? `<pane ySplit="${cab + 1}" topLeftCell="A${cab + 2}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${cab + 2}" sqref="A${cab + 2}"/>` : '';
+  aba.filtro = cab != null && aba.ultimaLinhaFiltro > cab + 1 ? `A${cab + 1}:${letraColuna(nCols - 1)}${aba.ultimaLinhaFiltro}` : '';
+  const cols = aba.larguras ? `<cols>${aba.larguras.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>` : '';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+    + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    + '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
+    + `<sheetViews><sheetView workbookViewId="0" showGridLines="0">${painel}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols}<sheetData>${linhas}</sheetData>`
+    + (aba.filtro ? `<autoFilter ref="${aba.filtro}"/>` : '')
+    + '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+}
+function nomeAbaXlsx(nome, usados) {
+  let base = String(nome).replace(/[:\\/?*[\]]/g, ' ').trim().slice(0, 31) || 'Planilha', n = base, i = 2;
+  while (usados.has(n.toLowerCase())) { const suf = ' (' + i++ + ')'; n = base.slice(0, 31 - suf.length) + suf; }
+  usados.add(n.toLowerCase());
+  return n;
+}
+function montarXlsx(abas) {
+  const usados = new Set();
+  abas.forEach(a => { a.nome = nomeAbaXlsx(a.nome, usados); });
+  const folhas = abas.map(abaXlsx);
+  const n = abas.length;
+  const nomesFiltro = abas.map((a, i) => (a.filtro ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${xmlEsc(a.nome.replace(/'/g, "''"))}'!${a.filtro.replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')}</definedName>` : '')).join('');
+  const arquivos = [
+    { nome: '[Content_Types].xml', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+      + abas.map((a, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')
+      + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>' },
+    { nome: '_rels/.rels', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>' },
+    { nome: 'docProps/core.xml', texto: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Financeiro</dc:title><dc:creator>Painel Deconto</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0, 19)}Z</dcterms:created></cp:coreProperties>` },
+    { nome: 'docProps/app.xml', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Painel Deconto</Application></Properties>' },
+    { nome: 'xl/workbook.xml', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>'
+      + abas.map((a, i) => `<sheet name="${xmlEsc(a.nome)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') + '</sheets>'
+      + (nomesFiltro ? `<definedNames>${nomesFiltro}</definedNames>` : '') + '</workbook>' },
+    { nome: 'xl/_rels/workbook.xml.rels', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + abas.map((a, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')
+      + `<Relationship Id="rId${n + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { nome: 'xl/styles.xml', texto: ESTILOS_XLSX },
+    ...folhas.map((x, i) => ({ nome: `xl/worksheets/sheet${i + 1}.xml`, texto: x })),
+  ];
+  return zipar(arquivos);
+}
+
+const xT = v => ({ v: v == null ? '' : v, s: XS.txt });
+const xF = v => ({ v: v == null ? '' : v, s: XS.forte });
+const xN = v => ({ v: v == null || v === '' ? '' : v, s: XS.txt });
+const xR = v => ({ v: v == null || v === '' ? '' : Math.round(v * 100) / 100, s: XS.moeda });
+function abaSimples(nome, titulo, sub, colunas, larguras, linhas) {
+  return { nome, cabecalho: 3, ultimaLinhaFiltro: linhas.length + 4, larguras,
+    linhas: [[{ v: titulo, s: XS.titulo }], [{ v: sub + ' · ' + plural(linhas.length, 'linha', 'linhas'), s: XS.fraco }], [], colunas.map(c => ({ v: c, s: XS.cab })), ...linhas] };
+}
+function planilhaFinanceiro() {
+  const emp = $('#f-empresa').value, d = new Date();
+  const sub = ['Financeiro Deconto', nomeMes(UI.mes), emp, 'emitido em ' + fmtData(iso(d)) + ' às ' + agoraHM()].filter(Boolean).join(' · ');
+  const contas = contasDaTela().map(c => [{ d: c.vencimento, s: XS.data }, xT(c.tipo === 'receber' ? 'A receber' : 'A pagar'), xF(c.descricao + parcelaTxt(c)), xT(c.empresa), xT(c.categoria), xT(c.pessoa),
+    xR(c.valor), xT(situacaoTxt(c)), { d: c.pagoEm, s: XS.data }, xR(c.valorPago), xT(c.forma), xT(c.origem ? ORIGEM[c.origem.sistema][0].replace('do ', '') : 'Lançada'), xT(c.obs)]);
+  const f = S.fluxo, t = f.totais;
+  const aba = abaSimples('Fluxo de caixa', 'Fluxo de caixa de ' + nomeMes(f.mes), sub, ['Dia', 'Recebido', 'A receber', 'Pago', 'A pagar', 'Saldo'], [12, 15, 15, 15, 15, 16],
+    f.dias.map(x => [{ d: x.data, s: XS.data }, xR(x.entradas), xR(x.entradasPrev), xR(x.saidas), xR(x.saidasPrev), { v: x.saldo, s: XS.moedaForte }]));
+  if (f.dias.length) aba.linhas.push([{ v: 'Total', s: XS.grupo }, ...[t.entradas, t.entradasPrev, t.saidas, t.saidasPrev, t.saldo].map(v => ({ v, s: XS.moedaForte }))]);
+  return montarXlsx([
+    abaSimples('Contas', 'Contas do mês', sub, ['Vencimento', 'Tipo', 'Descrição', 'Empresa', 'Categoria', 'Fornecedor / cliente', 'Valor', 'Situação', 'Pago em', 'Valor pago', 'Forma', 'De onde', 'Observação'], [12, 11, 34, 22, 14, 24, 13, 11, 12, 13, 10, 12, 30], contas),
+    aba,
+  ]);
+}
+function baixarExcel() {
+  let arq;
+  try { arq = planilhaFinanceiro(); } catch (e) { toast('Não consegui montar a planilha.', true); return; }
+  const url = URL.createObjectURL(arq), a = document.createElement('a');
+  a.href = url; a.download = 'financeiro-' + UI.mes + '.xlsx'; a.rel = 'noopener';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2000);
+  toast('Planilha salva.');
+}
+
+/* ---------- eventos ---------- */
+function ligarEventos() {
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-acao]');
+    if (!b) return;
+    const c = S.porId.get(b.dataset.id), agora = new Date().toISOString();
+    switch (b.dataset.acao) {
+      case 'sair': api('POST', '/api/sair', {}).catch(() => {}).then(() => { location.href = '/entrar'; }); break;
+      case 'pagar': abrirBaixa(b.dataset.id, 'pagar'); break;
+      case 'prazo': abrirBaixa(b.dataset.id, 'prazo'); break;
+      case 'tirar-prazo': if (c) apagar(c.id).then(() => toast(`${c.descricao}: paga na data, sem prazo.`), er => toast(msgErro(er), true)); break;
+      case 'desfazer-op': if (c) api('POST', 'api/receber/' + encodeURIComponent(c.origem.id), { pago: false }).then(() => { pedirContas(); toast(`${c.descricao}: volta a receber.`); }, er => toast(msgErro(er), true)); break;
+      case 'fechar-baixa': fecharBaixa(); break;
+      case 'editar': if (c) editarConta(c); break;
+      case 'cancelar-edicao': limparConta(); break;
+      case 'cancelar': if (c) mudar(c, x => Object.assign(x, { situacao: 'cancelada', alteradoEm: agora }), `${c.descricao} cancelada.`); break;
+      case 'reabrir': if (c) mudar(c, x => { delete x.pagoEm; delete x.valorPago; return Object.assign(x, { situacao: 'aberta', alteradoEm: agora }); }, `${c.descricao} aberta de novo.`); break;
+      case 'apagar': UI.confirmar = b.dataset.id; renderContas(); break;
+      case 'apagar-nao': UI.confirmar = ''; renderContas(); break;
+      case 'apagar-sim': UI.confirmar = ''; if (c) apagar(c.id).then(() => toast(`${c.descricao} apagada.`), er => toast(msgErro(er), true)); break;
+      case 'excel': baixarExcel(); break;
+    }
+  });
+  const trocarMes = () => { const v = $('#f-mes').value; if (/^\d{4}-\d{2}$/.test(v) && v !== UI.mes) { UI.mes = v; render(); pedirContas(); } };
+  document.addEventListener('change', e => {
+    const el = e.target;
+    if (el.id === 'f-mes') trocarMes();
+    else if (el.id === 'f-empresa') { render(); pedirContas(); }
+    else if (el.id === 'f-tipo') render();
+    else if (el.id === 'c-tipo') ajustarConta();
+  });
+  document.addEventListener('input', e => {
+    e.target.removeAttribute('aria-invalid');
+    if (e.target.id === 'f-mes') trocarMes();
+    else if (['c-valor', 'c-parcelas'].includes(e.target.id)) ajustarConta();
+  });
+  document.addEventListener('submit', e => {
+    e.preventDefault();
+    if (e.target.id === 'f-conta') salvarConta(e.target);
+    else if (e.target.id === 'f-baixa') salvarBaixa(e.target);
+  });
+}
+
+function iniciar() {
+  const formas = '<option value="">—</option>' + FORMAS.map(x => `<option>${esc(x)}</option>`).join('');
+  $('#c-forma').innerHTML = formas;
+  $('#b-forma').innerHTML = formas;
+  ligarEventos();
+  limparConta();
+  render();
+  if (!PAINEL) return;
+  $('#quem').hidden = false;
+  $('#quem-nome').textContent = PAINEL.nome || PAINEL.usuario || '';
+  ouvirServidor();
+}
+iniciar();
+</script>
