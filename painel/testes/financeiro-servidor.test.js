@@ -360,3 +360,31 @@ test('operação a receber vence 30 dias depois; paga direto no Controle conta c
   assert.deepStrictEqual([p('o-b').vencimento, p('o-b').prazo], ['2026-11-24', 'semana']);
   assert.deepStrictEqual([p('o-c').situacao, p('o-c').pagoEm], ['paga', '2026-11-02']);
 });
+
+test('multa paga pela empresa vira conta a pagar até ser paga; do motorista, cancelada ou sem vencimento não entra', () => {
+  const multa = (id, extra) => Object.assign({ id, data: '2026-11-02', veiculoTipo: 'caminhao', veiculoId: 'cam-1', infracao: 'Excesso de velocidade', orgao: 'PRF', valor: 195.23, vencimento: '2026-11-25', quemPaga: 'empresa', situacao: 'aguardando' }, extra);
+  const r = calc({ frota: {
+    caminhoes: [{ id: 'cam-1', placa: 'ABC1D23', empresa: D }], semirreboques: [{ id: 'sr-1', placa: 'SRB1A11', empresa: M }],
+    multas: [
+      multa('mu-1'),
+      multa('mu-sr', { veiculoTipo: 'semirreboque', veiculoId: 'sr-1', valor: 130.16, vencimento: '2026-11-19', situacao: 'recurso' }),
+      multa('mu-paga', { situacao: 'paga', pagoEm: '2026-11-18', valorPago: 156.18 }),
+      multa('mu-paga-sem-data', { situacao: 'paga' }),
+      multa('mu-mot', { quemPaga: 'motorista' }), multa('mu-canc', { situacao: 'cancelada' }),
+      multa('mu-sem-venc', { vencimento: '' }), multa('mu-sem-valor', { valor: null }), multa('mu-sem-quem', { quemPaga: '' }),
+    ],
+  } });
+  assert.deepStrictEqual(r.contas.map(c => c.id).sort(), ['auto:frota:multas:mu-1', 'auto:frota:multas:mu-paga', 'auto:frota:multas:mu-paga-sem-data', 'auto:frota:multas:mu-sr']);
+  const m1 = por(r, 'auto:frota:multas:mu-1');
+  assert.deepStrictEqual([m1.tipo, m1.valor, m1.situacao, m1.vencimento, m1.empresa, m1.categoria, m1.pessoa, m1.prazo, m1.aPrazo],
+    ['pagar', 195.23, 'aberta', '2026-11-25', D, 'Multas', 'PRF', 'semana', false]);
+  assert.deepStrictEqual(m1.origem, { sistema: 'frota', col: 'multas', id: 'mu-1', link: '/frota/#multas' });
+  assert.strictEqual(m1.descricao, 'Multa · Excesso de velocidade · ABC1D23');
+  const sr = por(r, 'auto:frota:multas:mu-sr');
+  assert.deepStrictEqual([sr.empresa, sr.situacao, sr.prazo], [M, 'aberta', 'vencida'], 'em recurso continua a pagar');
+  const pg = por(r, 'auto:frota:multas:mu-paga');
+  assert.deepStrictEqual([pg.situacao, pg.pagoEm, pg.valorPago, pg.valor, pg.prazo], ['paga', '2026-11-18', 156.18, 195.23, ''], 'data e valor pagos vêm da multa');
+  const sd = por(r, 'auto:frota:multas:mu-paga-sem-data');
+  assert.deepStrictEqual([sd.pagoEm, sd.valorPago], ['2026-11-25', 195.23]);
+  assert.strictEqual(mexeNoFinanceiro('frota', { tipo: 'set', col: 'multas' }), true, 'gravar multa avisa o Financeiro');
+});

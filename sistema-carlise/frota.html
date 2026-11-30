@@ -412,6 +412,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     <a class="aba" role="tab" href="#manutencao" data-aba="manutencao">Manutenção</a>
     <a class="aba" role="tab" href="#preventiva" data-aba="preventiva">Preventiva</a>
     <a class="aba" role="tab" href="#documentos" data-aba="documentos">Documentos <span class="cont" id="cont-docs" hidden></span></a>
+    <a class="aba" role="tab" href="#multas" data-aba="multas">Multas</a>
     <a class="aba" role="tab" href="#relatorio" data-aba="relatorio">Relatório</a>
     <a class="aba" role="tab" href="#frota" data-aba="frota">Frota</a>
     <a class="aba" role="tab" href="#checklist" data-aba="checklist" hidden>Checklist</a>
@@ -765,6 +766,62 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     </section>
   </section>
 
+  <!-- MULTAS -->
+  <section class="vista" id="v-multas" data-vista="multas" hidden>
+    <div class="cab"><div class="bloco" style="gap:4px"><h1 class="h1">Multas</h1><p class="hint">Cada multa com o motorista, o prazo para indicar o condutor e o boleto. A que a empresa paga entra sozinha no Financeiro.</p></div></div>
+    <form class="ficha" id="f-multa" novalidate data-col="multas">
+      <div class="ficha-cab">
+        <h2 class="h2" data-novo="Lançar multa" data-editar="Corrigir multa">Lançar multa</h2>
+        <button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a correção</button>
+      </div>
+      <div class="campos">
+        <div class="campo"><label for="mu-veic">Caminhão ou semirreboque</label><select id="mu-veic" name="veiculo" data-lista="veiculos"></select></div>
+        <div class="campo"><label for="mu-data">Data da infração</label><input type="date" id="mu-data" name="data"></div>
+        <div class="campo"><label for="mu-hora">Hora</label><input type="time" id="mu-hora" name="hora"></div>
+        <div class="campo"><label for="mu-mot">Motorista</label><select id="mu-mot" name="motoristaId" data-lista="mot-opc"></select><span class="dica" id="mu-mot-dica"></span></div>
+        <div class="campo largo"><label for="mu-local">Local</label><input type="text" id="mu-local" name="local" autocomplete="off" placeholder="Rodovia, km, cidade"></div>
+        <div class="campo"><label for="mu-ait">Nº do auto (AIT)</label><input type="text" id="mu-ait" name="ait" autocomplete="off"></div>
+        <div class="campo"><label for="mu-orgao">Órgão autuador</label><input type="text" id="mu-orgao" name="orgao" autocomplete="off" placeholder="PRF, DER, Detran…"></div>
+        <div class="campo largo"><label for="mu-infracao">Infração</label><input type="text" id="mu-infracao" name="infracao" autocomplete="off" placeholder="Código e descrição, como na notificação"></div>
+        <div class="campo"><label for="mu-grav">Gravidade</label><select id="mu-grav" name="gravidade"></select></div>
+        <div class="campo"><label for="mu-valor">Valor (R$)</label><input type="text" id="mu-valor" name="valor" data-tipo="dec" inputmode="decimal" autocomplete="off"><span class="dica">O da notificação.</span></div>
+        <div class="campo"><label for="mu-chegou">Notificação chegou em</label><input type="date" id="mu-chegou" name="chegouEm"><span class="dica" id="mu-prazo-dica"></span></div>
+        <div class="campo"><label for="mu-venc">Vencimento do boleto</label><input type="date" id="mu-venc" name="vencimento"></div>
+        <div class="campo"><label for="mu-quem">Quem paga</label><select id="mu-quem" name="quemPaga"><option value="empresa">Empresa</option><option value="motorista">Motorista</option></select></div>
+        <div class="campo"><label for="mu-sit">Situação</label><select id="mu-sit" name="situacao"></select></div>
+        <div class="campo" data-mu-paga hidden><label for="mu-pago-em">Paga em</label><input type="date" id="mu-pago-em" name="pagoEm"><span class="dica">Em branco: hoje.</span></div>
+        <div class="campo" data-mu-paga hidden><label for="mu-valor-pago">Valor pago (R$)</label><input type="text" id="mu-valor-pago" name="valorPago" data-tipo="dec" inputmode="decimal" autocomplete="off"><span class="dica">Em branco: o valor da multa.</span></div>
+        <div class="campo largo"><label for="mu-obs">Observação</label><input type="text" id="mu-obs" name="obs" autocomplete="off"></div>
+        <div class="campo largo">
+          <label for="mu-arquivo">Foto ou PDF da notificação</label>
+          <input type="file" id="mu-arquivo" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.jpg,.jpeg,.png,.webp,.gif,.pdf">
+          <div class="arq-atual" hidden></div>
+        </div>
+      </div>
+      <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar multa" data-editar="Salvar a correção">Salvar multa</button><p class="f-msg" role="status"></p></div>
+    </form>
+
+    <section class="bloco">
+      <div class="bloco-cab">
+        <div><h2 class="h2">Multas lançadas</h2><p class="hint" id="mu-resumo"></p></div>
+        <div class="filtros">
+          <label class="sr" for="fmu-sit">Situação</label><select id="fmu-sit"></select>
+          <label class="sr" for="fmu-mot">Motorista</label><select id="fmu-mot" data-lista="filtro-motoristas" data-vazio="Todos os motoristas"></select>
+          <label class="sr" for="fmu-veic">Veículo</label><select id="fmu-veic" data-lista="filtro-veiculos" data-vazio="Todos os veículos"></select>
+          <label for="fmu-ini">De</label><input type="date" id="fmu-ini" style="width:auto">
+          <label for="fmu-fim">até</label><input type="date" id="fmu-fim" style="width:auto">
+          <button class="btn small" type="button" data-acao="multas-excel">Baixar no Excel (.xlsx)</button>
+        </div>
+      </div>
+      <div class="tabela-box"><table class="tabela" id="t-multas"></table></div>
+    </section>
+
+    <section class="bloco">
+      <div class="bloco-cab"><div><h2 class="h2">Pontos por motorista</h2><p class="hint" id="mu-pontos-hint"></p></div></div>
+      <div class="tabela-box"><table class="tabela" id="t-mu-pontos"></table></div>
+    </section>
+  </section>
+
   <!-- RELATÓRIO -->
   <section class="vista" id="v-relatorio" data-vista="relatorio" hidden>
     <div class="cab nao-imprime">
@@ -895,10 +952,11 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     </section>
 
     <section class="bloco" id="sec-config">
-      <div class="bloco-cab"><div><h2 class="h2">Configurações</h2><p class="hint">Quando um item da preventiva passa a “vence em breve” e quando o consumo vira aviso no Painel.</p></div></div>
+      <div class="bloco-cab"><div><h2 class="h2">Configurações</h2><p class="hint">Quando um item da preventiva passa a “vence em breve” e quando o consumo e os pontos em multas viram aviso no Painel.</p></div></div>
       <form class="metas barra-rel" id="f-config" novalidate>
         <label for="cfg-breve">Preventiva: “em breve” com</label><input type="text" id="cfg-breve" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="90"><span>% do intervalo</span>
         <label for="cfg-desvio">Consumo: avisar com o último tanque</label><input type="text" id="cfg-desvio" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="20"><span>% pior que a média</span>
+        <label for="cfg-pontos">Multas: avisar com</label><input type="text" id="cfg-pontos" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="30"><span>pontos do motorista em 12 meses</span>
         <button class="btn small ghost" type="submit">Salvar</button>
       </form>
     </section>
@@ -977,7 +1035,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
    no próprio navegador (localStorage), com cópia em .json.
    ==================================================================== */
 
-const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config'];
+const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'multas'];
 // só no Painel Deconto, gravadas só pelo servidor (o checklist do app do ponto): ficam fora das cópias e dos exemplos
 const COLS_SERVIDOR = ['checklists', 'pendencias'];
 const D = {};
@@ -1015,8 +1073,8 @@ const SIT_MOT = { ativo: 'Ativo', afastado: 'De férias ou afastado', desligado:
 const PILL_SIT = { rodando: 'ok', parado: '', oficina: 'warn', fora: '', ativo: 'ok', afastado: 'warn', desligado: '' };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const FORM_DA_COL = { dias: 'f-dia', abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc' };
-const VISTA_DO_FORM = { 'f-dia': 'dia', 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos' };
+const FORM_DA_COL = { dias: 'f-dia', abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', multas: 'f-multa' };
+const VISTA_DO_FORM = { 'f-dia': 'dia', 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-multa': 'multas' };
 
 /* ---------- utilidades ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1648,6 +1706,7 @@ function render() {
   else if (UI.aba === 'relatorio') renderRelatorio();
   else if (UI.aba === 'frota') renderFrota();
   else if (UI.aba === 'checklist') renderChecklist();
+  else if (UI.aba === 'multas') renderMultas();
   renderMelhorias(); // aba Preventiva e os blocos de vencimentos, consumo e configurações
 }
 
@@ -1694,6 +1753,7 @@ function htmlLista(tipo, el) {
       + '<optgroup label="Caminhões">' + opcoes(camAtivos().map(c => ['caminhao:' + c.id, rotuloCam(c)])) + '</optgroup>'
       + '<optgroup label="Semirreboques">' + opcoes(semisAtivos().map(s => ['semirreboque:' + s.id, rotuloSemi(s)])) + '</optgroup>';
     case 'donos-doc': return htmlLista('veiculos', el) + '<optgroup label="Motoristas (cursos)">' + opcoes(motsAtivos().map(m => ['motorista:' + m.id, m.nome])) + '</optgroup>';
+    case 'filtro-motoristas': return `<option value="">${esc(vazio)}</option>` + opcoes(todos('motoristas').sort(porNome).map(m => [m.id, m.nome]));
     case 'filtro-caminhoes': return `<option value="">${esc(vazio)}</option>` + opcoes(todos('caminhoes').filter(c => naCat('caminhao', c)).sort(porPlaca).map(c => [c.id, rotuloCam(c) + (c.situacao === 'fora' ? ' (fora da frota)' : '')]));
     case 'filtro-veiculos': return `<option value="">${esc(vazio)}</option>`
       + '<optgroup label="Caminhões">' + opcoes(todos('caminhoes').filter(c => naCat('caminhao', c)).sort(porPlaca).map(c => ['caminhao:' + c.id, rotuloCam(c)])) + '</optgroup>'
@@ -1797,6 +1857,7 @@ function calcAlertas() {
     }
   }
   out.push(...alertasMelhorias()); // preventiva, cursos dos motoristas e consumo
+  out.push(...alertasMultas()); // indicação do condutor, boleto e pontos
   const atuais = docsAtuais();
   for (const d of D.documentos.values()) {
     if (!atuais.has(d.id) || !d.vencimento) continue;
@@ -2496,13 +2557,13 @@ function botaoSeguro(tipo, v, atuais) {
   return PRECISA_SEGURO(tipo, v) ? `<button class="btn small" type="button" data-acao="novo-seguro" data-veic="${tipo}:${esc(v.id)}">Cadastrar seguro</button>` : '';
 }
 function rotuloArquivo(a) { return a ? (a.tipo === 'application/pdf' ? 'PDF' : 'foto') : ''; }
-function celArquivo(d) {
+function celArquivo(d, col = 'documentos') {
   const a = d.arquivo;
   if (!a || !a.id) return '<span class="sem">—</span>';
   const tam = a.tamanho ? ` <span class="fraco">${a.tamanho > 1048576 ? nf1.format(a.tamanho / 1048576) + ' MB' : nf0.format(Math.max(1, a.tamanho / 1024)) + ' KB'}</span>` : '';
   if (a.onde === 'nuvem' && Armazem.modo !== 'nuvem') return `<span class="fraco">${rotuloArquivo(a)} guardado no claude.ai</span>`;
   if (a.onde === 'nuvem') return `<a class="lnk" href="/_blob/${esc(a.id)}" target="_blank" rel="noopener">Ver ${rotuloArquivo(a)}</a>${tam}`;
-  return `<button class="lnk" type="button" data-acao="abrir-arquivo" data-alvo="documentos:${esc(d.id)}">Ver ${rotuloArquivo(a)}</button>${tam}`;
+  return `<button class="lnk" type="button" data-acao="abrir-arquivo" data-alvo="${col}:${esc(d.id)}">Ver ${rotuloArquivo(a)}</button>${tam}`;
 }
 
 /* arquivos anexados: na conta (assets) quando aberto pelo claude.ai, no navegador (IndexedDB) no computador */
@@ -2589,8 +2650,8 @@ function msgArquivo(e) {
     default: return 'Não consegui guardar o arquivo. Tente de novo.';
   }
 }
-async function abrirArquivo(docId) {
-  const d = D.documentos.get(docId);
+async function abrirArquivo(col, id) {
+  const d = D[col] && D[col].get(id);
   if (!d || !d.arquivo) return;
   try {
     const b = await Arquivos.ler(d.arquivo);
@@ -2643,11 +2704,11 @@ function detalheDoc(d) {
   if (d.obs) p.push(d.obs);
   return p.join(' · ');
 }
-function mostrarArquivoAtual(reg) {
-  const box = $('#doc-arquivo-atual');
+function mostrarArquivoAtual(reg, f = $('#f-doc')) {
+  const box = $('.arq-atual', f), tirar = f.id + '-tirar';
   if (!reg || !reg.arquivo || !reg.arquivo.id) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
-  box.innerHTML = `<span>Arquivo guardado: <strong>${esc(reg.arquivo.nome || 'documento')}</strong></span>${celArquivo(reg)}<label class="check" for="doc-tirar"><input type="checkbox" id="doc-tirar"><span>Tirar o arquivo</span></label><span class="fraco">Ou escolha outro arquivo acima para trocar.</span>`;
+  box.innerHTML = `<span>Arquivo guardado: <strong>${esc(reg.arquivo.nome || 'documento')}</strong></span>${celArquivo(reg, f.dataset.col)}<label class="check" for="${tirar}"><input type="checkbox" id="${tirar}"><span>Tirar o arquivo</span></label><span class="fraco">Ou escolha outro arquivo acima para trocar.</span>`;
 }
 function novoDocPara(veiculo, base) {
   const f = $('#f-doc');
@@ -3860,6 +3921,7 @@ const PADROES = {
   'f-cam': () => ({ tipo: TIPOS_CAM[1], situacao: 'rodando', categoria: UI.categoria !== SEM_CAT ? UI.categoria : '' }),
   'f-semi': () => ({ tipo: TIPOS_SEMI[0], eixos: '3', situacao: 'rodando', categoria: UI.categoria !== SEM_CAT ? UI.categoria : '' }),
   'f-mot': () => ({ categoria: 'E', situacao: 'ativo' }),
+  'f-multa': () => ({ quemPaga: 'empresa', situacao: 'aguardando' }),
 };
 function limparForm(f, manter) {
   const base = PADROES[f.id]();
@@ -3872,6 +3934,7 @@ function limparForm(f, manter) {
   if (f.id === 'f-ab') { $('#ab-calc').innerHTML = ''; delete $('#ab-valor').dataset.auto; ajustarTanque(''); $('#ab-onde-dica').textContent = ''; }
   if (f.id === 'f-man') { $('#man-km').placeholder = ''; ajustarCamposManut(); mostrarPecas([]); ajustarItensPlano([]); }
   if (f.id === 'f-doc') { delete f.dataset.substitui; $('#doc-arquivo').value = ''; $('#doc-arquivo-limpar').hidden = true; mostrarArquivoAtual(null); ajustarDoc(); }
+  if (f.id === 'f-multa') { $('#mu-arquivo').value = ''; mostrarArquivoAtual(null, f); delete $('#mu-mot').dataset.sugerido; $('#mu-mot-dica').textContent = ''; ajustarMulta(); }
 }
 function msgForm(f, txt, tipo) { const m = $('.f-msg', f); m.textContent = txt; m.className = 'f-msg ' + (tipo || ''); }
 function marcarErro(f, nome, txt) {
@@ -4001,9 +4064,6 @@ async function salvarForm(f) {
       if (!o.valor) o.valor = Math.round(o.valorParcela * o.parcelas * 100) / 100;
     } else { o.parcelas = null; o.valorParcela = null; }
     if (o.emissao && o.vencimento && o.vencimento < o.emissao) return marcarErro(f, 'vencimento', 'O vencimento está antes da emissão.');
-    const arq = $('#doc-arquivo').files && $('#doc-arquivo').files[0];
-    if (arq && !tipoDoArquivo(arq)) { msgForm(f, msgArquivo({ code: 'unsupported_type' }), 'erro'); return; }
-    if (arq && arq.size > LIMITE_ARQ) { msgForm(f, msgArquivo({ code: 'too_large' }), 'erro'); return; }
     const v = vt === 'caminhao' ? cam(vid) : semi(vid);
     const velho = !editando && f.dataset.substitui ? D.documentos.get(f.dataset.substitui) : null;
     if (velho && velho.veiculoId === vid && velho.tipo === o.tipo) o.substitui = velho.id;
@@ -4012,9 +4072,24 @@ async function salvarForm(f) {
     if (!o.nome) return marcarErro(f, 'nome', 'Escreva o nome do motorista.');
     if (o.situacao === 'desligado') { const c = camDoMot(editando); if (c) ops.push(['set', 'caminhoes', Object.assign({}, c, { motoristaId: '' })]); }
     aviso = `Motorista ${o.nome} salvo.`;
+  } else if (col === 'multas') {
+    if (!o.veiculo) return marcarErro(f, 'veiculo', 'Escolha o caminhão ou o semirreboque.');
+    if (!o.data) return marcarErro(f, 'data', 'Escolha a data da infração.');
+    if (!GRAVIDADE[o.gravidade]) return marcarErro(f, 'gravidade', 'Escolha a gravidade, como está na notificação.');
+    for (const [k, txt] of [['valor', 'O valor'], ['valorPago', 'O valor pago']]) if (o[k] != null && (isNaN(o[k]) || o[k] < 0)) return marcarErro(f, k, txt + ' tem que ser só números, como 195,23.');
+    if (o.chegouEm && o.chegouEm < o.data) return marcarErro(f, 'chegouEm', 'A notificação não pode chegar antes da infração.');
+    [o.veiculoTipo, o.veiculoId] = o.veiculo.split(':');
+    delete o.veiculo;
+    if (o.situacao !== 'paga') { o.pagoEm = ''; o.valorPago = null; }
+    else if (!o.pagoEm) o.pagoEm = hojeISO();
+    aviso = `Multa salva: ${nomeVeic(o.veiculoTipo, o.veiculoId)}, ${fmtData(o.data)}${o.motoristaId ? ', ' + nomeMot(o.motoristaId) : ''}.`;
   }
+  // foto ou PDF do formulário (documento ou multa)
+  const campoArq = $('input[type="file"]', f), arq = campoArq && campoArq.files && campoArq.files[0];
+  if (arq && !tipoDoArquivo(arq)) { msgForm(f, msgArquivo({ code: 'unsupported_type' }), 'erro'); return; }
+  if (arq && arq.size > LIMITE_ARQ) { msgForm(f, msgArquivo({ code: 'too_large' }), 'erro'); return; }
 
-  const id = editando || novoId({ dias: 'dia', abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc' }[col]);
+  const id = editando || novoId({ dias: 'dia', abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', multas: 'mul' }[col]);
   const reg = Object.assign({}, antigo || {}, o, { id });
   if (!antigo) reg.criadoEm = new Date().toISOString();
   delete reg.exemplo;
@@ -4026,11 +4101,10 @@ async function salvarForm(f) {
   const botao = $('button[type="submit"]', f);
   botao.disabled = true;
   f.dataset.salvando = '1';
-  // arquivo do documento: guarda antes de gravar o registro que aponta para ele
+  // arquivo do documento ou da multa: guarda antes de gravar o registro que aponta para ele
   let arquivoNovo = null, arquivoVelho = null;
-  if (col === 'documentos') {
-    const arq = $('#doc-arquivo').files && $('#doc-arquivo').files[0];
-    const tirar = $('#doc-tirar') && $('#doc-tirar').checked;
+  if (campoArq) {
+    const tirar = $('#' + f.id + '-tirar') && $('#' + f.id + '-tirar').checked;
     if (arq) {
       msgForm(f, 'Guardando o arquivo…', '');
       try { arquivoNovo = await Arquivos.guardar(arq); }
@@ -4063,7 +4137,7 @@ function editar(col, id) {
   if (UI.aba !== vista) { location.hash = vista; mostrarAba(vista); }
   f.hidden = false;
   const dados = Object.assign({}, reg);
-  if (col === 'manutencoes' || col === 'documentos') dados.veiculo = reg.veiculoTipo + ':' + reg.veiculoId;
+  if (col === 'manutencoes' || col === 'documentos' || col === 'multas') dados.veiculo = reg.veiculoTipo + ':' + reg.veiculoId;
   // manutenção de antes das peças: o valor que tinha era tudo, vira o serviço
   if (col === 'manutencoes' && dados.servico == null) dados.servico = reg.valor;
   limparForm(f);
@@ -4073,6 +4147,7 @@ function editar(col, id) {
   if (col === 'abastecimentos') { ajustarTanque(reg.tanqueId || ''); calcAb(); }
   if (col === 'manutencoes') { ajustarCamposManut(); mostrarPecas(Array.isArray(reg.pecas) ? reg.pecas : []); ajustarItensPlano(reg.planoItens || []); }
   if (col === 'documentos') { ajustarDoc(); mostrarArquivoAtual(reg); }
+  if (col === 'multas') { ajustarMulta(); mostrarArquivoAtual(reg, f); }
   f.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const primeiro = $('input, select', f);
   if (primeiro) primeiro.focus({ preventScroll: true });
@@ -4101,7 +4176,7 @@ async function apagarRegistro(col, id) {
     await gravarVarios(ops);
     const f = document.getElementById(FORM_DA_COL[col]);
     if (f && f.dataset.editando === id) limparForm(f, ['data']);
-    if (col === 'documentos' && reg.arquivo) Arquivos.apagar(reg.arquivo);
+    if (reg.arquivo) Arquivos.apagar(reg.arquivo);
     toast('Apagado.');
   } catch (e) { toast(msgErro(e), true); }
 }
@@ -4430,21 +4505,23 @@ function alertasMelhorias() {
 
 /* ---------- Configurações (aba Frota) ---------- */
 function preencherConfig() {
-  const c = percentuais(), f = $('#f-config'), sig = JSON.stringify(c);
+  const c = Object.assign({ pontos: limitePontos() }, percentuais()), f = $('#f-config'), sig = JSON.stringify(c);
   if (f.dataset.sig === sig || f.contains(document.activeElement)) return;
   f.dataset.sig = sig;
   $('#cfg-breve').value = c.breve;
   $('#cfg-desvio').value = c.desvio;
+  $('#cfg-pontos').value = c.pontos;
 }
 async function salvarConfig() {
-  const breve = lerNumero($('#cfg-breve').value, true), desvio = lerNumero($('#cfg-desvio').value, true);
+  const breve = lerNumero($('#cfg-breve').value, true), desvio = lerNumero($('#cfg-desvio').value, true), pontos = lerNumero($('#cfg-pontos').value, true);
   if (!(breve >= 1 && breve <= 99)) { toast('Escreva de 1 a 99 % para o “em breve” da preventiva.', true); $('#cfg-breve').focus(); return; }
   if (!(desvio >= 1 && desvio <= 90)) { toast('Escreva de 1 a 90 % para o aviso de consumo.', true); $('#cfg-desvio').focus(); return; }
+  if (!(pontos >= 1 && pontos <= 99)) { toast('Escreva de 1 a 99 pontos para o aviso de multas.', true); $('#cfg-pontos').focus(); return; }
   try {
-    await gravar('config', { id: 'percentuais', breve, desvio });
+    await gravarVarios([['set', 'config', { id: 'percentuais', breve, desvio }], ['set', 'config', { id: 'multas', limitePontos: pontos }]]);
     $('#f-config').dataset.sig = '';
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    toast(`Configurações salvas: em breve com ${breve}% do intervalo; consumo avisa com ${desvio}% pior.`);
+    toast(`Configurações salvas: em breve com ${breve}% do intervalo; consumo avisa com ${desvio}% pior; multas avisam com ${pontos} pontos.`);
   } catch (e) { toast(msgErro(e), true); }
 }
 
@@ -4774,7 +4851,7 @@ function mostrarAba(aba) {
 }
 function rotear() {
   const h = (location.hash || '').replace('#', '');
-  mostrarAba(['painel', 'dia', 'abastecer', 'manutencao', 'preventiva', 'documentos', 'relatorio', 'frota', 'checklist'].includes(h) ? h : 'painel');
+  mostrarAba(['painel', 'dia', 'abastecer', 'manutencao', 'preventiva', 'documentos', 'multas', 'relatorio', 'frota', 'checklist'].includes(h) ? h : 'painel');
 }
 
 function ligarEventos() {
@@ -4827,7 +4904,8 @@ function ligarEventos() {
       case 'preencher-empresas': preencherEmpresas(); break;
       case 'docs-pdf': baixarDocumentosPDF(); break;
       case 'ver-alertas': e.preventDefault(); location.hash = 'painel'; mostrarAba('painel'); setTimeout(() => { const b = $('#bloco-alertas'); if (b && !b.hidden) b.scrollIntoView({ block: 'start' }); }, 50); break;
-      case 'abrir-arquivo': abrirArquivo(alvo[1]); break;
+      case 'abrir-arquivo': abrirArquivo(alvo[0], alvo[1]); break;
+      case 'multas-excel': baixarMultasExcel(); break;
       case 'novo-seguro': {
         const f = novoDocPara(b.dataset.veic, { tipo: 'Seguro do veículo', pagamento: 'avista' });
         msgForm(f, 'Seguro: coloque o vencimento (fim da vigência) e salve. Seguradora, apólice e valor são opcionais.', '');
@@ -4950,15 +5028,16 @@ function ligarEventos() {
    Pendência fechada: "resolvido" (rota do servidor, com a observação) ou uma manutenção do mesmo
    caminhão ligada a ela (pendenciaId); apagar essa manutenção reabre a pendência.
    ==================================================================== */
-const CK = { resolvendo: '', obs: '', ver: '', controle: null }; // controle: caminhões e agenda do Controle de Operação
+const CK = { resolvendo: '', obs: '', ver: '', controle: null }; // controle: caminhões, agenda, operações e motoristas do Controle de Operação
 $('.aba[data-aba="checklist"]').hidden = !PAINEL;
 // a agenda do dia e os caminhões munck vêm do Controle de Operação (outra página): lidos ao abrir e a cada 5 minutos
+// (as operações e os motoristas: para sugerir o motorista da multa)
 async function lerControle() {
   try {
     const r = await fetch('/operacao/api/dados', { credentials: 'same-origin' });
     if (!r.ok) return;
     const d = await r.json();
-    CK.controle = { caminhoes: d.caminhoes || [], agenda: d.agenda || [] };
+    CK.controle = { caminhoes: d.caminhoes || [], agenda: d.agenda || [], km: d.km || [], motoristas: d.motoristas || [] };
     agendarRender();
   } catch (e) { /* sem internet ou sem o Controle: fica o que já tinha */ }
 }
@@ -5125,6 +5204,140 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => { if (e.target.id === 'ck-f-cam' || e.target.id === 'ck-f-dia') { CK.ver = ''; render(); } });
 
+/* ====================================================================
+   MULTAS
+   Cada multa com o veículo, o motorista (sugerido pelo dia lançado, pelo Controle ou o fixo),
+   o prazo para indicar o condutor e o boleto. A que a empresa paga o servidor põe sozinho no
+   Financeiro como conta a pagar (painel/servidor/financeiro.js).
+   ==================================================================== */
+const PRAZO_INDICACAO = 30; // CTB art. 257 § 7º (Lei 14.071/2020): 30 dias depois que a notificação da autuação chegou
+const GRAVIDADE = { leve: ['Leve', 3], media: ['Média', 4], grave: ['Grave', 5], gravissima: ['Gravíssima', 7] };
+const SIT_MULTA = { aguardando: 'Aguardando indicação', indicado: 'Condutor indicado', recurso: 'Em recurso', paga: 'Paga', cancelada: 'Cancelada' };
+const pontosDe = m => (GRAVIDADE[m.gravidade] || [])[1] || 0;
+const prazoIndicacao = m => (m.situacao === 'aguardando' && m.chegouEm ? somaDias(m.chegouEm, PRAZO_INDICACAO) : '');
+const boletoAberto = m => !!m.vencimento && m.situacao !== 'paga' && m.situacao !== 'cancelada';
+const limitePontos = () => { const c = D.config.get('multas') || {}; return c.limitePontos > 0 ? c.limitePontos : 30; };
+const multaNaCat = m => { const v = m.veiculoTipo === 'semirreboque' ? semi(m.veiculoId) : cam(m.veiculoId); return !v || naCat(m.veiculoTipo, v); };
+const nomeMulta = m => `multa ${m.ait ? m.ait + ' ' : ''}do ${nomeVeic(m.veiculoTipo, m.veiculoId)}`;
+
+/* quem dirigia: o dia lançado aqui; senão a operação ou a agenda do Controle naquele dia (o caminhão
+   pelo id ou pela placa; o motorista pelo id ou pelo nome); senão o motorista fixo do caminhão hoje.
+   Semirreboque: o dia em que ele estava engatado; senão o caminhão em que está engatado hoje. */
+function motoristaSugerido(veiculo, data) {
+  const [vt, vid] = String(veiculo || '').split(':');
+  if (!vid || !data) return null;
+  const dia = todos('dias').find(r => r.data === data && r.motoristaId && (vt === 'caminhao' ? r.caminhaoId : r.semirreboqueId) === vid);
+  if (dia) return { id: dia.motoristaId, fonte: 'Sugerido pelo dia lançado.' };
+  const c = vt === 'caminhao' ? cam(vid) : camDoSemi(vid);
+  if (!c) return null;
+  const ct = CK.controle;
+  if (ct) {
+    const ids = new Set([c.id, ...ct.caminhoes.filter(x => x && normPlaca(x.placa) === normPlaca(c.placa)).map(x => x.id)]);
+    const noDia = a => a && ids.has(a.caminhaoId) && a.motoristaId && a.data <= data && data <= (a.dataFim > a.data ? a.dataFim : a.data);
+    const nome = s => String(s || '').trim().toLowerCase();
+    for (const [lista, fonte] of [[ct.km, 'Sugerido pela operação do Controle.'], [ct.agenda.filter(a => a && a.situacao !== 'cancelado'), 'Sugerido pela agenda do Controle.']]) {
+      const r = lista.find(noDia), doControle = r && ct.motoristas.find(x => x && x.id === r.motoristaId);
+      const m = r && (mot(r.motoristaId) || (doControle && todos('motoristas').find(x => nome(x.nome) === nome(doControle.nome))));
+      if (m) return { id: m.id, fonte };
+    }
+  }
+  return c.motoristaId ? { id: c.motoristaId, fonte: 'Sugerido: motorista fixo — confira.' } : null;
+}
+/* muda o motorista quando muda o veículo ou a data, a não ser que a pessoa já tenha escolhido outro */
+function sugerirMotorista() {
+  const sel = $('#mu-mot');
+  if (sel.value && sel.value !== sel.dataset.sugerido) return;
+  const s = motoristaSugerido($('#mu-veic').value, $('#mu-data').value);
+  if (s) garantirOpcao(sel, s.id);
+  sel.value = s ? s.id : '';
+  sel.dataset.sugerido = sel.value;
+  $('#mu-mot-dica').textContent = s ? s.fonte : '';
+}
+/* data e valor pagos só na multa paga; o prazo de indicação assim que tem a chegada da notificação */
+function ajustarMulta() {
+  const ch = $('#mu-chegou').value;
+  $$('#f-multa [data-mu-paga]').forEach(el => { el.hidden = $('#mu-sit').value !== 'paga'; });
+  $('#mu-prazo-dica').textContent = ch ? `Indicar o condutor até ${fmtData(somaDias(ch, PRAZO_INDICACAO))}.` : `O prazo para indicar o condutor é de ${PRAZO_INDICACAO} dias depois que ela chegou.`;
+}
+/* pontos de cada motorista: multas dele com a infração nos últimos 12 meses, sem as canceladas */
+function pontosPorMotorista() {
+  const desde = somaPrazo(hojeISO(), -12, 'meses'), out = new Map();
+  for (const m of D.multas.values()) {
+    if (!m.motoristaId || m.situacao === 'cancelada' || !(m.data > desde)) continue;
+    const p = out.get(m.motoristaId) || { pontos: 0, n: 0 };
+    p.pontos += pontosDe(m);
+    p.n++;
+    out.set(m.motoristaId, p);
+  }
+  return out;
+}
+function alertasMultas() {
+  const out = [], h = hojeISO();
+  for (const m of D.multas.values()) {
+    if (!multaNaCat(m)) continue;
+    for (const [data, txt] of [[prazoIndicacao(m), 'Indicação do condutor da ' + nomeMulta(m)], [boletoAberto(m) ? m.vencimento : '', 'Boleto da ' + nomeMulta(m)]]) {
+      if (!data) continue;
+      const dd = difDias(h, data);
+      if (dd < 0) out.push({ nivel: 'vencido', ordem: dd, txt: `${txt}: venceu em ${fmtData(data)}.` });
+      else if (dd <= 7) out.push({ nivel: 'breve', ordem: dd, txt: `${txt}: vence ${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : 'em ' + dd + ' dias'} (${fmtData(data)}).` });
+    }
+  }
+  const lim = limitePontos();
+  for (const [id, p] of pontosPorMotorista()) if (p.pontos >= lim) out.push({ nivel: 'aviso', ordem: -p.pontos, txt: `${nomeMot(id)} tem ${p.pontos} pontos em multas nos últimos 12 meses (aviso com ${lim}).` });
+  return out;
+}
+function multasDaTela() {
+  const fs = $('#fmu-sit').value, fm = $('#fmu-mot').value, fv = $('#fmu-veic').value, fi = $('#fmu-ini').value, ff = $('#fmu-fim').value;
+  return todos('multas').filter(m => multaNaCat(m) && (!fs || m.situacao === fs) && (!fm || m.motoristaId === fm) && (!fv || m.veiculoTipo + ':' + m.veiculoId === fv) && (!fi || m.data >= fi) && (!ff || m.data <= ff))
+    .sort((a, b) => (b.data || '').localeCompare(a.data || '') || (b.hora || '').localeCompare(a.hora || ''));
+}
+function pillPrazo(data, rotulo) {
+  const dd = difDias(hojeISO(), data);
+  return `<span class="pill ${dd < 0 ? 'bad' : dd <= 7 ? 'warn' : ''}">${esc(rotulo + ' ' + fmtData(data))}</span>`;
+}
+function renderMultas() {
+  ajustarMulta();
+  const lista = multasDaTela();
+  $('#mu-resumo').textContent = lista.length ? `${plural(lista.length, 'multa', 'multas')}, ${fR(soma(lista, m => m.valor))}.` : '';
+  tabela('#t-multas', [['Data'], ['Veículo'], ['Motorista'], ['Infração'], ['Pontos'], ['Valor', 'n'], ['Prazos'], ['Situação'], ['Arquivo'], ['', 'n']], lista.map(m => {
+    const pi = prazoIndicacao(m), g = GRAVIDADE[m.gravidade];
+    return `<tr${m.situacao === 'cancelada' ? ' class="antigo"' : ''}><td class="d">${esc(fmtData(m.data))}${m.hora ? `<div class="fraco">${esc(m.hora)}</div>` : ''}</td>
+      <td>${esc(nomeVeic(m.veiculoTipo, m.veiculoId))}</td><td>${m.motoristaId ? esc(nomeMot(m.motoristaId)) : '<span class="sem">—</span>'}</td>
+      <td><span class="forte">${esc(m.infracao || 'Multa')}</span><div class="fraco">${esc([m.ait, m.orgao, m.local].filter(Boolean).join(' · '))}</div></td>
+      <td>${g ? esc(g[0] + ' · ' + g[1] + ' pontos') : '<span class="sem">—</span>'}</td>
+      <td class="n">${m.valor != null ? fR(m.valor) : '<span class="sem">—</span>'}<div class="fraco">paga ${m.quemPaga === 'motorista' ? 'o motorista' : 'a empresa'}</div></td>
+      <td>${pi ? pillPrazo(pi, 'Indicar até') : ''}${boletoAberto(m) ? ' ' + pillPrazo(m.vencimento, 'Boleto') : ''}</td>
+      <td><span class="pill ${m.situacao === 'paga' ? 'ok' : ''}">${esc(SIT_MULTA[m.situacao] || '')}</span>${m.situacao === 'paga' && m.pagoEm ? `<div class="fraco">em ${esc(fmtData(m.pagoEm))}</div>` : ''}</td>
+      <td>${celArquivo(m, 'multas')}</td><td class="acoes">${acoesHTML('multas', m.id)}</td></tr>`;
+  }), null, D.multas.size ? 'Nenhuma multa com este filtro.' : 'Nenhuma multa lançada.');
+  const lim = limitePontos(), pts = [...pontosPorMotorista()].sort((a, b) => b[1].pontos - a[1].pontos);
+  $('#mu-pontos-hint').textContent = `Infrações dos últimos 12 meses, sem as canceladas. Avisa no Painel com ${lim} pontos (muda em Frota › Configurações).`;
+  tabela('#t-mu-pontos', [['Motorista'], ['Multas', 'n'], ['Pontos', 'n']], pts.map(([id, p]) => `<tr><td class="forte">${esc(nomeMot(id))}</td><td class="n">${nf0.format(p.n)}</td><td class="n">${p.pontos >= lim ? `<span class="pill bad">${p.pontos}</span>` : p.pontos}</td></tr>`),
+    null, 'Nenhum motorista com pontos nos últimos 12 meses.');
+}
+/* planilha das multas que estão na tela (com os filtros) */
+function planilhaMultas() {
+  const t = v => ({ v: v == null ? '' : v, s: XS.txt }), dt = v => ({ d: v || '', s: XS.data }), r = v => ({ v: v == null ? '' : v, s: XS.moeda });
+  const colunas = ['Data', 'Hora', 'Veículo', 'Motorista', 'Nº do auto', 'Órgão', 'Infração', 'Local', 'Gravidade', 'Pontos', 'Valor', 'Quem paga', 'Notificação chegou', 'Indicar até', 'Vencimento do boleto', 'Situação', 'Paga em', 'Valor pago', 'Observação'];
+  const linhas = multasDaTela().map(m => [dt(m.data), t(m.hora), { v: nomeVeic(m.veiculoTipo, m.veiculoId), s: XS.forte }, t(nomeMot(m.motoristaId)), t(m.ait), t(m.orgao), t(m.infracao), t(m.local),
+    t((GRAVIDADE[m.gravidade] || [''])[0]), { v: pontosDe(m), s: XS.inteiro }, r(m.valor), t(m.quemPaga === 'motorista' ? 'Motorista' : 'Empresa'), dt(m.chegouEm), dt(prazoIndicacao(m)), dt(m.vencimento),
+    t(SIT_MULTA[m.situacao] || ''), dt(m.pagoEm), r(m.valorPago), t(m.obs)]);
+  return montarXlsx([{ nome: 'Multas', cabecalho: 3, ultimaLinhaFiltro: linhas.length + 4, larguras: [12, 7, 11, 22, 16, 12, 36, 28, 11, 8, 12, 11, 14, 12, 14, 20, 12, 12, 40],
+    linhas: [[{ v: 'Multas', s: XS.titulo }], [{ v: 'DECONTO · ' + emitido().toLowerCase() + ' · ' + plural(linhas.length, 'multa', 'multas'), s: XS.fraco }], [], colunas.map(v => ({ v, s: XS.cab })), ...linhas] }]);
+}
+async function baixarMultasExcel() {
+  let arq;
+  try { arq = planilhaMultas(); } catch (e) { toast('Não consegui montar a planilha.', true); return; }
+  if (await baixar('multas-' + hojeISO() + '.xlsx', arq, XLSX_TIPO)) toast('Planilha das multas salva.');
+}
+document.addEventListener('change', e => {
+  const id = e.target.id;
+  if (id === 'mu-veic' || id === 'mu-data') sugerirMotorista();
+  else if (id === 'mu-mot') $('#mu-mot-dica').textContent = '';
+  else if (id === 'mu-sit' || id === 'mu-chegou') ajustarMulta();
+  else if (['fmu-sit', 'fmu-mot', 'fmu-veic', 'fmu-ini', 'fmu-fim'].includes(id)) { UI.confirmar = null; render(); }
+});
+
 function montarListasFixas() {
   const preencher = (sel, itens) => { $(sel).innerHTML = itens.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(''); };
   preencher('#cam-tipo', TIPOS_CAM.map(t => [t, t]));
@@ -5138,7 +5351,10 @@ function montarListasFixas() {
   $('#cat-global').value = UI.categoria;
   preencher('#semi-sit', Object.entries(SIT_SEMI));
   preencher('#mot-sit', Object.entries(SIT_MOT));
-  ['f-dia', 'f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc'].forEach(id => limparForm(document.getElementById(id)));
+  preencher('#mu-grav', [['', 'Escolha a gravidade'], ...Object.entries(GRAVIDADE).map(([v, [nome, pts]]) => [v, `${nome} (${pts} pontos)`])]);
+  preencher('#mu-sit', Object.entries(SIT_MULTA));
+  preencher('#fmu-sit', [['', 'Todas as situações'], ...Object.entries(SIT_MULTA)]);
+  ['f-dia', 'f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-multa'].forEach(id => limparForm(document.getElementById(id)));
 }
 
 async function iniciar() {
