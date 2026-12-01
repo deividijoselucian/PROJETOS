@@ -520,7 +520,7 @@ async function enviarChecklist(req, res, f) {
    O cliente entra com usuário e senha que o admin criou no Controle de Operação; a sessão é o cookie
    "cliente" (só em /cliente), nada a ver com a do painel. Só lê, e só o que portal.js monta com o nome
    dele. Acesso desligado ou com senha nova perde a sessão na hora. */
-const { portalDoCliente } = require('./portal');
+const { portalDoCliente, bolDoPortal, bolAssinarPortal, bolTravado } = require('./portal');
 const { paginaCliente } = require('./paginas');
 const DIAS_SESSAO_CLIENTE = 30;
 const SAIU_CLIENTE = 'Entre de novo com o seu usuário e a senha.';
@@ -543,8 +543,10 @@ async function rotaCliente(req, res, rota, metodo) {
   if (qual === '' && metodo === 'GET') return html(res, 200, paginaCliente());
   if (qual === 'dados' && metodo === 'GET') {
     const a = sessaoCliente(req);
-    return a ? json(res, 200, portalDoCliente(bancos.operacao.todos(), a.cliente, noFuso(new Date()).data)) : json(res, 401, { erro: SAIU_CLIENTE });
+    return a ? json(res, 200, Object.assign(portalDoCliente(bancos.operacao.todos(), a.cliente, noFuso(new Date()).data), { boletins: bolDoPortal(bancos.operacao.todos(), a.cliente) })) : json(res, 401, { erro: SAIU_CLIENTE });
   }
+  const bolRota = /^boletins\/([\w-]+)\/assinar$/.exec(qual);
+  if (bolRota && metodo === 'POST') return bolAssinar(req, res, bolRota[1]);
   if (metodo !== 'POST' || (qual !== 'entrar' && qual !== 'sair')) { req.resume(); return json(res, 404, { erro: 'Não encontrado.' }); }
   if (!String(req.headers['content-type'] || '').startsWith('application/json')) { req.resume(); return json(res, 415, { erro: 'Formato inválido.' }); }
   if (qual === 'sair') {
@@ -570,6 +572,22 @@ async function rotaCliente(req, res, rota, metodo) {
   sessoesCliente[chaveSessao(tok)] = { usuario, ate: agora + DIAS_SESSAO_CLIENTE * 86400000 };
   gravarJSON(ARQ_SES_CLIENTE, sessoesCliente);
   return json(res, 200, { ok: true }, { 'Set-Cookie': cookieCliente(req, tok, DIAS_SESSAO_CLIENTE * 86400) });
+}
+/* Boletim de medição: o cliente confere e assina o dele (portal.js diz se pode). A hora e o IP são os daqui. */
+const BOL_CORPO_MAX = 300 * 1024; // a assinatura (até 200 KB) e o nome
+async function bolAssinar(req, res, id) {
+  const a = sessaoCliente(req);
+  if (!a) { req.resume(); return json(res, 401, { erro: SAIU_CLIENTE }); }
+  if (!String(req.headers['content-type'] || '').startsWith('application/json')) { req.resume(); return json(res, 415, { erro: 'Formato inválido.' }); }
+  const corpo = await lerJSONCorpo(req, BOL_CORPO_MAX).catch(e => { if (e && e.status === 413) return 413; throw e; });
+  if (corpo === 413) return json(res, 413, { erro: 'A assinatura passou de 200 KB. Limpe e assine de novo.' });
+  // daqui até aplicar não há await: duas assinaturas ao mesmo tempo não viram duas
+  const r = bolAssinarPortal(bancos.operacao.pegar('boletins', id), a.cliente, corpo || {}, new Date().toISOString(), ipDe(req));
+  if (r.erro) return json(res, r.status, { erro: r.erro });
+  const op = bancos.operacao.aplicar({ tipo: 'set', col: 'boletins', obj: r.obj });
+  if (!op || !(await gravou(bancos.operacao))) return json(res, 500, NAO_GRAVOU);
+  avisar('operacao', op);
+  return json(res, 200, { ok: true });
 }
 /* /operacao/api/acessos-clientes (só o admin): GET lista; POST { usuario, cliente } cria; POST /<usuario>
    { ativo } liga ou desliga; POST /<usuario>/senha gera outra. A senha o servidor gera, mostra uma vez só
@@ -798,8 +816,12 @@ async function rotear(req, res) {
   if (resto[0] === 'dados' && resto.length === 3) {
     const col = resto[1], id = decodeURIComponent(resto[2]);
     if ((metodo === 'PUT' || metodo === 'DELETE') && soServidor(col)) { req.resume(); return json(res, 403, SO_SERVIDOR); }
+    // boletim de medição: o que foi enviado ou assinado não muda (portal.js)
+    const bolErro = depois => (sis.id === 'operacao' && col === 'boletins' ? bolTravado(banco.pegar(col, id), depois) : '');
     if (metodo === 'PUT') {
       const obj = await lerJSONCorpo(req, 2e6);
+      const travado = bolErro(Object.assign({}, obj, { id }));
+      if (travado) return json(res, 409, { erro: travado });
       const op = banco.aplicar({ tipo: 'set', col, obj: Object.assign({}, obj, { id }) });
       if (!op) return json(res, 400, { erro: 'Registro inválido.' });
       if (!(await gravou(banco))) return json(res, 500, NAO_GRAVOU);
@@ -807,6 +829,8 @@ async function rotear(req, res) {
       return json(res, 200, { ok: true });
     }
     if (metodo === 'DELETE') {
+      const travado = bolErro(null);
+      if (travado) return json(res, 409, { erro: travado });
       const op = banco.aplicar({ tipo: 'del', col, id });
       if (!op) return json(res, 400, { erro: 'Registro inválido.' });
       if (!(await gravou(banco))) return json(res, 500, NAO_GRAVOU);

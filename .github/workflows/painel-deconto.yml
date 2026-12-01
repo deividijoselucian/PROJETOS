@@ -47,6 +47,7 @@ jobs:
           node --test painel/testes/epi-servidor.test.js
           node --test painel/testes/portal-servidor.test.js
           node --test painel/testes/despesas-servidor.test.js
+          node --test painel/testes/boletins-servidor.test.js
 
       - name: Montar o pacote
         run: bash painel/servidor/montar-pacote.sh dist
