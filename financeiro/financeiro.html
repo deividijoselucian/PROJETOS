@@ -134,6 +134,11 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 #tudo[data-aba="despesas"] > :not(:first-child):not(.abas):not(#aba-despesas), #tudo:not([data-aba="despesas"]) > #aba-despesas { display: none !important; }
 #t-despesas .fraco a { color: var(--accent); }
 .recibo img { display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: var(--sunk); }
+/* aba Cobrança: como a aba Despesas, mostra só a sua seção; um cartão por cliente */
+#tudo[data-aba="cobranca"] > :not(:first-child):not(.abas):not(#aba-cobranca), #tudo:not([data-aba="cobranca"]) > #aba-cobranca { display: none !important; }
+.cob-grupo { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--sombra); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cob-grupo h3 { margin: 0; }
+.cob-hist { margin: 0; padding-left: 18px; color: var(--muted); font-size: 0.88rem; overflow-wrap: anywhere; }
 </style>
 
 <header class="barra">
@@ -160,7 +165,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 
   <div id="tudo" class="bloco" style="gap:20px" hidden>
   <div class="bloco" style="gap:4px"><h1 class="h1">Financeiro</h1><p class="hint">Contas lançadas aqui e as que entram sozinhas: operações do Controle e dias do DECONTO a receber, manutenções, abastecimentos no posto e compras do Estoque (já pagas na data).</p></div>
-  <nav class="abas" aria-label="Seções"><a href="#contas" data-aba="contas">Contas</a><a href="#despesas" data-aba="despesas">Despesas <span class="cont" id="cont-despesas" hidden></span></a></nav>
+  <nav class="abas" aria-label="Seções"><a href="#contas" data-aba="contas">Contas</a><a href="#despesas" data-aba="despesas">Despesas <span class="cont" id="cont-despesas" hidden></span></a><a href="#cobranca" data-aba="cobranca">Cobrança <span class="cont" id="cob-cont" title="Promessas de pagamento vencidas" hidden></span></a></nav>
 
   <section class="bloco" id="bloco-avisos" hidden>
     <h2 class="h2">Contas vencendo</h2>
@@ -238,6 +243,34 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
       <div><h2 class="h2" id="acerto-titulo">Acerto do mês</h2><p class="hint">Por funcionário, no mês escolhido. A reembolsar: aprovadas que ainda não foram pagas (pague nas Contas).</p></div>
       <div class="tabela-box"><table class="tabela" id="t-acerto"></table></div>
     </div>
+  </section>
+
+  <section class="bloco" id="aba-cobranca" style="gap:20px">
+    <div><h2 class="h2">Cobrança de atrasados</h2><p class="hint" id="cob-resumo"></p></div>
+    <div class="bloco" id="cob-bloco-avisos" hidden>
+      <h3 class="h2">Promessas vencidas</h3>
+      <ul class="avisos" id="cob-avisos"></ul>
+    </div>
+    <form class="ficha baixa" id="cob-f-contato" novalidate hidden>
+      <h2 class="h2" id="cob-ct-titulo">Contato de cobrança</h2>
+      <div class="campos">
+        <div class="campo"><label for="cob-ct-tel">Telefone com DDD</label><input id="cob-ct-tel" inputmode="tel" autocomplete="off" placeholder="(DDD) 9xxxx-xxxx"><span class="dica">É para onde vai o WhatsApp.</span></div>
+        <div class="campo"><label for="cob-ct-email">E-mail</label><input id="cob-ct-email" inputmode="email" autocomplete="off"></div>
+        <div class="campo largo"><label for="cob-ct-obs">Observação</label><input id="cob-ct-obs" autocomplete="off" placeholder="Ex.: falar com o financeiro, de manhã"></div>
+      </div>
+      <div class="acoes-linha"><button class="btn" type="submit">Salvar</button><button class="btn ghost" type="button" data-acao="cob-fechar">Fechar</button><span class="f-msg" role="status"></span></div>
+    </form>
+    <form class="ficha baixa" id="cob-f-registro" novalidate hidden>
+      <h2 class="h2" id="cob-rg-titulo">Registrar cobrança</h2>
+      <div class="campos">
+        <div class="campo"><label for="cob-rg-data">Data</label><input type="date" id="cob-rg-data"></div>
+        <div class="campo"><label for="cob-rg-como">Como</label><select id="cob-rg-como"><option value="whatsapp">WhatsApp</option><option value="ligacao">Ligação</option><option value="email">E-mail</option><option value="pessoalmente">Pessoalmente</option></select></div>
+        <div class="campo"><label for="cob-rg-promessa">Prometeu pagar em</label><input type="date" id="cob-rg-promessa"><span class="dica">Vazio se não prometeu.</span></div>
+        <div class="campo largo"><label for="cob-rg-obs">Observação</label><input id="cob-rg-obs" autocomplete="off"></div>
+      </div>
+      <div class="acoes-linha"><button class="btn" type="submit">Salvar</button><button class="btn ghost" type="button" data-acao="cob-fechar">Fechar</button><span class="f-msg" role="status"></span></div>
+    </form>
+    <div class="grupos" id="cob-lista"></div>
   </section>
   </div>
 </main>
@@ -340,6 +373,7 @@ async function lerContas() {
   S.empresas = d.empresas || [];
   S.fluxo = d.fluxo;
   S.despesas = (d.despesas || []).filter(x => x && typeof x.data === 'string');
+  S.cobContatos = d.contatos || []; S.cobRegistros = d.cobrancas || []; // aba Cobrança
   S.hoje = d.hoje;
   S.porId = new Map(S.contas.map(c => [c.id, c]));
   if (!UI.mes) { UI.mes = d.fluxo.mes; $('#f-mes').value = UI.mes; }
@@ -487,6 +521,7 @@ function render() {
   renderFluxo();
   renderContas();
   renderDespesas();
+  renderCobranca();
 }
 
 /* ---------- conta lançada ---------- */
@@ -959,7 +994,7 @@ function baixarExcelDespesas() {
 }
 // a aba vem do endereço (#despesas): o link "Ver a despesa" das contas e o do Painel abrem direto nela
 function mostrarAba() {
-  UI.aba = location.hash === '#despesas' ? 'despesas' : 'contas';
+  UI.aba = $$('.abas a').some(a => '#' + a.dataset.aba === location.hash) ? location.hash.slice(1) : 'contas';
   $('#tudo').dataset.aba = UI.aba;
   $$('.abas a').forEach(a => { if (a.dataset.aba === UI.aba) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
@@ -986,6 +1021,151 @@ document.addEventListener('change', e => {
 });
 $('#f-recusa').addEventListener('submit', e => { e.preventDefault(); salvarRecusa(e.target); });
 mostrarAba();
+
+/* ---------- cobrança de atrasados (aba Cobrança) ----------
+   As contas a receber vencidas (as mesmas de api/contas), por cliente. O contato de cobrança (coleção contatos)
+   e o registro de cada cobrança (coleção cobrancas) vêm junto com as contas. O cliente é o mesmo sem diferença
+   de maiúscula, minúscula ou espaço, como no Portal do cliente (chaveCliente em portal.js). */
+const COB_COMO = { whatsapp: 'WhatsApp', ligacao: 'Ligação', email: 'E-mail', pessoalmente: 'Pessoalmente' };
+S.cobContatos = [];
+S.cobRegistros = [];
+UI.cob = null; // { chave, nome } do cliente do formulário aberto
+UI.cobGrupos = new Map();
+const cobChave = s => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+const cobNome = s => String(s ?? '').trim().replace(/\s+/g, ' ');
+// só os dígitos, com o DDD (10 ou 11); o 55 do Brasil na frente sai. '' = sem telefone; null = não vale
+function cobTelefone(txt) {
+  let d = String(txt ?? '').replace(/\D/g, '');
+  if (!d) return '';
+  if (/^55\d{10,11}$/.test(d)) d = d.slice(2);
+  return /^\d{10,11}$/.test(d) ? d : null;
+}
+const cobFmtTel = d => (d ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : '');
+const cobDias = (de, ate) => Math.round((Date.parse(ate + 'T00:00:00Z') - Date.parse(de + 'T00:00:00Z')) / 86400000);
+const cobContato = chave => S.cobContatos.filter(x => x && cobChave(x.pessoa) === chave).sort((a, b) => String(b.alteradoEm || '').localeCompare(String(a.alteradoEm || '')))[0] || null;
+function cobGrupos() {
+  const hoje = hojeISO(), por = new Map();
+  for (const c of S.contas) {
+    if (c.tipo !== 'receber' || c.prazo !== 'vencida') continue;
+    const chave = cobChave(c.pessoa);
+    if (!por.has(chave)) por.set(chave, { chave, contas: [] });
+    por.get(chave).contas.push(c);
+  }
+  return [...por.values()].map(g => {
+    g.contas.sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.descricao.localeCompare(b.descricao, 'pt-BR'));
+    const antiga = g.contas[0].vencimento;
+    g.contato = g.chave ? cobContato(g.chave) : null;
+    g.tel = g.contato ? cobTelefone(g.contato.telefone) : '';
+    g.nome = cobNome(g.contato ? g.contato.pessoa : g.contas[0].pessoa) || 'Sem cliente na conta';
+    g.total = r2(g.contas.reduce((t, c) => t + c.valor, 0));
+    g.dias = cobDias(antiga, hoje);
+    // as cobranças deste atraso (desde o vencimento mais antigo), a mais nova primeiro; vale a promessa da mais nova que tem
+    g.registros = S.cobRegistros.filter(r => r && g.chave && cobChave(r.pessoa) === g.chave && String(r.data) >= antiga)
+      .sort((a, b) => String(b.data).localeCompare(String(a.data)) || String(b.criadoEm || '').localeCompare(String(a.criadoEm || '')));
+    g.promessa = (g.registros.find(r => r.promessa) || {}).promessa || '';
+    g.promessaVencida = !!g.promessa && g.promessa < hoje;
+    return g;
+  }).sort((a, b) => b.dias - a.dias || b.total - a.total || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+const cobTxtR = n => fR(n).replace(/\s/g, ' '); // sem o espaço que não quebra do Intl: a mensagem é colada em outro lugar
+function cobMensagem(g) {
+  return [`Olá, ${g.nome}! Tudo bem? Estas contas estão em aberto:`,
+    ...g.contas.map(c => `- ${c.descricao + parcelaTxt(c)}: ${cobTxtR(c.valor)}, venceu em ${fmtData(c.vencimento)}`),
+    `Total: ${cobTxtR(g.total)}`,
+    'Pode nos dizer quando consegue pagar? Se já pagou, é só desconsiderar. Obrigado!'].join('\n');
+}
+function renderCobranca() {
+  const grupos = cobGrupos(), quebradas = grupos.filter(g => g.promessaVencida);
+  UI.cobGrupos = new Map(grupos.map(g => [g.chave, g]));
+  $('#cob-cont').textContent = quebradas.length;
+  $('#cob-cont').hidden = !quebradas.length;
+  const n = grupos.reduce((t, g) => t + g.contas.length, 0), total = r2(grupos.reduce((t, g) => t + g.total, 0));
+  $('#cob-resumo').textContent = grupos.length ? `${plural(grupos.length, 'cliente', 'clientes')} · ${fR(total)} em ${plural(n, 'conta vencida', 'contas vencidas')} a receber, de todos os meses e empresas. O atraso mais antigo primeiro.` : 'Nenhuma conta a receber vencida.';
+  $('#cob-bloco-avisos').hidden = !quebradas.length;
+  $('#cob-avisos').innerHTML = quebradas.map(g => `<li class="bad"><div><strong>${esc(g.nome)}</strong> prometeu pagar em ${esc(fmtData(g.promessa))} e ainda deve ${esc(fR(g.total))}.</div></li>`).join('');
+  $('#cob-lista').innerHTML = grupos.map(g => {
+    const b = (acao, txt, cls) => `<button class="${cls || 'lnk'}" type="button" data-acao="${acao}">${txt}</button>`;
+    const contas = g.contas.map(c => `<li class="bad" data-conta="${esc(c.id)}"><div><strong>${esc(c.descricao + parcelaTxt(c))}</strong>
+      <div class="hint">${esc([c.empresa, 'venceu em ' + fmtData(c.vencimento), c.origem ? (ORIGEM[c.origem.sistema] || [''])[0] : ''].filter(Boolean).join(' · '))}</div></div>
+      <div class="fim"><span class="valor">${esc(fR(c.valor))}</span></div></li>`).join('');
+    const ct = g.contato, contato = ct ? [g.tel ? 'Telefone ' + cobFmtTel(g.tel) : 'Sem telefone', ct.email, ct.obs].filter(Boolean).join(' · ') : 'Sem telefone cadastrado.';
+    const hist = g.registros.map(r => `<li>${esc([fmtData(r.data), COB_COMO[r.como] || r.como, r.promessa ? 'prometeu pagar em ' + fmtData(r.promessa) : '', r.obs].filter(Boolean).join(' · '))}</li>`).join('');
+    const zap = g.tel ? `<a class="btn small" href="${esc(`https://wa.me/55${g.tel}?text=${encodeURIComponent(cobMensagem(g))}`)}" target="_blank" rel="noopener">WhatsApp</a>` : b('cob-sem-telefone', 'WhatsApp', 'btn small');
+    const acoes = g.chave ? `<div class="acoes-linha">${zap}${b('cob-copiar', 'Copiar mensagem', 'btn ghost small')}${b('cob-registrar', 'Registrar cobrança')}${b('cob-contato', ct ? 'Corrigir o contato' : 'Cadastrar o contato')}</div>`
+      : '<p class="hint">Essas contas estão sem o cliente: ponha o cliente na conta (ou na operação) para poder cobrar.</p>';
+    return `<div class="grupo cob-grupo" data-cob="${esc(g.chave)}"><h3>${esc(g.nome)} <span class="hint">${esc(`${plural(g.contas.length, 'conta', 'contas')} · ${fR(g.total)} · ${plural(g.dias, 'dia', 'dias')} de atraso`)}</span>${g.promessaVencida ? '<span class="pill bad">Promessa vencida</span>' : ''}</h3>
+      <ul class="avisos">${contas}</ul><p class="hint">${esc(contato)}</p>${hist ? `<ul class="cob-hist">${hist}</ul>` : ''}${acoes}</div>`;
+  }).join('');
+}
+function cobFechar() { UI.cob = null; $('#cob-f-contato').hidden = true; $('#cob-f-registro').hidden = true; }
+function cobAbrir(g, qual, aviso) {
+  cobFechar();
+  UI.cob = { chave: g.chave, nome: g.nome };
+  const contato = qual === 'contato', f = $(contato ? '#cob-f-contato' : '#cob-f-registro'), ct = g.contato || {};
+  f.hidden = false;
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  if (contato) {
+    $('#cob-ct-titulo').textContent = 'Contato de cobrança: ' + g.nome;
+    $('#cob-ct-tel').value = cobFmtTel(g.tel);
+    $('#cob-ct-email').value = ct.email || '';
+    $('#cob-ct-obs').value = ct.obs || '';
+  } else {
+    $('#cob-rg-titulo').textContent = 'Registrar cobrança: ' + g.nome;
+    $('#cob-rg-data').value = hojeISO();
+    $('#cob-rg-como').value = 'whatsapp';
+    $('#cob-rg-promessa').value = '';
+    $('#cob-rg-obs').value = '';
+  }
+  msgForm(f, aviso || '', '');
+  f.scrollIntoView({ block: 'start' });
+  $(contato ? '#cob-ct-tel' : '#cob-rg-data').focus({ preventScroll: true });
+}
+async function cobGravar(f, col, obj, aviso) {
+  f.dataset.salvando = '1';
+  renderEstado();
+  try { await api('PUT', `api/dados/${col}/${encodeURIComponent(obj.id)}`, obj); pedirContas(); toast(aviso); cobFechar(); }
+  catch (e) { msgForm(f, msgErro(e), 'erro'); }
+  finally { delete f.dataset.salvando; renderEstado(); }
+}
+function cobSalvarContato(f) {
+  if (f.dataset.salvando || !UI.cob) return;
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const tel = cobTelefone($('#cob-ct-tel').value), email = $('#cob-ct-email').value.trim();
+  if (tel === null) return erroCampo(f, '#cob-ct-tel', 'Escreva o telefone com DDD: 10 ou 11 números.');
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return erroCampo(f, '#cob-ct-email', 'Confira o e-mail.');
+  const antigo = cobContato(UI.cob.chave);
+  const obj = Object.assign({}, antigo, { id: antigo ? antigo.id : novoId('cob'), pessoa: antigo ? antigo.pessoa : UI.cob.nome, telefone: tel, email, obs: $('#cob-ct-obs').value.trim(), alteradoEm: new Date().toISOString() });
+  cobGravar(f, 'contatos', obj, `Contato salvo: ${obj.pessoa}.`);
+}
+function cobSalvarRegistro(f) {
+  if (f.dataset.salvando || !UI.cob) return;
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const data = $('#cob-rg-data').value, promessa = $('#cob-rg-promessa').value;
+  if (!data) return erroCampo(f, '#cob-rg-data', 'Escolha a data da cobrança.');
+  if (data > hojeISO()) return erroCampo(f, '#cob-rg-data', 'A data da cobrança não pode ser depois de hoje.');
+  if (promessa && promessa < data) return erroCampo(f, '#cob-rg-promessa', 'A promessa não pode ser antes da cobrança.');
+  const obj = { id: novoId('cob'), pessoa: UI.cob.nome, data, como: $('#cob-rg-como').value, obs: $('#cob-rg-obs').value.trim(), promessa, criadoEm: new Date().toISOString() };
+  cobGravar(f, 'cobrancas', obj, `Cobrança registrada: ${obj.pessoa}.`);
+}
+async function cobCopiar(g) {
+  const t = cobMensagem(g);
+  try { await navigator.clipboard.writeText(t); toast('Mensagem copiada. É só colar no WhatsApp ou no e-mail.'); }
+  catch (e) { window.prompt('Copie a mensagem:', t); }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-acao^="cob-"]');
+  if (!b) return;
+  const el = b.closest('[data-cob]'), g = el && UI.cobGrupos.get(el.dataset.cob);
+  switch (b.dataset.acao) {
+    case 'cob-sem-telefone': if (g) cobAbrir(g, 'contato', 'Cadastre o telefone com DDD para mandar pelo WhatsApp.'); break;
+    case 'cob-contato': if (g) cobAbrir(g, 'contato'); break;
+    case 'cob-registrar': if (g) cobAbrir(g, 'registro'); break;
+    case 'cob-copiar': if (g) cobCopiar(g); break;
+    case 'cob-fechar': cobFechar(); break;
+  }
+});
+$('#cob-f-contato').addEventListener('submit', e => { e.preventDefault(); cobSalvarContato(e.target); });
+$('#cob-f-registro').addEventListener('submit', e => { e.preventDefault(); cobSalvarRegistro(e.target); });
 
 function iniciar() {
   const formas ='<option value="">—</option>' + FORMAS.map(x => `<option>${esc(x)}</option>`).join('');

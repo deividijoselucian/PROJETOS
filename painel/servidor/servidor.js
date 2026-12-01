@@ -891,6 +891,7 @@ async function rotear(req, res) {
     const r = contasFinanceiro(), mes = url.searchParams.get('mes') || '';
     r.fluxo = fluxoDoMes(r.contas, /^\d{4}-(0[1-9]|1[0-2])$/.test(mes) ? mes : r.hoje.slice(0, 7), url.searchParams.get('empresa') || '');
     r.despesas = banco.lista('despesas'); // a aba Despesas: a lista e o acerto do mês, junto com as contas (os reembolsos)
+    r.contatos = banco.lista('contatos'); r.cobrancas = banco.lista('cobrancas'); // a aba Cobrança, junto com as contas vencidas
     return json(res, 200, r);
   }
   // "Receber" uma operação do Controle: grava pago na própria operação, que avisa o Controle e o Financeiro
