@@ -542,6 +542,9 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
         <div class="campo"><label for="dia-kf">Km final</label><input type="text" id="dia-kf" name="kmFinal" data-tipo="int" inputmode="numeric" autocomplete="off"></div>
         <div class="campo"><label for="dia-orig">Saiu de</label><input type="text" id="dia-orig" name="origem" list="lista-lugares" autocomplete="off"></div>
         <div class="campo"><label for="dia-dest">Chegou em</label><input type="text" id="dia-dest" name="destino" list="lista-lugares" autocomplete="off"></div>
+        <div class="campo"><label for="dia-cliente">Cliente</label><input type="text" id="dia-cliente" name="cliente" list="rec-lista-clientes" autocomplete="off"><datalist id="rec-lista-clientes"></datalist></div>
+        <div class="campo"><label for="dia-valor">Valor faturado do dia (R$)</label><input type="text" id="dia-valor" name="valor" data-tipo="dec" inputmode="decimal" autocomplete="off"><span class="dica">Vem da diária do caminhão. Pode trocar.</span></div>
+        <div class="campo"><label for="dia-receb">Recebido em</label><input type="date" id="dia-receb" name="recebidoEm"><span class="dica">Em branco: fica a receber no Financeiro.</span></div>
         <div class="campo largo"><label for="dia-obs">Observação</label><input type="text" id="dia-obs" name="obs" autocomplete="off" placeholder="Carga, cliente, nota fiscal, ocorrência…"></div>
       </div>
       <div class="calc" id="dia-calc" aria-live="polite"></div>
@@ -887,6 +890,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
           <div class="campo"><label for="cam-mot">Motorista</label><select id="cam-mot" name="motoristaId" data-lista="mot-opc"></select></div>
           <div class="campo"><label for="cam-semi">Semirreboque engatado</label><select id="cam-semi" name="semirreboqueId" data-lista="semis-opc"></select></div>
           <div class="campo"><label for="cam-sit">Situação</label><select id="cam-sit" name="situacao"></select></div>
+          <div class="campo"><label for="cam-diaria">Valor da diária (R$)</label><input type="text" id="cam-diaria" name="valorDiaria" data-tipo="dec" inputmode="decimal" autocomplete="off"><span class="dica">Preenche o valor do dia no Km do dia.</span></div>
           <div class="campo largo"><label for="cam-obs">Observação</label><input type="text" id="cam-obs" name="obs" autocomplete="off" placeholder="Renavam, chassi, rastreador, seguro…"></div>
         </div>
         <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar caminhão" data-editar="Salvar alterações">Salvar caminhão</button><p class="f-msg" role="status"></p></div>
@@ -4110,6 +4114,7 @@ async function salvarForm(f) {
     if (o.kmInicial == null || isNaN(o.kmInicial)) return marcarErro(f, 'kmInicial', 'Escreva o km inicial (só números).');
     if (o.kmFinal == null || isNaN(o.kmFinal)) return marcarErro(f, 'kmFinal', 'Escreva o km final (só números).');
     if (o.kmFinal < o.kmInicial) return marcarErro(f, 'kmFinal', 'O km final não pode ser menor que o inicial.');
+    if (o.valor != null && !(o.valor >= 0)) return marcarErro(f, 'valor', 'Escreva o valor faturado do dia, como 1.500,00.');
     const c = cam(o.caminhaoId);
     if (c && !$('#dia-conj-box').hidden && $('#dia-conj').checked) {
       const novo = Object.assign({}, c, { motoristaId: o.motoristaId, semirreboqueId: o.semirreboqueId });
@@ -4163,6 +4168,7 @@ async function salvarForm(f) {
     if (o.chassi && o.chassi.length !== 17) return marcarErro(f, 'chassi', 'O chassi tem 17 letras e números.');
     if (col === 'caminhoes') {
       if (o.kmInicial != null && isNaN(o.kmInicial)) return marcarErro(f, 'kmInicial', 'O km tem que ser só números.');
+      if (o.valorDiaria != null && !(o.valorDiaria >= 0)) return marcarErro(f, 'valorDiaria', 'Escreva o valor da diária, como 1.200,00.');
       if (o.situacao === 'fora') { o.motoristaId = ''; o.semirreboqueId = ''; }
       const novo = Object.assign({}, antigo || {}, o);
       ops.push(...planoConjunto(Object.assign({ id: editando || '?' }, novo), antigo ? antigo.motoristaId : '', antigo ? antigo.semirreboqueId : '', hojeISO()));
@@ -5743,6 +5749,26 @@ document.addEventListener('change', e => {
   else if (id === 'si-mot') $('#si-mot-dica').textContent = '';
   else if (id === 'si-seguro') ajustarSinistro();
   else if (['fsi-sit', 'fsi-mot', 'fsi-veic', 'fsi-ini', 'fsi-fim'].includes(id)) { UI.confirmar = null; render(); }
+});
+
+/* ====================================================================
+   RECEITA DO DIA: cliente, valor faturado e recebido em no Km do dia. A diária do caminhão preenche o
+   valor (a pessoa pode trocar). O Financeiro faz a conta a receber e os Relatórios somam ao faturado.
+   ==================================================================== */
+// clientes do Controle de Operação (operações e agenda) e os já usados nos dias do DECONTO
+function recListaClientes() {
+  const k = CK.controle || {};
+  const nomes = [...(k.km || []), ...(k.agenda || []), ...todos('dias')].map(x => String((x && x.cliente) || '').trim()).filter(Boolean);
+  $('#rec-lista-clientes').innerHTML = [...new Set(nomes)].sort((a, b) => a.localeCompare(b, 'pt-BR')).slice(0, 200).map(v => `<option value="${esc(v)}">`).join('');
+}
+document.addEventListener('focusin', e => { if (e.target.id === 'dia-cliente') recListaClientes(); });
+// trocar o caminhão põe a diária dele no valor, se o valor está vazio ou ainda é a diária posta aqui
+document.addEventListener('change', e => {
+  if (e.target.id !== 'dia-cam' || $('#f-dia').dataset.editando) return;
+  const c = cam(e.target.value), el = $('#dia-valor');
+  if (el.value && el.value !== el.dataset.rec) return;
+  el.value = c && c.valorDiaria > 0 ? String(c.valorDiaria).replace('.', ',') : '';
+  el.dataset.rec = el.value;
 });
 
 

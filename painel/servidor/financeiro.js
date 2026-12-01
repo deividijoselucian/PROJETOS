@@ -2,6 +2,7 @@
 /* Financeiro: contas a pagar e a receber. As lançadas ficam em financeiro.contas; as que entram
    sozinhas são calculadas na hora a partir dos outros sistemas, nada é copiado:
    - a receber: operações do Controle (km) com valor; "pago" e "recebidoEm" vêm da própria operação;
+   - a receber: dias do DECONTO com valor; "recebidoEm" vem do próprio dia;
    - a pagar, já pagas na data: manutenções do DECONTO e do Controle (sem as peças do estoque, cujo
      dinheiro saiu na compra), abastecimentos no posto do DECONTO (o do tanque foi pago na compra)
      e compras do Estoque;
@@ -26,6 +27,7 @@ const SEM_EMPRESA = 'Sem empresa';
 const CATEGORIA_DO_ESTOQUE = { 'Combustível': 'Combustível', EPI: 'Outros', Outros: 'Outros' }; // o resto é peça
 const LINK = { 'operacao:km': '/operacao/#operacao', 'operacao:manutencoes': '/operacao/#manutencao', 'frota:manutencoes': '/frota/#manutencao', 'frota:abastecimentos': '/frota/#abastecer', 'frota:multas': '/frota/#multas', 'frota:sinistros': '/frota/#sinistros', 'estoque:movimentos': '/estoque/' };
 LINK['financeiro:despesas'] = '/financeiro/#despesas';
+LINK['frota:dias'] = '/frota/#dia'; // receita do DECONTO: o valor faturado do dia
 // despesas de viagem mandadas pelo app do ponto (o servidor confere o tipo; o nome vai na descrição da conta)
 const TIPOS_DESPESA = { pedagio: 'Pedágio', refeicao: 'Refeição', borracharia: 'Borracharia', hospedagem: 'Hospedagem', outro: 'Outro' };
 const fimDoMes = data => { const [a, m] = data.split('-').map(Number); return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10); };
@@ -148,6 +150,17 @@ function calcularFinanceiro(dados, hoje) {
       empresa: SEM_EMPRESA, categoria: 'Despesas de viagem', pessoa: texto(d.funcionario), vencimento: fimDoMes(d.data), situacao: 'aberta' });
   }
 
+  // receita do DECONTO: dia com valor faturado vira conta a receber, como a operação do Controle;
+  // fica recebida quando o dia tem "recebido em" (a data e o valor vêm do dia)
+  for (const d of lista(fr.dias).filter(valido)) {
+    const valor = positivo(d.valor), cam = camPorId.get(d.caminhaoId);
+    if (valor == null) continue;
+    const rota = [texto(d.origem), texto(d.destino)].filter(Boolean).join(' → ');
+    auto('frota', 'dias', d, { tipo: 'receber', valor, descricao: ['Frete', texto(d.cliente), rota, placa(cam)].filter(Boolean).join(' · '),
+      empresa: empresaDe(cam), categoria: 'Fretes', pessoa: texto(d.cliente), vencimento: maisDias(d.data, PRAZO_RECEBER_DIAS),
+      situacao: dataOk(d.recebidoEm) ? 'paga' : 'aberta', pagoEm: d.recebidoEm, valorPago: valor });
+  }
+
   const nomes = new Set([...contas.map(c => c.empresa), ...[...cams, ...semis].map(v => texto(v.empresa)).filter(Boolean)]);
   const empresas = [...nomes].filter(n => n !== SEM_EMPRESA).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   if (nomes.has(SEM_EMPRESA)) empresas.push(SEM_EMPRESA);
@@ -191,6 +204,7 @@ function avisoPainel(contas) {
 
 // gravações dos outros sistemas que mudam as contas (as do próprio Financeiro já chegam a quem ouve)
 const MEXE_NO_FINANCEIRO = { frota: ['abastecimentos', 'manutencoes', 'multas', 'sinistros', 'caminhoes', 'semirreboques'], operacao: ['km', 'manutencoes', 'caminhoes', 'obras'], estoque: ['movimentos', 'materiais'] };
+MEXE_NO_FINANCEIRO.frota.push('dias'); // receita do DECONTO
 function mexeNoFinanceiro(sisId, msg) {
   const cols = MEXE_NO_FINANCEIRO[sisId];
   return !!cols && !!msg && (msg.tipo === 'lote' ? lista(msg.ops) : [msg]).some(o => cols.includes(o.col));
@@ -211,6 +225,16 @@ function operacaoRecebida(reg, corpo, hoje) {
   return { obj };
 }
 
+/* "Receber" um dia do DECONTO pelo Financeiro: o mesmo da operação, mas o dia só tem "recebido em" */
+function diaRecebido(reg, corpo, hoje) {
+  if (!reg) return { status: 404, erro: 'Dia não encontrado.' };
+  if (positivo(reg.valor) == null) return { status: 400, erro: 'Esse dia não tem valor para receber.' };
+  const r = operacaoRecebida(reg, corpo, hoje);
+  if (r.obj) delete r.obj.pago;
+  return r;
+}
+
 module.exports = { calcularFinanceiro, fluxoDoMes, avisoPainel, mexeNoFinanceiro, operacaoRecebida, TIPOS_DESPESA };
 module.exports.PRAZO_RECEBER_DIAS = PRAZO_RECEBER_DIAS; // o Portal do cliente mostra o mesmo vencimento (portal.js)
 module.exports.maisDias = maisDias;
+module.exports.diaRecebido = diaRecebido;

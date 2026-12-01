@@ -132,7 +132,7 @@ select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color
     </div>
 
     <div class="kpis" id="kpis"></div>
-    <p class="nota" id="nota-resultado">Resultado = faturado − combustível − manutenção. Hoje só o Controle de Operação tem receita (as operações); o frete do DECONTO ainda não entra. Km, combustível e manutenção vêm do DECONTO.</p>
+    <p class="nota" id="nota-resultado">Resultado = faturado − combustível − manutenção. Faturado = as operações do Controle de Operação + o valor dos dias do DECONTO. Km, combustível e manutenção vêm do DECONTO.</p>
     <p class="nota parte" id="manut-controle"></p>
 
     <section class="bloco">
@@ -301,6 +301,13 @@ function calcular(F, C, mes) {
     x.horas += horasDe(r);
   }
   for (const m of lista(C, 'manutencoes')) if (doMes(m, mes)) doCamC(m.caminhaoId).manutControle += num(m.valor);
+  // receita do DECONTO: o valor faturado de cada dia; a receber enquanto o dia não tem "recebido em"
+  for (const r of lista(F, 'dias')) {
+    if (!doMes(r, mes) || !num(r.valor)) continue;
+    const x = doCam(r.caminhaoId);
+    x.faturado += num(r.valor);
+    if (!r.recebidoEm) x.receber += num(r.valor);
+  }
   const todas = [...linhas.values()];
   const empresas = [...new Set([...empCam.values(), ...empSemi.values(), ...todas.map(l => l.empresa)])].sort(porEmpresa);
   todas.sort((a, b) => porEmpresa(a.empresa, b.empresa) || (a.tipo === 'controle') - (b.tipo === 'controle') || a.placa.localeCompare(b.placa));
@@ -649,7 +656,7 @@ function abaSimples(nome, titulo, sub, colunas, larguras, linhas) {
 function planilhaRelatorios() {
   const M = montar(), d = new Date();
   const sub = mai(nomeMes(UI.mes)) + ' · ' + (UI.empresa || 'Todas as empresas') + ' · emitido em ' + iso(d).split('-').reverse().join('/') + ' às ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
-    + ' · Resultado = faturado − combustível − manutenção (só o Controle tem receita hoje); a manutenção do Controle fica à parte.';
+    + ' · Resultado = faturado − combustível − manutenção (faturado = operações do Controle + dias do DECONTO); a manutenção do Controle fica à parte.';
   const COLS = ['Km', 'Litros de diesel', 'Combustível', 'Preço do litro', 'km/L', 'Manutenção', 'Custo por km', 'Operações', 'Faturado', 'A receber', 'Horas de munck', 'Resultado', 'Manutenção no Controle (à parte)'];
   const LARG = [10, 12, 14, 12, 8, 14, 12, 11, 14, 14, 11, 14, 18];
   const valores = t => [xI(t.km), xN(t.litros), xR(t.comb), xR(t.precoL), xN(t.kml), xR(t.manut), xR(t.custo), xI(t.ops), xR(t.faturado), xR(t.receber), xN(t.horas), xR(t.resultado), xR(t.manutControle)];
