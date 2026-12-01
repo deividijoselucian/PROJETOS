@@ -1685,7 +1685,7 @@ async function lerEstoque() {
   if (!PAINEL) return;
   let r, d = null;
   try { r = await fetch('/estoque/api/saldos', { credentials: 'same-origin' }); } catch (e) { return; } // sem internet: fica o que já tinha
-  if (r.status === 404) ESTOQUE.ok = false;
+  if (r.status === 404 || r.status === 403) ESTOQUE.ok = false; // 403: o usuário não tem o Estoque
   else if (!r.ok || !(d = await r.json().catch(() => null))) return;
   else Object.assign(ESTOQUE, { ok: true, materiais: d.materiais || [], movimentos: d.movimentos || [], porId: new Map((d.materiais || []).map(m => [m.id, m])) });
   ajustarTanque();
@@ -4534,7 +4534,7 @@ async function lerOperacao() {
   try { r = await fetch('/operacao/api/dados', { credentials: 'same-origin' }); } catch (e) { return; } // sem internet: fica o que já tinha
   const d = r.ok ? await r.json().catch(() => null) : null;
   if (d && Array.isArray(d.km)) Object.assign(OPER, { ok: true, km: d.km });
-  else if (r.status === 404) Object.assign(OPER, { ok: false, km: [] });
+  else if (r.status === 404 || r.status === 403) Object.assign(OPER, { ok: false, km: [] }); // 403: o usuário não tem o Controle
   agendarRender();
 }
 const horasOp = r => (r.horimetroFinal != null && r.horimetroInicial != null ? Math.max(0, r.horimetroFinal - r.horimetroInicial) : Number(r.horas) || 0); // a conta do Controle (horasDe)
@@ -5354,6 +5354,7 @@ $('.aba[data-aba="checklist"]').hidden = !PAINEL;
 async function lerControle() {
   try {
     const r = await fetch('/operacao/api/dados', { credentials: 'same-origin' });
+    if (r.status === 403) { CK.controle = null; agendarRender(); return; } // o usuário não tem o Controle: fica sem essa parte
     if (!r.ok) return;
     const d = await r.json();
     CK.controle = { caminhoes: d.caminhoes || [], agenda: d.agenda || [], km: d.km || [], motoristas: d.motoristas || [] };

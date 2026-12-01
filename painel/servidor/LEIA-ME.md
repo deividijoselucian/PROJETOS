@@ -113,6 +113,9 @@ minutos. No fim ele mostra:
 2. Na tela inicial do painel, em **Trocar a minha senha**, escreva a senha atual e a nova (pelo
    menos 6 letras ou números) e aperte **Trocar a senha**. As outras entradas abertas com a
    senha antiga saem.
+3. Para mais gente entrar: na tela inicial, em **Usuários** (só o admin vê), crie o usuário e marque
+   os sistemas que a pessoa abre. A senha aparece uma vez só: anote e passe para a pessoa. Ali também
+   se desliga e religa a pessoa, gera senha nova e torna admin.
 
 ## Atualizar
 
