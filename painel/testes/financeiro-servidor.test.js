@@ -456,3 +456,52 @@ test('receita do DECONTO: dia com valor é conta a receber; receber pelo Finance
   assert.strictEqual((await fetch(BASE + '/financeiro/api/receber-dia/dia-rec', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"pago":true}' })).status, 401, 'sem login');
   assert.ok(!('recebidoEm' in await doDia()), 'nada mudou com as recusas');
 });
+
+test('contas recorrentes: um mês por conta, do início até o mês que vem; dia 31 em fevereiro; parcelas; valor novo só nos meses não pagos', async () => {
+  const rec = (id, extra) => Object.assign({ id, tipo: 'pagar', descricao: 'Aluguel do pátio', categoria: 'Aluguel', empresa: D, pessoa: 'Imobiliária Exemplo', valor: 1500, dia: 10, inicio: '2026-09', fim: '', parcelas: null }, extra);
+  const pago = (rid, mes, extra) => Object.assign({ id: `auto:financeiro:recorrentes:${rid}:${mes}`, origem: `financeiro:recorrentes:${rid}:${mes}`, vencimento: `${mes}-10`, situacao: 'paga', pagoEm: `${mes}-09`, valorPago: 1500, forma: 'Pix' }, extra);
+  const dados = (alug = {}) => ({ financeiro: {
+    recorrentes: [
+      rec('r-alug', alug),
+      rec('r-31', { dia: 31, inicio: '2026-01', parcelas: 3, valor: 99.9 }),
+      rec('r-rec', { tipo: 'receber', descricao: 'Aluguel da sala', empresa: '', pessoa: 'Cliente Exemplo', valor: 800, dia: 5, inicio: '2026-11', fim: '2027-06' }),
+      rec('r-fim', { inicio: '2026-10', fim: '2026-10' }),
+      rec('r-futuro', { inicio: '2027-01' }),
+      rec('r-sem-valor', { valor: 0 }), rec('r-dia-0', { dia: 0 }), rec('r-dia-32', { dia: 32 }), rec('r-inicio', { inicio: '09/2026' }), rec('r-tipo', { tipo: 'outro' }), rec('', {}),
+    ],
+    contas: [pago('r-alug', '2026-09'), pago('r-rec', '2026-11', { vencimento: '2026-11-05', pagoEm: '2026-11-06', valorPago: 800 })],
+  } });
+  const ids = r => r.contas.map(c => c.id.replace('auto:financeiro:recorrentes:', '')).sort();
+  let r = calc(dados());
+  assert.deepStrictEqual(ids(r), ['r-31:2026-01', 'r-31:2026-02', 'r-31:2026-03', 'r-alug:2026-09', 'r-alug:2026-10', 'r-alug:2026-11', 'r-alug:2026-12', 'r-fim:2026-10', 'r-rec:2026-11', 'r-rec:2026-12'],
+    'hoje é 20/11: até dezembro; 3 parcelas param em março; o fim para em outubro; o que começa em janeiro ainda não tem conta');
+  assert.deepStrictEqual(['01', '02', '03'].map(m => por(r, 'auto:financeiro:recorrentes:r-31:2026-' + m)).map(c => [c.vencimento, c.parcela, c.parcelas]),
+    [['2026-01-31', 1, 3], ['2026-02-28', 2, 3], ['2026-03-31', 3, 3]], 'dia 31 em fevereiro vence no dia 28');
+  const out = por(r, 'auto:financeiro:recorrentes:r-alug:2026-10');
+  assert.deepStrictEqual([out.tipo, out.valor, out.vencimento, out.situacao, out.prazo, out.empresa, out.categoria, out.pessoa, out.descricao, 'parcela' in out],
+    ['pagar', 1500, '2026-10-10', 'aberta', 'vencida', D, 'Aluguel', 'Imobiliária Exemplo', 'Aluguel do pátio', false]);
+  assert.deepStrictEqual(out.origem, { sistema: 'financeiro', col: 'recorrentes', id: 'r-alug:2026-10', link: '/financeiro/#recorrentes' });
+  const set = por(r, 'auto:financeiro:recorrentes:r-alug:2026-09');
+  assert.deepStrictEqual([set.situacao, set.pagoEm, set.valorPago, set.forma, set.valor], ['paga', '2026-09-09', 1500, 'Pix', 1500], 'pago pelo "Pagar" de sempre');
+  const sala = por(r, 'auto:financeiro:recorrentes:r-rec:2026-11');
+  assert.deepStrictEqual([sala.tipo, sala.empresa, sala.situacao, sala.pagoEm, sala.valorPago, sala.vencimento], ['receber', 'Sem empresa', 'paga', '2026-11-06', 800, '2026-11-05'], 'a receber também');
+  const dez = por(r, 'auto:financeiro:recorrentes:r-rec:2026-12');
+  assert.deepStrictEqual([dez.situacao, dez.vencimento], ['aberta', '2026-12-05']);
+
+  // mudar o valor: só os meses não pagos; o mês pago fica com o que foi pago
+  r = calc(dados({ valor: 1650 }));
+  assert.deepStrictEqual(['09', '10', '11', '12'].map(m => por(r, 'auto:financeiro:recorrentes:r-alug:2026-' + m).valor), [1500, 1650, 1650, 1650]);
+  // encerrar antes do mês pago: o mês pago continua (o dinheiro já saiu)
+  r = calc(dados({ fim: '2026-08' }));
+  assert.deepStrictEqual(ids(r).filter(i => i.startsWith('r-alug')), ['r-alug:2026-09']);
+  // virada do ano: em dezembro vai até janeiro
+  r = calcularFinanceiro(dados(), '2026-12-15');
+  assert.strictEqual(ids(r).filter(i => i.startsWith('r-alug')).pop(), 'r-alug:2027-01');
+  assert.ok(ids(r).includes('r-futuro:2027-01'), 'o que começa no mês que vem já aparece');
+
+  // a rota das contas manda as recorrentes para a aba
+  await enviar('PUT', '/financeiro/api/dados/recorrentes/rc-rota', rec('rc-rota', { inicio: hojeSP().slice(0, 7) }));
+  const k = await contas();
+  assert.deepStrictEqual(k.recorrentes.map(x => x.id), ['rc-rota']);
+  assert.ok(k.contas.some(c => c.id === `auto:financeiro:recorrentes:rc-rota:${hojeSP().slice(0, 7)}`));
+});

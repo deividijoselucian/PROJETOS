@@ -134,6 +134,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 #tudo[data-aba="despesas"] > :not(:first-child):not(.abas):not(#aba-despesas), #tudo:not([data-aba="despesas"]) > #aba-despesas { display: none !important; }
 #t-despesas .fraco a { color: var(--accent); }
 .recibo img { display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: var(--sunk); }
+#tudo[data-aba="recorrentes"] > :not(:first-child):not(.abas):not(#aba-recorrentes), #tudo:not([data-aba="recorrentes"]) > #aba-recorrentes { display: none !important; }
 </style>
 
 <header class="barra">
@@ -160,7 +161,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 
   <div id="tudo" class="bloco" style="gap:20px" hidden>
   <div class="bloco" style="gap:4px"><h1 class="h1">Financeiro</h1><p class="hint">Contas lançadas aqui e as que entram sozinhas: operações do Controle e dias do DECONTO a receber, manutenções, abastecimentos no posto e compras do Estoque (já pagas na data).</p></div>
-  <nav class="abas" aria-label="Seções"><a href="#contas" data-aba="contas">Contas</a><a href="#despesas" data-aba="despesas">Despesas <span class="cont" id="cont-despesas" hidden></span></a></nav>
+  <nav class="abas" aria-label="Seções"><a href="#contas" data-aba="contas">Contas</a><a href="#despesas" data-aba="despesas">Despesas <span class="cont" id="cont-despesas" hidden></span></a><a href="#recorrentes" data-aba="recorrentes">Recorrentes</a></nav>
 
   <section class="bloco" id="bloco-avisos" hidden>
     <h2 class="h2">Contas vencendo</h2>
@@ -237,6 +238,29 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
     <div class="bloco">
       <div><h2 class="h2" id="acerto-titulo">Acerto do mês</h2><p class="hint">Por funcionário, no mês escolhido. A reembolsar: aprovadas que ainda não foram pagas (pague nas Contas).</p></div>
       <div class="tabela-box"><table class="tabela" id="t-acerto"></table></div>
+    </div>
+  </section>
+
+  <section class="bloco" id="aba-recorrentes" style="gap:20px">
+    <form class="ficha" id="f-recor" novalidate>
+      <div class="bloco-cab"><div><h2 class="h2" id="recor-titulo">Nova conta recorrente</h2><p class="hint">Aluguel, internet, mensalidade: a conta de cada mês entra sozinha nas Contas, do início até o mês que vem. Paga-se lá, pelo "Pagar" de sempre.</p></div><button class="btn ghost small" type="button" data-acao="recor-cancelar" hidden>Cancelar a correção</button></div>
+      <div class="campos">
+        <div class="campo"><label for="recor-tipo">Tipo</label><select id="recor-tipo"><option value="pagar">A pagar</option><option value="receber">A receber</option></select></div>
+        <div class="campo"><label for="recor-desc">Descrição</label><input id="recor-desc" autocomplete="off" placeholder="Ex.: Internet do escritório"></div>
+        <div class="campo"><label for="recor-cat">Categoria</label><input id="recor-cat" autocomplete="off" list="lista-categorias"></div>
+        <div class="campo"><label for="recor-empresa">Empresa</label><input id="recor-empresa" autocomplete="off" list="lista-empresas"></div>
+        <div class="campo"><label for="recor-pessoa" id="recor-pessoa-rot">Fornecedor</label><input id="recor-pessoa" autocomplete="off" list="lista-pessoas"></div>
+        <div class="campo"><label for="recor-valor">Valor por mês (R$)</label><input id="recor-valor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 1.500,00"><span class="dica">Mudar o valor muda só os meses ainda não pagos.</span></div>
+        <div class="campo"><label for="recor-dia">Dia do vencimento</label><input id="recor-dia" inputmode="numeric" autocomplete="off" placeholder="Ex.: 10"><span class="dica">Dia 31 em mês curto vence no último dia.</span></div>
+        <div class="campo"><label for="recor-inicio">Mês de início</label><input type="month" id="recor-inicio"></div>
+        <div class="campo"><label for="recor-fim">Mês do fim</label><input type="month" id="recor-fim"><span class="dica">Vazio: sem fim.</span></div>
+        <div class="campo"><label for="recor-parcelas">Ou número de parcelas</label><input id="recor-parcelas" inputmode="numeric" autocomplete="off"><span class="dica">Vazio: sem fim.</span></div>
+      </div>
+      <div class="acoes-linha"><button class="btn" type="submit">Salvar</button><span class="f-msg" role="status"></span></div>
+    </form>
+    <div class="bloco">
+      <div><h2 class="h2">Contas recorrentes</h2><p class="hint">Encerrar põe este mês como o último. Com algum mês já pago, a recorrente não se apaga: encerre.</p></div>
+      <div class="tabela-box"><table class="tabela" id="t-recor"></table></div>
     </div>
   </section>
   </div>
@@ -339,6 +363,7 @@ async function lerContas() {
   S.contas = (d.contas || []).map(c => Object.assign(c, { descricao: String(c.descricao || '(sem descrição)') }));
   S.empresas = d.empresas || [];
   S.fluxo = d.fluxo;
+  S.recorrentes = (d.recorrentes || []).filter(x => x && typeof x.id === 'string');
   S.despesas = (d.despesas || []).filter(x => x && typeof x.data === 'string');
   S.hoje = d.hoje;
   S.porId = new Map(S.contas.map(c => [c.id, c]));
@@ -419,7 +444,7 @@ function renderAvisos() {
     const resumo = [plural(l.length, 'conta', 'contas'), soma('pagar') && 'a pagar ' + fR(soma('pagar')), soma('receber') && 'a receber ' + fR(soma('receber'))].filter(Boolean).join(' · ');
     return `<div class="grupo" data-grupo="${g}"><h3>${esc(titulo)} <span class="hint">${esc(resumo)}</span></h3>
       <ul class="avisos">${l.map(c => `<li class="${cls}" data-conta="${esc(c.id)}"><div><span class="pill ${c.tipo}">${c.tipo === 'receber' ? 'A receber' : 'A pagar'}</span> <strong>${esc(c.descricao + parcelaTxt(c))}</strong>
-        <div class="hint">${esc([c.empresa, c.pessoa, 'vence ' + fmtData(c.vencimento), c.origem ? ORIGEM[c.origem.sistema][0] : ''].filter(Boolean).join(' · '))}</div></div>
+        <div class="hint">${esc([c.empresa, c.pessoa, 'vence ' + fmtData(c.vencimento), c.origem ? recorOrigem(c)[0] : ''].filter(Boolean).join(' · '))}</div></div>
         <div class="fim"><span class="valor">${esc(fR(c.valor))}</span><button class="btn small" type="button" data-acao="pagar" data-id="${esc(c.id)}">${nomeBotao(c)}</button></div></li>`).join('')}</ul></div>`;
   }).join('');
   $('#bloco-avisos').hidden = !html;
@@ -448,6 +473,7 @@ function acoesHTML(c) {
   const b = (acao, txt, perigo) => `<button class="lnk${perigo ? ' perigo' : ''}" type="button" data-acao="${acao}" data-id="${esc(c.id)}">${txt}</button>`;
   // automática: só o que o Financeiro pode fazer com ela; corrigir é na origem
   if (c.origem) {
+    if (c.origem.col === 'recorrentes') return (c.situacao === 'aberta' ? b('pagar', nomeBotao(c)) : b('desfazer-recor', 'Desfazer')) + `<a class="lnk origem" href="${esc(c.origem.link)}">${esc(RECOR_ORIGEM[1])}</a>`; // paga-se aqui; corrige-se na aba Recorrentes
     const link = `<a class="lnk origem" href="${esc(c.origem.link)}">${esc(ORIGEM[c.origem.sistema][1])}</a>`;
     if (ehOperacao(c)) return (c.situacao === 'paga' ? b('desfazer-op', 'Desfazer') : b('pagar', 'Receber')) + link;
     if (c.origem.col === 'multas') return link; // já tem vencimento; paga-se na própria multa
@@ -469,7 +495,7 @@ function renderContas() {
   const cab = '<thead><tr><th>Data</th><th>Conta</th><th>Empresa</th><th>Categoria</th><th class="n">Valor</th><th>Situação</th><th class="n"></th></tr></thead>';
   if (!lista.length) { $('#t-contas').innerHTML = cab + '<tbody><tr><td colspan="7" class="vazio-txt">Nenhuma conta neste mês.</td></tr></tbody>'; return; }
   $('#t-contas').innerHTML = cab + '<tbody>' + lista.map(c => {
-    const det = [c.pessoa, c.origem ? ORIGEM[c.origem.sistema][0] : '', c.obs].filter(Boolean).map(esc).join(' · ');
+    const det = [c.pessoa, c.origem ? recorOrigem(c)[0] : '', c.obs].filter(Boolean).map(esc).join(' · ');
     const anexo = c.arquivo && c.arquivo.id ? ` <a class="lnk anexo" href="api/arquivos/${esc(c.arquivo.id)}" target="_blank" rel="noopener">Anexo</a>` : '';
     const pago = c.situacao === 'paga' && c.valorPago !== c.valor ? `<div class="fraco">${c.tipo === 'receber' ? 'recebido' : 'pago'} ${esc(fR(c.valorPago))}</div>` : '';
     return `<tr data-conta="${esc(c.id)}"${c.situacao === 'cancelada' ? ' class="apagado"' : ''}><td class="d">${esc(fmtData(c.vencimento))}</td>
@@ -486,6 +512,7 @@ function render() {
   renderAvisos();
   renderFluxo();
   renderContas();
+  renderRecor();
   renderDespesas();
 }
 
@@ -783,7 +810,7 @@ function planilhaFinanceiro() {
   const emp = $('#f-empresa').value, d = new Date();
   const sub = ['Financeiro Deconto', nomeMes(UI.mes), emp, 'emitido em ' + fmtData(iso(d)) + ' às ' + agoraHM()].filter(Boolean).join(' · ');
   const contas = contasDaTela().map(c => [{ d: c.vencimento, s: XS.data }, xT(c.tipo === 'receber' ? 'A receber' : 'A pagar'), xF(c.descricao + parcelaTxt(c)), xT(c.empresa), xT(c.categoria), xT(c.pessoa),
-    xR(c.valor), xT(situacaoTxt(c)), { d: c.pagoEm, s: XS.data }, xR(c.valorPago), xT(c.forma), xT(c.origem ? ORIGEM[c.origem.sistema][0].replace('do ', '') : 'Lançada'), xT(c.obs)]);
+    xR(c.valor), xT(situacaoTxt(c)), { d: c.pagoEm, s: XS.data }, xR(c.valorPago), xT(c.forma), xT(c.origem ? recorOrigem(c)[0].replace('do ', '') : 'Lançada'), xT(c.obs)]);
   const f = S.fluxo, t = f.totais;
   const aba = abaSimples('Fluxo de caixa', 'Fluxo de caixa de ' + nomeMes(f.mes), sub, ['Dia', 'Recebido', 'A receber', 'Pago', 'A pagar', 'Saldo'], [12, 15, 15, 15, 15, 16],
     f.dias.map(x => [{ d: x.data, s: XS.data }, xR(x.entradas), xR(x.entradasPrev), xR(x.saidas), xR(x.saidasPrev), { v: x.saldo, s: XS.moedaForte }]));
@@ -959,7 +986,7 @@ function baixarExcelDespesas() {
 }
 // a aba vem do endereço (#despesas): o link "Ver a despesa" das contas e o do Painel abrem direto nela
 function mostrarAba() {
-  UI.aba = location.hash === '#despesas' ? 'despesas' : 'contas';
+  UI.aba = $$('.abas a').some(a => a.getAttribute('href') === location.hash) ? location.hash.slice(1) : 'contas';
   $('#tudo').dataset.aba = UI.aba;
   $$('.abas a').forEach(a => { if (a.dataset.aba === UI.aba) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
@@ -986,6 +1013,114 @@ document.addEventListener('change', e => {
 });
 $('#f-recusa').addEventListener('submit', e => { e.preventDefault(); salvarRecusa(e.target); });
 mostrarAba();
+
+/* ---------- contas recorrentes (aba Recorrentes) ----------
+   Coleção recorrentes, lida junto com as contas (api/contas). A conta de cada mês é calculada no servidor
+   (financeiro.js), do início até o mês que vem, com o id auto:financeiro:recorrentes:<id>:<AAAA-MM>,
+   e paga-se nas Contas pelo "Pagar" de sempre (o registro "a prazo" do mês). */
+const RECOR_ORIGEM = ['recorrente', 'Ver a recorrente'];
+const recorOrigem = c => (c.origem.col === 'recorrentes' ? RECOR_ORIGEM : ORIGEM[c.origem.sistema]); // o Financeiro tem despesas e recorrentes
+S.recorrentes = [];
+UI.recorConfirmar = '';
+const recorMesOk = m => /^20\d{2}-(0[1-9]|1[0-2])$/.test(m || '');
+const recorFmtMes = m => m.slice(5, 7) + '/' + m.slice(0, 4);
+const recorContas = r => S.contas.filter(c => c.id.startsWith(`auto:financeiro:recorrentes:${r.id}:`));
+// o último mês: o fim ou a última parcela, o que vier antes ('' = sem fim), como no servidor
+function recorUltimo(r) {
+  const n = Number(r.parcelas), ult = Number.isInteger(n) && n > 0 && recorMesOk(r.inicio) ? somarMeses(r.inicio + '-01', n - 1).slice(0, 7) : '';
+  return [recorMesOk(r.fim) ? r.fim : '', ult].filter(Boolean).sort()[0] || '';
+}
+function renderRecor() {
+  const mes = hojeISO().slice(0, 7);
+  const cab = '<thead><tr><th>Conta</th><th>Empresa</th><th class="n">Valor</th><th>Vence</th><th>Período</th><th>Meses</th><th class="n"></th></tr></thead>';
+  const l = S.recorrentes.slice().sort((a, b) => String(a.descricao).localeCompare(String(b.descricao), 'pt-BR'));
+  $('#t-recor').innerHTML = cab + '<tbody>' + (l.length ? l.map(r => {
+    const b = (acao, txt, perigo) => `<button class="lnk${perigo ? ' perigo' : ''}" type="button" data-acao="${acao}" data-recor="${esc(r.id)}">${txt}</button>`;
+    const cs = recorContas(r), pagas = cs.filter(c => c.situacao === 'paga').length, ult = recorUltimo(r), receber = r.tipo === 'receber';
+    const periodo = 'desde ' + recorFmtMes(r.inicio) + (ult ? ' até ' + recorFmtMes(ult) : ', sem fim') + (r.parcelas > 1 ? ` (${r.parcelas} parcelas)` : '');
+    const meses = [plural(pagas, receber ? 'recebida' : 'paga', receber ? 'recebidas' : 'pagas'), plural(cs.length - pagas, 'aberta', 'abertas')].join(' · ');
+    const acoes = UI.recorConfirmar === r.id ? [b('recor-apagar-sim', 'Apagar mesmo', true), b('recor-apagar-nao', 'Não')]
+      : [b('recor-editar', 'Editar'), (!ult || ult > mes) && b('recor-encerrar', 'Encerrar', true), !pagas && b('recor-apagar', 'Apagar', true)];
+    const det = [r.pessoa, r.categoria].filter(Boolean).map(esc).join(' · ');
+    return `<tr data-recor="${esc(r.id)}"${ult && ult < mes ? ' class="apagado"' : ''}><td><span class="pill ${receber ? 'receber' : 'pagar'}">${receber ? 'A receber' : 'A pagar'}</span> <span class="forte">${esc(r.descricao)}</span>${det ? `<div class="fraco">${det}</div>` : ''}</td>
+      <td>${esc(r.empresa || 'Sem empresa')}</td><td class="n forte">${esc(fR(r.valor))}</td><td>dia ${esc(r.dia)}</td><td>${esc(periodo)}</td><td>${esc(meses)}</td><td class="acoes">${acoes.filter(Boolean).join('')}</td></tr>`;
+  }).join('') : '<tr><td colspan="7" class="vazio-txt">Nenhuma conta recorrente.</td></tr>') + '</tbody>';
+}
+function recorLimpar() {
+  const f = $('#f-recor');
+  delete f.dataset.editando;
+  f.classList.remove('editando');
+  $('#recor-titulo').textContent = 'Nova conta recorrente';
+  $('#f-recor [data-acao="recor-cancelar"]').hidden = true;
+  ['#recor-desc', '#recor-cat', '#recor-empresa', '#recor-pessoa', '#recor-valor', '#recor-dia', '#recor-fim', '#recor-parcelas'].forEach(s => { $(s).value = ''; });
+  $('#recor-tipo').disabled = false;
+  $('#recor-inicio').value = hojeISO().slice(0, 7);
+  msgForm(f, '', '');
+  $('#recor-pessoa-rot').textContent = $('#recor-tipo').value === 'receber' ? 'Cliente' : 'Fornecedor';
+}
+function recorEditar(r) {
+  const f = $('#f-recor');
+  recorLimpar();
+  f.dataset.editando = r.id;
+  f.classList.add('editando');
+  $('#recor-titulo').textContent = 'Corrigir ' + r.descricao;
+  $('#f-recor [data-acao="recor-cancelar"]').hidden = false;
+  $('#recor-tipo').value = r.tipo;
+  $('#recor-tipo').disabled = recorContas(r).some(c => c.situacao === 'paga'); // o mês pago não troca de lado
+  [['#recor-desc', r.descricao], ['#recor-cat', r.categoria], ['#recor-empresa', r.empresa], ['#recor-pessoa', r.pessoa], ['#recor-valor', nf2.format(r.valor)], ['#recor-dia', r.dia], ['#recor-inicio', r.inicio], ['#recor-fim', r.fim], ['#recor-parcelas', r.parcelas]]
+    .forEach(([s, v]) => { $(s).value = v == null ? '' : v; });
+  $('#recor-pessoa-rot').textContent = r.tipo === 'receber' ? 'Cliente' : 'Fornecedor';
+  f.scrollIntoView({ block: 'start' });
+  $('#recor-desc').focus({ preventScroll: true });
+}
+const recorGravar = obj => api('PUT', `api/dados/recorrentes/${encodeURIComponent(obj.id)}`, obj).then(pedirContas);
+async function recorSalvar(f) {
+  if (f.dataset.salvando) return;
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const editando = f.dataset.editando, antigo = editando ? S.recorrentes.find(r => r.id === editando) : null;
+  const descricao = $('#recor-desc').value.trim(), valor = lerNumero($('#recor-valor').value), dia = lerNumero($('#recor-dia').value);
+  const inicio = $('#recor-inicio').value, fim = $('#recor-fim').value, parcelas = lerNumero($('#recor-parcelas').value);
+  if (editando && !antigo) { msgForm(f, 'Essa conta recorrente não existe mais.', 'erro'); return; }
+  if (!descricao) return erroCampo(f, '#recor-desc', 'Escreva a descrição.');
+  if (!(valor > 0)) return erroCampo(f, '#recor-valor', 'Escreva o valor (ex.: 1.500,00).');
+  if (!Number.isInteger(dia) || dia < 1 || dia > 31) return erroCampo(f, '#recor-dia', 'Dia do vencimento: de 1 a 31.');
+  if (!recorMesOk(inicio)) return erroCampo(f, '#recor-inicio', 'Escolha o mês de início.');
+  if (fim && (!recorMesOk(fim) || fim < inicio)) return erroCampo(f, '#recor-fim', 'O mês do fim não pode ser antes do início.');
+  if (parcelas != null && (!Number.isInteger(parcelas) || parcelas < 1 || parcelas > 360)) return erroCampo(f, '#recor-parcelas', 'Parcelas: de 1 a 360, ou vazio para não ter fim.');
+  f.dataset.salvando = '1';
+  renderEstado();
+  try {
+    const agora = new Date().toISOString();
+    const obj = Object.assign({}, antigo || { id: novoId('rc'), criadoEm: agora }, { tipo: $('#recor-tipo').value, descricao, categoria: $('#recor-cat').value.trim(), empresa: $('#recor-empresa').value.trim(),
+      pessoa: $('#recor-pessoa').value.trim(), valor: r2(valor), dia, inicio, fim, parcelas, alteradoEm: agora });
+    await recorGravar(obj);
+    toast(!antigo ? `Conta recorrente salva: ${descricao}, ${fR(obj.valor)} todo dia ${dia}.` : antigo.valor !== obj.valor ? `${descricao} corrigida. O valor novo vale para os meses ainda não pagos.` : `${descricao} corrigida.`);
+    recorLimpar();
+  } catch (e) { msgForm(f, msgErro(e), 'erro'); }
+  finally { delete f.dataset.salvando; renderEstado(); }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-acao]');
+  if (!b) return;
+  const r = S.recorrentes.find(x => x.id === b.dataset.recor), c = S.porId.get(b.dataset.id), erro = er => toast(msgErro(er), true);
+  switch (b.dataset.acao) {
+    case 'recor-editar': if (r) recorEditar(r); break;
+    case 'recor-cancelar': recorLimpar(); break;
+    case 'recor-encerrar': if (r) { const fim = hojeISO().slice(0, 7); recorGravar(Object.assign({}, r, { fim, alteradoEm: new Date().toISOString() })).then(() => toast(`${r.descricao} encerrada: a última conta é a de ${recorFmtMes(fim)}.`), erro); } break;
+    case 'recor-apagar': UI.recorConfirmar = b.dataset.recor; renderRecor(); break;
+    case 'recor-apagar-nao': UI.recorConfirmar = ''; renderRecor(); break;
+    case 'recor-apagar-sim':
+      UI.recorConfirmar = '';
+      if (!r) break;
+      if (recorContas(r).some(x => x.situacao === 'paga')) { renderRecor(); toast('Essa recorrente tem mês pago: encerre em vez de apagar.', true); break; }
+      api('DELETE', `api/dados/recorrentes/${encodeURIComponent(r.id)}`).then(() => { pedirContas(); toast(`${r.descricao} apagada.`); }, erro);
+      break;
+    case 'desfazer-recor': if (c) apagar(c.id).then(() => toast(`${c.descricao}: volta a ficar em aberto.`), erro); break;
+  }
+});
+document.addEventListener('change', e => { if (e.target.id === 'recor-tipo') $('#recor-pessoa-rot').textContent = e.target.value === 'receber' ? 'Cliente' : 'Fornecedor'; });
+$('#f-recor').addEventListener('submit', e => { e.preventDefault(); recorSalvar(e.target); });
+recorLimpar();
 
 function iniciar() {
   const formas ='<option value="">—</option>' + FORMAS.map(x => `<option>${esc(x)}</option>`).join('');
