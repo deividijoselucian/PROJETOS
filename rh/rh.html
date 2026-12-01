@@ -142,6 +142,7 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
     <a href="#ferias" data-aba="ferias">Férias</a>
     <a href="#epi" data-aba="epi">EPI</a>
     <a href="#bancohoras" data-aba="bancohoras">Banco de horas</a>
+    <a href="#exames" data-aba="exames">Exames</a>
   </nav>
 
   <section id="v-registros" aria-label="Registros">
@@ -151,6 +152,7 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
     </div>
     <div id="r-pendentes"></div>
     <div id="r-ferias"></div>
+    <div id="r-exames"></div>
     <p class="hint" id="r-hint"></p>
     <div class="lista" id="r-lista"></div>
   </section>
@@ -289,6 +291,26 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
       </form>
     </details>
   </section>
+
+  <section id="v-exames" class="nao-imprime" aria-label="Exames" hidden>
+    <div id="ex-avisos"></div>
+    <form class="bloco" id="f-exame" novalidate>
+      <h2 id="ex-titulo">Lançar exame</h2>
+      <div class="campos">
+        <label>Funcionário <select id="ex-func"></select></label>
+        <label>Tipo <select id="ex-tipo"><option value="admissional">Admissional</option><option value="periodico">Periódico</option><option value="retorno">Retorno ao trabalho</option><option value="mudanca">Mudança de risco</option><option value="demissional">Demissional</option></select></label>
+        <label>Data do exame <input type="date" id="ex-data"></label>
+        <label>Resultado <select id="ex-resultado"><option value="apto">Apto</option><option value="restricao">Apto com restrição</option><option value="inapto">Inapto</option></select></label>
+        <label>Clínica ou médico <input id="ex-clinica" autocomplete="off"></label>
+        <label>Validade (meses) <input type="number" id="ex-validade" min="1" max="60" step="1" value="12" inputmode="numeric" placeholder="não vence"></label>
+        <label>ASO em PDF <input type="file" id="ex-pdf" accept="application/pdf"></label>
+      </div>
+      <p class="hint" id="ex-pdf-dica">Só PDF, até 15 MB.</p>
+      <p class="hint">Validade: 12 meses no admissional e no periódico, ou o prazo do PCMSO. Vale o exame mais novo de cada funcionário; se ele não tem validade (como o de retorno ao trabalho), conta a do exame anterior.</p>
+      <div class="botoes"><button class="btn" type="submit">Salvar</button><button class="btn sec" type="button" data-acao="cancelar-exame" id="ex-cancelar" hidden>Cancelar</button></div>
+    </form>
+    <div class="rolar"><table class="tabela" id="t-exames"></table></div>
+  </section>
 </main>
 
 <dialog id="d-cor" aria-labelledby="co-titulo">
@@ -326,8 +348,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // acessos: quem já tem senha do app do ponto ({ id, trocar }; a senha fica só no servidor, embaralhada)
 // marcacoes: as situações da jornada do motorista; config: os limites dos alertas (config/jornada)
-const COLS = ['funcionarios', 'pontos', 'acessos', 'marcacoes', 'config', 'ferias', 'epis', 'entregas', 'confirmacoesepi', 'bancohoras'];
-const D = { funcionarios: new Map(), pontos: new Map(), acessos: new Map(), marcacoes: new Map(), config: new Map(), ferias: new Map(), epis: new Map(), entregas: new Map(), confirmacoesepi: new Map(), bancohoras: new Map() };
+const COLS = ['funcionarios', 'pontos', 'acessos', 'marcacoes', 'config', 'ferias', 'epis', 'entregas', 'confirmacoesepi', 'bancohoras', 'exames'];
+const D = { funcionarios: new Map(), pontos: new Map(), acessos: new Map(), marcacoes: new Map(), config: new Map(), ferias: new Map(), epis: new Map(), entregas: new Map(), confirmacoesepi: new Map(), bancohoras: new Map(), exames: new Map() };
 const todos = c => [...D[c].values()];
 const FUSO = 'America/Sao_Paulo'; // o dia do ponto é o de Xanxerê, como no servidor
 const hojeISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -497,6 +519,7 @@ function renderRegistros() {
   const pend = pendentes(troca);
   $('#r-pendentes').innerHTML = pend.length ? `<p class="alerta">Entrada sem saída: ${pend.slice(0, 12).map(x => `<button type="button" data-acao="ver-dia" data-dia="${x.data}">${esc(x.f.nome)} (${dataBR(x.data).slice(0, 5)})</button>`).join(', ')}${pend.length > 12 ? ' e mais ' + (pend.length - 12) : ''}.</p>` : '';
   $('#r-ferias').innerHTML = htmlAvisosFerias(12);
+  $('#r-exames').innerHTML = asoHtmlAvisos(12);
 }
 
 /* ---------- correção e inclusão ---------- */
@@ -1327,6 +1350,133 @@ document.addEventListener('click', e => {
 });
 $('#b-mes').addEventListener('change', render);
 
+/* ---------- ASO e exames ----------
+   Coleção exames: { funcionarioId, tipo, data, resultado, clinica, validadeMeses (0 = não vence), arquivo (o PDF,
+   nos arquivos do RH) }. O vencimento e os avisos são calculados aqui. Vale o exame mais novo de cada funcionário;
+   se ele não tem validade (retorno, mudança de risco, demissional), o vencimento é o do mais novo que tem. */
+const ASO_TIPO = { admissional: 'Admissional', periodico: 'Periódico', retorno: 'Retorno ao trabalho', mudanca: 'Mudança de risco', demissional: 'Demissional' };
+const ASO_NO_TEXTO = { admissional: 'admissional', periodico: 'periódico', retorno: 'de retorno ao trabalho', mudanca: 'de mudança de risco', demissional: 'demissional' };
+const ASO_RESULTADO = { apto: ['ok', 'Apto'], restricao: ['warn', 'Apto com restrição'], inapto: ['bad', 'Inapto'] };
+const ASO_VALIDADE_PADRAO = { admissional: 12, periodico: 12 };
+// registro torto (gravado fora desta tela) fica de fora em vez de travar a página
+const asoOk = x => /^\d{4}-\d{2}-\d{2}$/.test(x.data) && !!ASO_TIPO[x.tipo];
+const asoOrdem = (a, b) => a.data.localeCompare(b.data) || String(a.criadoEm).localeCompare(String(b.criadoEm));
+// data + meses; dia 31 em mês curto vira o último dia do mês
+function asoVence(x) {
+  const n = Number(x.validadeMeses);
+  if (!(n > 0)) return '';
+  const [a, m, d] = x.data.split('-').map(Number), ultimo = new Date(Date.UTC(a, m + n, 0)).getUTCDate();
+  return new Date(Date.UTC(a, m - 1 + n, Math.min(d, ultimo))).toISOString().slice(0, 10);
+}
+// inapto, vencido, sem exame e vencendo em até 30 dias, nessa ordem (desligado não avisa)
+function asoAvisos(hoje = hojeISO()) {
+  const por = new Map(), out = [];
+  for (const x of todos('exames').filter(asoOk).sort(asoOrdem)) por.set(x.funcionarioId, (por.get(x.funcionarioId) || []).concat(x));
+  for (const f of todos('funcionarios').filter(f => f.situacao !== 'desligado').sort(porNome)) {
+    const lista = por.get(f.id) || [], ultimo = lista[lista.length - 1], vale = lista.filter(asoVence).pop();
+    if (!ultimo) { out.push([2, '', `${f.nome}: nenhum exame lançado.`]); continue; }
+    if (ultimo.resultado === 'inapto') out.push([0, '', `${f.nome}: inapto no exame ${ASO_NO_TEXTO[ultimo.tipo]} de ${dataBR(ultimo.data)}.`]);
+    if (!vale) continue;
+    const vence = asoVence(vale), n = diasEntre(hoje, vence), qual = `${f.nome}: o exame ${ASO_NO_TEXTO[vale.tipo]} de ${dataBR(vale.data)}`;
+    if (n < 0) out.push([1, vence, `${qual} venceu em ${dataBR(vence)} (há ${nDias(-n)}).`]);
+    else if (n <= 30) out.push([3, vence, `${qual} vence em ${dataBR(vence)} (${n ? 'em ' + nDias(n) : 'hoje'}).`]);
+  }
+  return out.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1])).map(a => a[2]);
+}
+function asoHtmlAvisos(max = Infinity) {
+  const a = asoAvisos();
+  return a.length ? `<div class="alerta fe-avisos"><strong>Exames</strong><ul>${a.slice(0, max).map(t => `<li>${esc(t)}</li>`).join('')}${a.length > max ? `<li>e mais ${a.length - max} na aba Exames.</li>` : ''}</ul></div>` : '';
+}
+function asoRender() {
+  opcoesEpi('#ex-func', todos('funcionarios').sort(porNome), 'Escolha', f => f.nome + (f.situacao === 'desligado' ? ' (desligado)' : '')); // o desligado também: exame demissional
+  $('#ex-avisos').innerHTML = asoHtmlAvisos();
+  const nome = x => nomeFuncionario(x.funcionarioId);
+  const lista = todos('exames').filter(asoOk).sort((a, b) => nome(a).localeCompare(nome(b), 'pt-BR') || asoOrdem(b, a));
+  $('#t-exames').innerHTML = lista.length
+    ? '<thead><tr><th>Funcionário</th><th>Tipo</th><th>Data</th><th>Resultado</th><th>Clínica ou médico</th><th>Vence em</th><th>ASO</th><th></th></tr></thead><tbody>' + lista.map(x => {
+      const [cls, res] = ASO_RESULTADO[x.resultado] || ['', x.resultado], vence = asoVence(x);
+      return `<tr data-exame="${esc(x.id)}"><td>${esc(nome(x))}</td><td>${ASO_TIPO[x.tipo]}</td><td>${dataBR(x.data)}</td><td><span class="pill ${cls}">${esc(res)}</span></td><td>${esc(x.clinica)}</td><td>${vence ? dataBR(vence) : 'não vence'}</td>`
+        + `<td>${x.arquivo && x.arquivo.id ? `<a href="api/arquivos/${esc(x.arquivo.id)}" target="_blank" rel="noopener">Ver PDF</a>` : ''}</td>`
+        + `<td><div class="acoes"><button type="button" class="btn sec mini" data-acao="editar-exame" data-id="${esc(x.id)}">Editar</button><button type="button" class="btn sec mini" data-acao="apagar-exame" data-id="${esc(x.id)}">Apagar</button></div></td></tr>`;
+    }).join('') + '</tbody>'
+    : '<tbody><tr><td class="vazio">Nenhum exame lançado ainda.</td></tr></tbody>';
+}
+let asoEditando = null;
+function asoLimpar() {
+  asoEditando = null;
+  $('#f-exame').reset();
+  $('#ex-titulo').textContent = 'Lançar exame';
+  $('#ex-pdf-dica').textContent = 'Só PDF, até 15 MB.';
+  $('#ex-cancelar').hidden = true;
+}
+function asoEditar(id) {
+  const x = D.exames.get(id);
+  if (!x) return;
+  asoEditando = id;
+  $('#ex-func').value = x.funcionarioId;
+  $('#ex-tipo').value = x.tipo;
+  $('#ex-data').value = x.data;
+  $('#ex-resultado').value = x.resultado;
+  $('#ex-clinica').value = x.clinica || '';
+  $('#ex-validade').value = x.validadeMeses > 0 ? x.validadeMeses : '';
+  $('#ex-pdf').value = '';
+  $('#ex-pdf-dica').textContent = x.arquivo ? `PDF: ${x.arquivo.nome}. Escolha outro para trocar.` : 'Sem PDF. Só PDF, até 15 MB.';
+  $('#ex-titulo').textContent = 'Editar exame de ' + nomeFuncionario(x.funcionarioId);
+  $('#ex-cancelar').hidden = false;
+  $('#ex-data').focus();
+}
+// o PDF vai direto para os arquivos do RH (o corpo é o próprio arquivo, não JSON)
+async function asoEnviarPdf(arq) {
+  let r;
+  try { r = await fetch('api/arquivos', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/pdf', 'X-Nome-Arquivo': encodeURIComponent(arq.name || 'aso.pdf') }, body: arq }); } catch (e) { throw new Error('O servidor não respondeu. Confira a internet.'); }
+  if (r.status === 401) { location.href = '/entrar'; throw new Error('Entre de novo.'); }
+  const d = await r.json().catch(() => null);
+  if (!r.ok || !d) throw new Error((d && d.erro) || 'Não consegui enviar o PDF. Tente de novo.');
+  return d;
+}
+// o PDF trocado ou apagado vai para a lixeira do servidor (fica 30 dias); se falhar, só sobra o arquivo
+const asoApagarPdf = a => { if (a && a.id) api('DELETE', 'api/arquivos/' + encodeURIComponent(a.id)).catch(() => {}); };
+async function asoSalvar() {
+  const funcionarioId = $('#ex-func').value, tipo = $('#ex-tipo').value, data = $('#ex-data').value, v = $('#ex-validade').value.trim(), validadeMeses = v ? Number(v) : 0, arq = $('#ex-pdf').files[0];
+  if (!D.funcionarios.has(funcionarioId)) return toast('Escolha o funcionário.', true);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return toast('Preencha a data do exame.', true);
+  if (data > hojeISO()) return toast('A data do exame não pode ser depois de hoje.', true);
+  if (!Number.isInteger(validadeMeses) || validadeMeses < 0 || validadeMeses > 60) return toast('Validade: escreva os meses (de 1 a 60), ou deixe vazio se o exame não vence.', true);
+  if (arq && arq.type !== 'application/pdf') return toast('O ASO precisa ser um arquivo PDF.', true);
+  const id = asoEditando || novoId('ex-'), antes = D.exames.get(id), agora = new Date().toISOString();
+  try {
+    const arquivo = arq ? await asoEnviarPdf(arq) : (antes && antes.arquivo) || null; // o PDF sobe antes: o exame só grava com ele no servidor
+    const obj = Object.assign({ criadoEm: agora }, antes, { id, funcionarioId, tipo, data, resultado: $('#ex-resultado').value, clinica: $('#ex-clinica').value.trim(), validadeMeses, arquivo, alteradoEm: agora });
+    await api('PUT', 'api/dados/exames/' + encodeURIComponent(id), obj);
+    D.exames.set(id, obj);
+    if (arq && antes) asoApagarPdf(antes.arquivo);
+    toast(antes ? 'Exame salvo.' : 'Exame lançado.');
+    asoLimpar();
+    render();
+  } catch (er) { toast(er.message, true); }
+}
+async function asoApagar(id) {
+  const x = D.exames.get(id);
+  if (!x || !confirm(`Apagar o exame ${ASO_NO_TEXTO[x.tipo] || ''} de ${dataBR(x.data)} de ${nomeFuncionario(x.funcionarioId)}?${x.arquivo ? ' O PDF vai junto.' : ''}`)) return;
+  try {
+    await api('DELETE', 'api/dados/exames/' + encodeURIComponent(id));
+    D.exames.delete(id);
+    asoApagarPdf(x.arquivo);
+    if (asoEditando === id) asoLimpar();
+    toast('Exame apagado.');
+    render();
+  } catch (er) { toast(er.message, true); }
+}
+$('#f-exame').addEventListener('submit', e => { e.preventDefault(); umEnvio(e.target, asoSalvar); });
+$('#ex-tipo').addEventListener('change', () => { $('#ex-validade').value = ASO_VALIDADE_PADRAO[$('#ex-tipo').value] || ''; });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-acao]');
+  if (!b) return;
+  if (b.dataset.acao === 'editar-exame') asoEditar(b.dataset.id);
+  else if (b.dataset.acao === 'apagar-exame') asoApagar(b.dataset.id);
+  else if (b.dataset.acao === 'cancelar-exame') asoLimpar();
+});
+
 /* ---------- tela ---------- */
 let toastTimer = null;
 function toast(t, erro) {
@@ -1336,7 +1486,7 @@ function toast(t, erro) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.className = 'toast'; }, 5000);
 }
-const ABAS = ['registros', 'funcionarios', 'relatorio', 'jornada', 'ferias', 'epi', 'bancohoras'];
+const ABAS = ['registros', 'funcionarios', 'relatorio', 'jornada', 'ferias', 'epi', 'bancohoras', 'exames'];
 const abaAtual = () => (ABAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'registros');
 function opcoesFuncionario() {
   const sel = $('#r-func'), v = sel.value;
@@ -1357,6 +1507,7 @@ function render() {
   else if (a === 'ferias') renderFerias();
   else if (a === 'epi') renderEpi();
   else if (a === 'bancohoras') renderBanco();
+  else if (a === 'exames') asoRender();
   else renderRelatorio();
   mostrarEstado();
 }
