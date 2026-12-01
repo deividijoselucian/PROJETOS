@@ -159,7 +159,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
   </section>
 
   <div id="tudo" class="bloco" style="gap:20px" hidden>
-  <div class="bloco" style="gap:4px"><h1 class="h1">Financeiro</h1><p class="hint">Contas lançadas aqui e as que entram sozinhas: operações a receber do Controle, manutenções, abastecimentos no posto e compras do Estoque (já pagas na data).</p></div>
+  <div class="bloco" style="gap:4px"><h1 class="h1">Financeiro</h1><p class="hint">Contas lançadas aqui e as que entram sozinhas: operações do Controle e dias do DECONTO a receber, manutenções, abastecimentos no posto e compras do Estoque (já pagas na data).</p></div>
   <nav class="abas" aria-label="Seções"><a href="#contas" data-aba="contas">Contas</a><a href="#despesas" data-aba="despesas">Despesas <span class="cont" id="cont-despesas" hidden></span></a></nav>
 
   <section class="bloco" id="bloco-avisos" hidden>
@@ -301,7 +301,8 @@ function somarMeses(data, n) {
 }
 const cru = c => Object.fromEntries(CAMPOS.filter(k => c[k] !== undefined && c[k] !== null).map(k => [k, c[k]]));
 const dataDa = c => (c.situacao === 'paga' ? c.pagoEm : c.vencimento);
-const ehOperacao = c => !!c.origem && c.origem.col === 'km'; // a receber do Controle: "pago" fica na operação
+const ehOperacao = c => !!c.origem && (c.origem.col === 'km' || c.origem.col === 'dias'); // a receber do Controle e do dia do DECONTO: "pago" fica na origem
+const recRota = c => (c.origem.col === 'dias' ? 'api/receber-dia/' : 'api/receber/') + encodeURIComponent(c.origem.id);
 const origemDe = c => `${c.origem.sistema}:${c.origem.col}:${c.origem.id}`;
 const parcelaTxt = c => (c.parcelas > 1 ? ` (${c.parcela}/${c.parcelas})` : '');
 let toastTimer = null;
@@ -613,7 +614,7 @@ async function salvarBaixa(f) {
   try {
     // "a prazo": registro com o mesmo id da automática; o valor continua vindo da origem
     if (prazo) await gravar({ id: c.id, origem: origemDe(c), vencimento: venc, situacao: 'aberta', criadoEm: agora });
-    else if (op) { await api('POST', 'api/receber/' + encodeURIComponent(c.origem.id), { pago: true, data }); pedirContas(); }
+    else if (op) { await api('POST', recRota(c), { pago: true, data }); pedirContas(); }
     else if (c.origem) await gravar(Object.assign({ id: c.id, origem: origemDe(c), vencimento: c.vencimento }, pago));
     else await gravar(Object.assign(cru(c), pago));
     toast(prazo ? `${c.descricao}: a prazo, vence em ${fmtData(venc)}.` : `${c.tipo === 'receber' ? 'Recebida' : 'Paga'}: ${c.descricao}${parcelaTxt(c)}, ${fR(v)}.`);
@@ -813,7 +814,7 @@ function ligarEventos() {
       case 'pagar': abrirBaixa(b.dataset.id, 'pagar'); break;
       case 'prazo': abrirBaixa(b.dataset.id, 'prazo'); break;
       case 'tirar-prazo': if (c) apagar(c.id).then(() => toast(`${c.descricao}: paga na data, sem prazo.`), er => toast(msgErro(er), true)); break;
-      case 'desfazer-op': if (c) api('POST', 'api/receber/' + encodeURIComponent(c.origem.id), { pago: false }).then(() => { pedirContas(); toast(`${c.descricao}: volta a receber.`); }, er => toast(msgErro(er), true)); break;
+      case 'desfazer-op': if (c) api('POST', recRota(c), { pago: false }).then(() => { pedirContas(); toast(`${c.descricao}: volta a receber.`); }, er => toast(msgErro(er), true)); break;
       case 'fechar-baixa': fecharBaixa(); break;
       case 'editar': if (c) editarConta(c); break;
       case 'cancelar-edicao': limparConta(); break;

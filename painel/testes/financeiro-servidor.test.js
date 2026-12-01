@@ -186,7 +186,7 @@ test('dado torto não derruba a conta', () => {
 test('mexeNoFinanceiro: o que muda o Financeiro', () => {
   assert.strictEqual(mexeNoFinanceiro('frota', { tipo: 'set', col: 'abastecimentos' }), true);
   assert.strictEqual(mexeNoFinanceiro('frota', { tipo: 'set', col: 'semirreboques' }), true);
-  assert.strictEqual(mexeNoFinanceiro('frota', { tipo: 'set', col: 'dias' }), false);
+  assert.strictEqual(mexeNoFinanceiro('frota', { tipo: 'set', col: 'trocas' }), false);
   assert.strictEqual(mexeNoFinanceiro('operacao', { tipo: 'lote', ops: [{ col: 'agenda' }, { col: 'km' }] }), true);
   assert.strictEqual(mexeNoFinanceiro('operacao', { tipo: 'lote', ops: [{ col: 'agenda' }] }), false);
   assert.strictEqual(mexeNoFinanceiro('estoque', { tipo: 'del', col: 'movimentos' }), true);
@@ -313,12 +313,12 @@ test('receber uma operação grava pago no Controle e avisa ao vivo; desfazer vo
   assert.strictEqual((await km()).pago, false, 'nada mudou com as recusas');
 });
 
-test('gravar no Estoque avisa o Financeiro; km do dia no DECONTO não', async () => {
+test('gravar no Estoque avisa o Financeiro; troca de conjunto no DECONTO não', async () => {
   let f = await ouvir('/financeiro/api/eventos');
   await enviar('PUT', '/estoque/api/dados/movimentos/mv-2', { tipo: 'entrada', materialId: 'x', data: '2026-11-04', qtd: 1, valorUnit: 10 });
   assert.match(await f.fim(), /"tipo":"financeiro"/);
   f = await ouvir('/financeiro/api/eventos');
-  await enviar('PUT', '/frota/api/dados/dias/dia-1', { data: '2026-11-05', caminhaoId: 'cam-1', kmInicial: 1, kmFinal: 2 });
+  await enviar('PUT', '/frota/api/dados/trocas/tr-1', { data: '2026-11-05', caminhaoId: 'cam-1', motoristaAnt: '', motoristaNovo: '' });
   assert.doesNotMatch(await f.fim(), /"tipo":"financeiro"/);
 });
 
@@ -412,4 +412,47 @@ test('sinistro: franquia a pagar e valor a receber, pagos e recebidos pelas data
   assert.deepStrictEqual([fd.empresa, fd.vencimento, fd.situacao, fd.pagoEm, fd.valorPago], [M, '2026-11-27', 'paga', '2026-11-18', 2500.5]);
   assert.deepStrictEqual([rd.vencimento, rd.situacao, rd.pagoEm, rd.valorPago], ['2026-11-20', 'paga', '2026-11-19', 1800.25]);
   assert.strictEqual(mexeNoFinanceiro('frota', { tipo: 'set', col: 'sinistros' }), true, 'gravar sinistro avisa o Financeiro');
+});
+
+test('receita do DECONTO: dia com valor é conta a receber; receber pelo Financeiro grava "recebido em" no dia e avisa ao vivo', async () => {
+  // o cálculo: vence 30 dias depois, empresa do caminhão, recebida com "recebido em"; sem valor ou sem data não entra
+  const dia = (id, extra) => Object.assign({ id, data: '2026-11-02', caminhaoId: 'cam-1', kmInicial: 1, kmFinal: 2, origem: 'Cidade A', destino: 'Cidade B', cliente: 'Cliente Exemplo', valor: 1234.5 }, extra);
+  const r = calc({ frota: { caminhoes: [{ id: 'cam-1', placa: 'ABC1D23', empresa: D }], dias: [
+    dia('d-1'), dia('d-rec', { recebidoEm: '2026-11-10' }), dia('d-sem-cam', { caminhaoId: 'nao-existe', cliente: '' }),
+    dia('d-0', { valor: null }), dia('d-neg', { valor: -5 }), dia('d-sem-data', { data: '' }),
+  ] } });
+  assert.deepStrictEqual(r.contas.map(c => c.id).sort(), ['auto:frota:dias:d-1', 'auto:frota:dias:d-rec', 'auto:frota:dias:d-sem-cam']);
+  const c = por(r, 'auto:frota:dias:d-1');
+  assert.deepStrictEqual([c.tipo, c.valor, c.situacao, c.vencimento, c.prazo, c.empresa, c.pessoa, c.descricao],
+    ['receber', 1234.5, 'aberta', '2026-12-02', '', D, 'Cliente Exemplo', 'Frete · Cliente Exemplo · Cidade A → Cidade B · ABC1D23']);
+  assert.deepStrictEqual(c.origem, { sistema: 'frota', col: 'dias', id: 'd-1', link: '/frota/#dia' });
+  const rec = por(r, 'auto:frota:dias:d-rec');
+  assert.deepStrictEqual([rec.situacao, rec.pagoEm, rec.valorPago], ['paga', '2026-11-10', 1234.5]);
+  const semCam = por(r, 'auto:frota:dias:d-sem-cam');
+  assert.deepStrictEqual([semCam.empresa, semCam.descricao], ['Sem empresa', 'Frete · Cidade A → Cidade B']);
+  assert.strictEqual(mexeNoFinanceiro('frota', { tipo: 'set', col: 'dias' }), true, 'gravar dia avisa o Financeiro');
+
+  // a rota: recebe, desfaz e recusa, como a da operação
+  await enviar('PUT', '/frota/api/dados/dias/dia-rec', { data: '2026-11-15', caminhaoId: 'cam-1', kmInicial: 1, kmFinal: 2, cliente: 'Cliente Exemplo', valor: 800 });
+  const fr = await ouvir('/frota/api/eventos'), f = await ouvir('/financeiro/api/eventos');
+  await enviar('POST', '/financeiro/api/receber-dia/dia-rec', { pago: true, data: '2026-11-21' });
+  const doDia = async () => (await (await pedir('/frota/api/dados')).json()).dias.find(x => x.id === 'dia-rec');
+  const d = await doDia();
+  assert.deepStrictEqual([d.recebidoEm, d.valor, d.cliente, 'pago' in d], ['2026-11-21', 800, 'Cliente Exemplo', false]);
+  assert.match(await fr.fim(), /"recebidoEm":"2026-11-21"/);
+  assert.match(await f.fim(), /"tipo":"financeiro"/);
+  const conta = async () => (await contas()).contas.find(x => x.id === 'auto:frota:dias:dia-rec');
+  let k = await conta();
+  assert.deepStrictEqual([k.situacao, k.pagoEm, k.valorPago], ['paga', '2026-11-21', 800]);
+  await enviar('POST', '/financeiro/api/receber-dia/dia-rec', { pago: false });
+  assert.ok(!('recebidoEm' in await doDia()));
+  k = await conta();
+  assert.deepStrictEqual([k.situacao, k.pagoEm], ['aberta', '']);
+  await enviar('PUT', '/frota/api/dados/dias/dia-sem', { data: '2026-11-15', caminhaoId: 'cam-1', kmInicial: 1, kmFinal: 2, valor: null });
+  const post = (id, corpo) => pedir('/financeiro/api/receber-dia/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+  assert.strictEqual((await post('dia-sem', { pago: true })).status, 400);
+  assert.strictEqual((await post('nao-existe', { pago: true })).status, 404);
+  assert.strictEqual((await post('dia-rec', { pago: true, data: '31/11/2026' })).status, 400);
+  assert.strictEqual((await fetch(BASE + '/financeiro/api/receber-dia/dia-rec', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"pago":true}' })).status, 401, 'sem login');
+  assert.ok(!('recebidoEm' in await doDia()), 'nada mudou com as recusas');
 });

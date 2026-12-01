@@ -161,6 +161,7 @@ function mexeNoEstoque(sisId, msg) {
 }
 // Financeiro: as contas automáticas mudam quando o Controle, o DECONTO ou o Estoque gravam (financeiro.js)
 const { calcularFinanceiro, fluxoDoMes, avisoPainel, mexeNoFinanceiro, operacaoRecebida } = require('./financeiro');
+const { diaRecebido } = require('./financeiro'); // receita do DECONTO
 const contasFinanceiro = () => {
   const de = id => (bancos[id] ? bancos[id].todos() : undefined);
   return calcularFinanceiro({ financeiro: de('financeiro'), frota: de('frota'), operacao: de('operacao'), estoque: de('estoque') }, noFuso(new Date()).data);
@@ -877,6 +878,17 @@ async function rotear(req, res) {
     const op = bancos.operacao.aplicar({ tipo: 'set', col: 'km', obj: r.obj });
     if (!(await gravou(bancos.operacao))) return json(res, 500, NAO_GRAVOU);
     avisar('operacao', op);
+    return json(res, 200, { ok: true });
+  }
+  // "Receber" um dia do DECONTO (receita do dia): grava "recebido em" no próprio dia, que avisa o DECONTO e o Financeiro
+  if (sis.id === 'financeiro' && resto[0] === 'receber-dia' && resto.length === 2 && metodo === 'POST') {
+    const corpo = await lerJSONCorpo(req, 10000);
+    if (!bancos.frota) return json(res, 404, { erro: 'O DECONTO não está neste painel.' });
+    const r = diaRecebido(bancos.frota.pegar('dias', decodeURIComponent(resto[1])), corpo, noFuso(new Date()).data);
+    if (r.erro) return json(res, r.status, { erro: r.erro });
+    const op = bancos.frota.aplicar({ tipo: 'set', col: 'dias', obj: r.obj });
+    if (!(await gravou(bancos.frota))) return json(res, 500, NAO_GRAVOU);
+    avisar('frota', op);
     return json(res, 200, { ok: true });
   }
   // Portal do cliente: os acessos, só o admin (Controle de Operação › Cadastro)

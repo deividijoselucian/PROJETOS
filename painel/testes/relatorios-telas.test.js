@@ -186,7 +186,8 @@ teste('Relatórios: os índices do mês batem com a conta feita à mão', async 
   assert.strictEqual(await kpiSub(p, 'km'), 'Mês anterior: 1.000 km');
   assert.strictEqual(await kpiSub(p, 'faturado'), 'Mês anterior: ' + brl(999));
   assert.ok(limpo(await p.textContent('#manut-controle')).includes(brl(400)), 'a manutenção do Controle aparece à parte');
-  assert.match(await p.textContent('#nota-resultado'), /só o Controle de Operação tem receita/);
+  assert.match(await p.textContent('#nota-resultado'), /valor dos dias do DECONTO/);
+  assert.doesNotMatch(await p.textContent('#nota-resultado'), /ainda não entra/);
 
   const alfa = '#t-empresas tr[data-empresa="Alfa Transportes"]', beta = '#t-empresas tr[data-empresa="Beta Serviços"]', sem = '#t-empresas tr[data-empresa="Sem empresa"]';
   assert.deepStrictEqual([await celula(p, alfa, 'km'), await celula(p, alfa, 'kml'), await celula(p, alfa, 'custo'), await celula(p, alfa, 'resultado'), await celula(p, alfa, 'manutControle')],
@@ -287,4 +288,24 @@ teste('Relatórios: sem os dados do Controle a página avisa', async () => {
   const p = await abrir(ctx, '/relatorios/');
   await p.waitForSelector('#erro:not([hidden])', { timeout: 15000 });
   assert.match(await p.textContent('#erro'), /Não consegui carregar/);
+});
+
+/* Receita do DECONTO, em julho de 2026 (mês só deste teste; o caminhão novo é de uma empresa só dele):
+   dias 1.200,50 (a receber) + 800 (recebido) e uma operação do Controle de 500 (a receber);
+   faturado 2.500,50; a receber 1.700,50; combustível 300; resultado 2.200,50. A operação conta, o dia não. */
+teste('Relatórios: o valor dos dias do DECONTO entra no faturado, no a receber e no resultado', async () => {
+  const ctx = await logado();
+  await lote(ctx, 'frota', [
+    ['caminhoes', { id: 'cam-rec', placa: 'REC7J77', tipo: 'Truck', situacao: 'rodando', empresa: 'Receita Exemplo', criadoEm: CRIADO }],
+    ['dias', { id: 'd-rec1', caminhaoId: 'cam-rec', data: '2026-07-10', kmInicial: 100, kmFinal: 200, motoristaId: '', cliente: 'Cliente Exemplo', valor: 1200.5 }],
+    ['dias', { id: 'd-rec2', caminhaoId: 'cam-rec', data: '2026-07-11', kmInicial: 200, kmFinal: 300, motoristaId: '', cliente: 'Cliente Exemplo', valor: 800, recebidoEm: '2026-07-20' }],
+    ['dias', { id: 'd-rec3', caminhaoId: 'cam-rec', data: '2026-07-12', kmInicial: 300, kmFinal: 400, motoristaId: '', valor: null }],
+    ['abastecimentos', { id: 'ab-rec', caminhaoId: 'cam-rec', data: '2026-07-11', litros: 50, valor: 300, combustivel: 'Diesel S10' }],
+  ]);
+  await lote(ctx, 'operacao', [['km', { id: 'o-rec', caminhaoId: 'cam-rec', data: '2026-07-12', valor: 500, pago: false, cliente: 'Cliente Teste', kmInicial: 0, kmFinal: 10 }]]);
+  const p = await relatorio(ctx, '2026-07');
+  await p.selectOption('#f-empresa', 'Receita Exemplo');
+  assert.deepStrictEqual([await kpi(p, 'faturado'), await kpi(p, 'receber'), await kpi(p, 'resultado'), await kpi(p, 'ops')], [brl(2500.5), brl(1700.5), brl(2200.5), '1']);
+  assert.deepStrictEqual([await celula(p, '#t-caminhoes tr[data-chave="cam-rec"]', 'faturado'), await celula(p, '#t-caminhoes tr[data-chave="cam-rec"]', 'resultado')], [brl(2500.5), brl(2200.5)]);
+  assert.strictEqual(await celula(p, '#t-meses tr[data-mes="2026-07"]', 'faturado'), brl(2500.5), 'os 12 meses também');
 });
