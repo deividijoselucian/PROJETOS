@@ -387,6 +387,20 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
 .ck-lista li > span:nth-child(2) { flex: 1 1 200px; min-width: 0; }
 .ck-modelos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
 .ck-modelos textarea { width: 100%; min-height: 260px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; resize: vertical; }
+/* Ordem de serviço impressa (aba Oficina): no papel, só a OS, preto no branco em qualquer tema (como o orçamento do Controle) */
+#os-impressao { display: none; }
+@media print {
+  body.imprimir-os > :not(#os-impressao), body.imprimir-os::before { display: none !important; }
+  body.imprimir-os { background: #FFFFFF; }
+  body.imprimir-os #os-impressao { display: block; color: #000000; font-size: 11pt; }
+  #os-impressao h1 { font-family: var(--display); font-size: 22pt; border-bottom: 2px solid #000000; padding-bottom: 6pt; margin: 0 0 4pt; }
+  #os-impressao h2 { font-family: var(--display); font-size: 14pt; margin: 16pt 0 4pt; }
+  #os-impressao table { border-collapse: collapse; width: 100%; }
+  #os-impressao th, #os-impressao td { text-align: left; padding: 4pt 6pt; border-bottom: 1px solid #BBBBBB; vertical-align: top; }
+  #os-impressao .n { text-align: right; }
+  #os-impressao .total td, #os-impressao .total th { font-weight: 700; border-bottom: 2px solid #000000; }
+  #os-impressao .assina { margin-top: 40pt; border-top: 1px solid #000000; width: 60%; padding-top: 4pt; }
+}
 </style>
 
 <header class="barra">
@@ -418,6 +432,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     <a class="aba" role="tab" href="#checklist" data-aba="checklist" hidden>Checklist</a>
     <a class="aba" role="tab" href="#acessorios" data-aba="acessorios">Acessórios</a>
     <a class="aba" role="tab" href="#sinistros" data-aba="sinistros">Sinistros</a>
+    <a class="aba" role="tab" href="#oficina" data-aba="oficina">Oficina</a>
   </nav>
 </header>
 
@@ -1131,7 +1146,64 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
       <div class="tabela-box"><table class="tabela" id="t-sinistros"></table></div>
     </section>
   </section>
+
+  <!-- OFICINA (ordem de serviço) -->
+  <section class="vista" id="v-oficina" data-vista="oficina" hidden>
+    <div class="cab"><div class="bloco" style="gap:4px"><h1 class="h1">Oficina</h1><p class="hint">Ordem de serviço: aberta, o veículo fica na oficina. Fechada, vira uma manutenção: as peças saem do Estoque, a despesa entra no Financeiro e o veículo volta à situação de antes.</p></div></div>
+    <form class="ficha" id="f-os" novalidate>
+      <div class="ficha-cab"><h2 class="h2">Abrir ordem de serviço</h2></div>
+      <div class="campos">
+        <div class="campo"><label for="os-veic">Caminhão ou semirreboque</label><select id="os-veic" name="veiculo" data-lista="veiculos"></select></div>
+        <div class="campo"><label for="os-data">Data de entrada</label><input type="date" id="os-data" name="data"></div>
+        <div class="campo"><label for="os-km">Km do caminhão</label><input type="text" id="os-km" name="km" data-tipo="int" inputmode="numeric" autocomplete="off"></div>
+        <div class="campo largo"><label for="os-pedido">O que foi pedido</label><input type="text" id="os-pedido" name="pedido" autocomplete="off" placeholder="Defeito, barulho, revisão…"></div>
+        <div class="campo"><label for="os-oficina">Oficina</label><input type="text" id="os-oficina" name="oficina" list="lista-oficinas" autocomplete="off"><span class="dica">Em branco: a oficina interna.</span></div>
+        <div class="campo"><label for="os-previsao">Previsão de saída</label><input type="date" id="os-previsao" name="previsao"></div>
+        <div class="campo"><label for="os-sinistro">Sinistro</label><select id="os-sinistro" name="sinistroId" data-lista="sinistros"></select></div>
+      </div>
+      <div class="acoes-linha"><button class="btn" type="submit">Abrir OS</button><p class="f-msg" role="status"></p></div>
+    </form>
+
+    <section class="bloco">
+      <div class="bloco-cab"><div><h2 class="h2">Ordens de serviço</h2><p class="hint" id="os-resumo"></p></div></div>
+      <div class="tabela-box"><table class="tabela" id="t-os"></table></div>
+    </section>
+
+    <section class="bloco" id="os-box" hidden>
+      <div class="bloco-cab">
+        <div><h2 class="h2" id="os-tit"></h2><p class="hint" id="os-hint"></p></div>
+        <div class="filtros">
+          <label class="sr" for="osb-sit">Situação</label><select id="osb-sit"></select>
+          <label for="osb-prev">Previsão de saída</label><input type="date" id="osb-prev" style="width:auto">
+          <button class="btn small" type="button" data-acao="os-imprimir">Imprimir</button>
+          <button class="btn ghost small" type="button" data-acao="os-esconder">Esconder</button>
+        </div>
+      </div>
+      <div class="tabela-box"><table class="tabela" id="t-os-itens"></table></div>
+      <form class="ficha" id="f-os-item" novalidate>
+        <div class="ficha-cab"><h3 class="h2">Lançar item</h3></div>
+        <div class="campos">
+          <div class="campo"><label for="osi-tipo">Item</label><select id="osi-tipo" name="tipo"></select></div>
+          <div class="campo" data-os-estoque><label for="osi-mat">Peça do estoque</label><select id="osi-mat" name="materialId"></select></div>
+          <div class="campo" data-os-estoque><label for="osi-qtd">Quantidade</label><input type="text" id="osi-qtd" name="qtd" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+          <div class="campo largo" data-os-fora><label for="osi-desc">Descrição</label><input type="text" id="osi-desc" name="descricao" autocomplete="off"></div>
+          <div class="campo" data-os-fora><label for="osi-valor">Valor (R$)</label><input type="text" id="osi-valor" name="valor" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+        </div>
+        <div class="acoes-linha"><button class="btn" type="submit">Lançar item</button><p class="f-msg" role="status"></p></div>
+      </form>
+      <form class="ficha" id="f-os-fechar" novalidate>
+        <div class="ficha-cab"><h3 class="h2">Fechar a OS</h3></div>
+        <div class="campos">
+          <div class="campo"><label for="osf-data">Data de saída</label><input type="date" id="osf-data" name="data"></div>
+          <div class="campo"><label for="osf-km">Km do caminhão</label><input type="text" id="osf-km" name="km" data-tipo="int" inputmode="numeric" autocomplete="off"></div>
+          <div class="campo"><label for="osf-tipo">Serviço</label><select id="osf-tipo" name="tipo"></select><span class="dica">O serviço da manutenção que a OS vira.</span></div>
+        </div>
+        <div class="acoes-linha"><button class="btn" type="submit">Fechar OS</button><p class="f-msg" role="status"></p></div>
+      </form>
+    </section>
+  </section>
 </main>
+<div id="os-impressao"></div>
 
 <datalist id="lista-lugares"></datalist>
 <datalist id="lista-postos"></datalist>
@@ -1154,7 +1226,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
    no próprio navegador (localStorage), com cópia em .json.
    ==================================================================== */
 
-const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'multas', 'acessorios', 'sinistros'];
+const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'multas', 'acessorios', 'sinistros', 'os'];
 // só no Painel Deconto, gravadas só pelo servidor (o checklist do app do ponto): ficam fora das cópias e dos exemplos
 const COLS_SERVIDOR = ['checklists', 'pendencias'];
 const D = {};
@@ -1828,6 +1900,7 @@ function render() {
   else if (UI.aba === 'multas') renderMultas();
   else if (UI.aba === 'acessorios') renderAcessorios();
   else if (UI.aba === 'sinistros') renderSinistros();
+  else if (UI.aba === 'oficina') osRender();
   renderMelhorias(); // aba Preventiva e os blocos de vencimentos, consumo e configurações
 }
 
@@ -1982,6 +2055,7 @@ function calcAlertas() {
   out.push(...alertasMultas()); // indicação do condutor, boleto e pontos
   out.push(...alertasAcessorios()); // inspeção e validade dos acessórios de içamento
   out.push(...alertasSinistros()); // franquia a pagar e valor a receber
+  out.push(...osAlertas()); // OS aberta há muito tempo e previsão de saída vencida
   const atuais = docsAtuais();
   for (const d of D.documentos.values()) {
     if (!atuais.has(d.id) || !d.vencimento) continue;
@@ -5003,7 +5077,7 @@ function mostrarAba(aba) {
 }
 function rotear() {
   const h = (location.hash || '').replace('#', '');
-  mostrarAba(['painel', 'dia', 'abastecer', 'manutencao', 'preventiva', 'documentos', 'multas', 'relatorio', 'frota', 'checklist', 'acessorios', 'sinistros'].includes(h) ? h : 'painel');
+  mostrarAba(['painel', 'dia', 'abastecer', 'manutencao', 'preventiva', 'documentos', 'multas', 'relatorio', 'frota', 'checklist', 'acessorios', 'sinistros', 'oficina'].includes(h) ? h : 'painel');
 }
 
 function ligarEventos() {
@@ -5769,6 +5843,246 @@ document.addEventListener('change', e => {
   if (el.value && el.value !== el.dataset.rec) return;
   el.value = c && c.valorDiaria > 0 ? String(c.valorDiaria).replace('.', ',') : '';
   el.dataset.rec = el.value;
+});
+
+
+/* ====================================================================
+   OFICINA: ordem de serviço (coleção os)
+   Abrir: o veículo fica "Na oficina" e a OS guarda a situação de antes (situacaoAntes). Durante: itens
+   (peça do Estoque com o preço médio da hora, peça comprada fora, mão de obra) e a situação. Fechar: vira
+   uma manutenção no formato do formulário, com osId (serviço = mão de obra; peças = as do Estoque e as de
+   fora). Assim o Estoque baixa as peças e o Financeiro lança mão de obra + peças de fora pelos caminhos que
+   já existem; o veículo volta à situação de antes. A OS fechada só é lida: erro se corrige na manutenção.
+   ==================================================================== */
+const OS_SIT = { aberta: 'Aberta', andamento: 'Em andamento', peca: 'Aguardando peça', fechada: 'Fechada' };
+const OS_ITEM = { estoque: 'Peça do estoque', fora: 'Peça comprada fora', mao: 'Mão de obra' };
+const OS_DIAS = 7; // aberta há mais dias que isto: aviso no Painel
+const OSV = { id: '' }; // a OS mostrada embaixo da lista
+const osVeic = o => (o.veiculoTipo === 'semirreboque' ? semi(o.veiculoId) : cam(o.veiculoId));
+const osColVeic = o => (o.veiculoTipo === 'semirreboque' ? 'semirreboques' : 'caminhoes');
+const osNome = o => `${o.numero} do ${nomeVeic(o.veiculoTipo, o.veiculoId)}`;
+const osOficina = o => o.oficina || 'Oficina interna';
+const osCusto = i => centavos(i.tipo === 'estoque' ? (i.qtd || 0) * (i.preco || 0) : i.valor || 0);
+const osTotal = o => centavos(soma(o.itens || [], osCusto));
+$('#osb-sit').innerHTML = opcoes(Object.entries(OS_SIT).filter(([k]) => k !== 'fechada'));
+$('#osf-tipo').innerHTML = opcoes(TIPOS_MANUT.map(t => [t, t]));
+$('#osf-tipo').value = 'Corretiva (quebra)';
+$('#osf-tipo').selectedOptions[0].defaultSelected = true; // o reset() dos formulários volta para estes
+$('#os-data').defaultValue = $('#osf-data').defaultValue = hojeISO();
+/* OS-AAAA-NNN, NNN seguido dentro do ano da entrada.
+   shortcut: duas pessoas abrindo OS no mesmo instante podem pegar o mesmo número; numerar no servidor se acontecer */
+function osNumero(data) {
+  const pre = 'OS-' + data.slice(0, 4) + '-';
+  const n = todos('os').reduce((m, o) => Math.max(m, String(o.numero || '').startsWith(pre) ? Number(o.numero.slice(pre.length)) || 0 : 0), 0);
+  return pre + String(n + 1).padStart(3, '0');
+}
+function osAlertas() {
+  const out = [], h = hojeISO();
+  for (const o of D.os.values()) {
+    if (o.situacao === 'fechada' || !o.data || !multaNaCat(o)) continue; // multaNaCat serve a qualquer registro com veículo
+    const dias = difDias(o.data, h);
+    if (o.previsao && o.previsao < h) out.push({ nivel: 'vencido', ordem: difDias(h, o.previsao), txt: `${osNome(o)}: a previsão de saída era ${fmtData(o.previsao)}.` });
+    if (dias > OS_DIAS) out.push({ nivel: 'aviso', ordem: -dias, txt: `${osNome(o)} está aberta há ${dias} dias (desde ${fmtData(o.data)}).` });
+  }
+  return out;
+}
+function osRender() {
+  const encher = (s, itens) => { const el = $(s), html = opcoes(itens), v = el.value; if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; el.value = v; if (!el.value) el.selectedIndex = 0; } };
+  encher('#osi-tipo', Object.entries(OS_ITEM).filter(([k]) => k !== 'estoque' || ESTOQUE.ok));
+  encher('#osi-mat', [['', 'Escolha a peça'], ...ESTOQUE.materiais.filter(m => !m.tanque && m.ativo !== false).sort(porNome).map(m => [m.id, m.nome])]);
+  $('#os-km').closest('.campo').hidden = $('#os-veic').value.startsWith('semirreboque:');
+  // abertas primeiro, a entrada mais nova primeiro
+  const lista = todos('os').filter(multaNaCat).sort((a, b) => (a.situacao === 'fechada') - (b.situacao === 'fechada') || (b.data || '').localeCompare(a.data || '') || (b.numero || '').localeCompare(a.numero || ''));
+  const abertas = lista.filter(o => o.situacao !== 'fechada').length;
+  $('#os-resumo').textContent = lista.length ? `${plural(abertas, 'aberta', 'abertas')} e ${plural(lista.length - abertas, 'fechada', 'fechadas')}.` : '';
+  tabela('#t-os', [['OS'], ['Veículo'], ['Entrada'], ['O que foi pedido'], ['Oficina'], ['Saída'], ['Total', 'n'], ['Situação'], ['', 'n']], lista.map(o => {
+    const fechada = o.situacao === 'fechada', id = esc(o.id);
+    const apagar = fechada ? '' : UI.confirmar === 'os:' + o.id
+      ? `<span class="conf">Apagar? <button class="lnk perigo" type="button" data-acao="os-apagar-sim" data-os="${id}">Sim, apagar</button><button class="lnk" type="button" data-acao="apagar-nao">Não</button></span>`
+      : `<button class="lnk" type="button" data-acao="os-apagar" data-os="${id}">Apagar</button>`;
+    return `<tr${fechada ? ' class="antigo"' : ''}><td class="d forte">${esc(o.numero)}</td><td>${esc(nomeVeic(o.veiculoTipo, o.veiculoId))}</td>
+      <td class="d">${esc(fmtData(o.data))}${o.km != null ? `<div class="fraco">${esc(fKm(o.km))}</div>` : ''}</td>
+      <td class="det">${esc(o.pedido)}</td><td>${esc(osOficina(o))}</td>
+      <td>${fechada ? esc(fmtData(o.saida)) : o.previsao ? pillPrazo(o.previsao, 'Previsão') : '<span class="sem">—</span>'}</td>
+      <td class="n">${fR(osTotal(o))}</td>
+      <td><span class="pill ${fechada ? 'ok' : o.situacao === 'peca' ? 'warn' : 'info'}">${esc(OS_SIT[o.situacao] || '')}</span></td>
+      <td class="acoes"><button class="lnk" type="button" data-acao="os-ver" data-os="${id}">Ver</button>${apagar}</td></tr>`;
+  }), null, 'Nenhuma ordem de serviço aberta ainda.');
+  osRenderBox();
+}
+function osRenderBox() {
+  const o = D.os.get(OSV.id);
+  $('#os-box').hidden = !o;
+  if (!o) return;
+  const fechada = o.situacao === 'fechada', sin = o.sinistroId && D.sinistros.get(o.sinistroId), m = fechada && D.manutencoes.get(o.manutencaoId);
+  $('#os-tit').textContent = osNome(o);
+  $('#os-hint').innerHTML = esc([`Entrou em ${fmtData(o.data)}${o.km != null ? ' com ' + fKm(o.km) : ''}`, osOficina(o), o.pedido, sin ? 'sinistro de ' + rotuloSinistro(sin) : ''].filter(Boolean).join(' · ') + '.')
+    + (fechada ? ` ${esc(`Fechada em ${fmtData(o.saida)}${o.kmSaida != null ? ' com ' + fKm(o.kmSaida) : ''}.`)} ${m ? `Virou a manutenção de ${esc(fR(m.valor))}; para corrigir, corrija a manutenção. <button class="lnk" type="button" data-acao="os-ver-man" data-man="${esc(m.id)}">Ver a manutenção</button>` : 'A manutenção dela foi apagada.'}` : '');
+  [$('#osb-sit'), $('#osb-prev'), $('label[for="osb-prev"]'), $('#f-os-item'), $('#f-os-fechar')].forEach(el => { el.hidden = fechada; });
+  if (document.activeElement !== $('#osb-sit') && OS_SIT[o.situacao]) $('#osb-sit').value = o.situacao;
+  if (document.activeElement !== $('#osb-prev')) $('#osb-prev').value = o.previsao || '';
+  const tipo = $('#osi-tipo').value;
+  $$('[data-os-estoque]').forEach(el => { el.hidden = tipo !== 'estoque'; });
+  $$('[data-os-fora]').forEach(el => { el.hidden = tipo === 'estoque'; });
+  $('#osf-km').closest('.campo').hidden = o.veiculoTipo !== 'caminhao';
+  const itens = o.itens || [], parte = t => fR(centavos(soma(itens.filter(i => i.tipo === t), osCusto)));
+  tabela('#t-os-itens', [['Item'], ['Descrição'], ['Quantidade', 'n'], ['Valor', 'n'], ['', 'n']], itens.map(i => `<tr><td>${esc(OS_ITEM[i.tipo] || '')}</td>
+    <td>${esc(i.tipo === 'estoque' ? i.nome : i.descricao)}</td><td class="n">${i.tipo === 'estoque' ? esc(fQtd(i.qtd, i.unidade)) : ''}</td><td class="n">${fR(osCusto(i))}</td>
+    <td class="acoes">${fechada ? '' : `<button class="lnk perigo" type="button" data-acao="os-tirar-item" data-item="${esc(i.id)}">Tirar</button>`}</td></tr>`),
+    `<tr><th scope="row" colspan="3">Mão de obra ${parte('mao')} + peças de fora ${parte('fora')} + peças do estoque ${parte('estoque')}</th><td class="n">${fR(osTotal(o))}</td><td></td></tr>`, 'Nenhum item lançado.');
+}
+/* grava e mostra o erro no formulário; ok() roda só se gravou */
+async function osSalvar(f, ops, ok) {
+  if (UI.somenteLeitura) { msgForm(f, msgErro({ code: 'invalid_argument' }), 'erro'); return; }
+  const botao = $('button[type="submit"]', f);
+  f.dataset.salvando = '1';
+  botao.disabled = true;
+  try { await gravarVarios(ops); msgForm(f, '', ''); ok(); }
+  catch (e) { msgForm(f, msgErro(e), 'erro'); }
+  finally { delete f.dataset.salvando; botao.disabled = UI.somenteLeitura; }
+}
+async function osAbrir() {
+  const f = $('#f-os');
+  if (f.dataset.salvando) return;
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const o = lerForm(f);
+  if (!o.veiculo) return marcarErro(f, 'veiculo', 'Escolha o caminhão ou o semirreboque.');
+  if (!o.data) return marcarErro(f, 'data', 'Escolha a data de entrada.');
+  if (o.km != null && isNaN(o.km)) return marcarErro(f, 'km', 'O km tem que ser só números.');
+  if (!o.pedido) return marcarErro(f, 'pedido', 'Escreva o que foi pedido.');
+  if (o.previsao && o.previsao < o.data) return marcarErro(f, 'previsao', 'A previsão de saída está antes da entrada.');
+  [o.veiculoTipo, o.veiculoId] = o.veiculo.split(':');
+  delete o.veiculo;
+  if (o.veiculoTipo !== 'caminhao') o.km = null;
+  const ja = todos('os').find(x => x.situacao !== 'fechada' && x.veiculoTipo === o.veiculoTipo && x.veiculoId === o.veiculoId);
+  if (ja) return marcarErro(f, 'veiculo', `Esse veículo já está na ${ja.numero}. Feche ela antes de abrir outra.`);
+  const sin = o.sinistroId && D.sinistros.get(o.sinistroId);
+  if (sin && sin.veiculoId !== o.veiculoId) return marcarErro(f, 'sinistroId', 'Esse sinistro é de outro veículo.');
+  const v = osVeic(o);
+  const reg = Object.assign(o, { id: novoId('os'), numero: osNumero(o.data), situacao: 'aberta', situacaoAntes: !v || v.situacao === 'oficina' ? 'rodando' : v.situacao || 'rodando', itens: [], criadoEm: new Date().toISOString() });
+  const ops = [['set', 'os', reg]];
+  if (v) ops.push(['set', osColVeic(reg), Object.assign({}, v, { situacao: 'oficina' })]);
+  await osSalvar(f, ops, () => { f.reset(); OSV.id = reg.id; toast(`${reg.numero} aberta: ${nomeVeic(reg.veiculoTipo, reg.veiculoId)} na oficina.`); });
+}
+async function osLancarItem() {
+  const f = $('#f-os-item'), o = D.os.get(OSV.id);
+  if (!o || o.situacao === 'fechada' || f.dataset.salvando) return;
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const x = lerForm(f);
+  let item;
+  if (x.tipo === 'estoque') {
+    const m = ESTOQUE.porId.get(x.materialId);
+    if (!m) return marcarErro(f, 'materialId', 'Escolha a peça do estoque.');
+    if (!(x.qtd > 0)) return marcarErro(f, 'qtd', 'Escreva a quantidade da peça (ex.: 2 ou 1,5).');
+    // o Estoque só baixa quando a OS fecha: desconta o que esta OS já pegou
+    const disp = Math.round(((emEstoque(m.id) || 0) - soma((o.itens || []).filter(i => i.materialId === m.id), i => i.qtd)) * 1000) / 1000;
+    if (x.qtd > disp) return marcarErro(f, 'qtd', `Em estoque: ${fQtd(Math.max(0, disp), m.unidade)}. O que faltar, lance como peça comprada fora.`);
+    item = { tipo: 'estoque', materialId: m.id, nome: m.nome, unidade: m.unidade || '', qtd: x.qtd, preco: m.precoMedio != null ? m.precoMedio : 0 };
+  } else {
+    if (!OS_ITEM[x.tipo]) return marcarErro(f, 'tipo', 'Escolha o item.');
+    if (!x.descricao) return marcarErro(f, 'descricao', x.tipo === 'mao' ? 'Escreva o serviço feito.' : 'Escreva a peça comprada.');
+    if (x.valor == null || isNaN(x.valor) || x.valor < 0) return marcarErro(f, 'valor', 'Escreva o valor, como 250,00 (0 se foi na garantia).');
+    item = { tipo: x.tipo, descricao: x.descricao, valor: x.valor };
+  }
+  item.id = novoId('it');
+  await osSalvar(f, [['set', 'os', Object.assign({}, o, { itens: [...(o.itens || []), item] })]], () => {
+    ['materialId', 'qtd', 'descricao', 'valor'].forEach(k => { f.elements[k].value = ''; });
+    toast(`Item lançado na ${o.numero}.`);
+  });
+}
+async function osFechar() {
+  const f = $('#f-os-fechar'), o = D.os.get(OSV.id);
+  if (!o || o.situacao === 'fechada' || f.dataset.salvando) return;
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const x = lerForm(f);
+  if (!x.data) return marcarErro(f, 'data', 'Escolha a data de saída.');
+  if (x.data < o.data) return marcarErro(f, 'data', `A saída não pode ser antes da entrada (${fmtData(o.data)}).`);
+  const km = o.veiculoTipo === 'caminhao' ? x.km : null;
+  if (km != null && isNaN(km)) return marcarErro(f, 'km', 'O km tem que ser só números.');
+  if (km != null && o.km != null && km < o.km) return marcarErro(f, 'km', `O km de saída não pode ser menor que o de entrada (${fKm(o.km)}).`);
+  const itens = o.itens || [], mao = itens.filter(i => i.tipo === 'mao');
+  const pecas = [...itens.filter(i => i.tipo === 'estoque').map(i => ({ origem: 'estoque', materialId: i.materialId, nome: i.nome, unidade: i.unidade, qtd: i.qtd, preco: i.preco })),
+    ...itens.filter(i => i.tipo === 'fora').map(i => ({ origem: 'comprada', nome: i.descricao, qtd: 1, valor: i.valor, fornecedor: '' }))];
+  const servico = centavos(soma(mao, i => i.valor));
+  // o formato do formulário da Manutenção: valor = serviço + todas as peças (o Financeiro tira as do estoque, pagas na compra)
+  const man = { id: novoId('man'), data: x.data, veiculoTipo: o.veiculoTipo, veiculoId: o.veiculoId, tipo: x.tipo, km, servico, oficina: osOficina(o),
+    descricao: [o.numero, o.pedido, ...mao.map(i => i.descricao)].filter(Boolean).join(' · '), proximaKm: null, proximaData: '', sinistroId: o.sinistroId || '', pendenciaId: '',
+    pecas, planoItens: [], valor: centavos(servico + pecas.reduce((t, p) => t + custoPeca(p), 0)), osId: o.id, criadoEm: new Date().toISOString() };
+  const v = osVeic(o), ops = [['set', 'manutencoes', man], ['set', 'os', Object.assign({}, o, { situacao: 'fechada', saida: x.data, kmSaida: km, manutencaoId: man.id })]];
+  // volta à situação de antes, a não ser que alguém já tenha mudado com a OS aberta
+  if (v && v.situacao === 'oficina') ops.push(['set', osColVeic(o), Object.assign({}, v, { situacao: o.situacaoAntes || 'rodando' })]);
+  await osSalvar(f, ops, () => { f.reset(); toast(`${o.numero} fechada: virou a manutenção de ${fR(man.valor)}.`); });
+}
+async function osMudar(campo, valor) {
+  const o = D.os.get(OSV.id);
+  if (!o || o.situacao === 'fechada') return;
+  if (campo === 'situacao' && (!OS_SIT[valor] || valor === 'fechada')) return;
+  if (campo === 'previsao' && valor && valor < o.data) { toast('A previsão de saída está antes da entrada.', true); render(); return; }
+  try {
+    await gravar('os', Object.assign({}, o, { [campo]: valor }));
+    toast(campo === 'situacao' ? `${o.numero}: ${OS_SIT[valor].toLowerCase()}.` : `${o.numero}: previsão de saída ${valor ? fmtData(valor) : 'apagada'}.`);
+  } catch (e) { toast(msgErro(e), true); render(); }
+}
+async function osTirarItem(itemId) {
+  const o = D.os.get(OSV.id);
+  if (!o || o.situacao === 'fechada') return;
+  try { await gravar('os', Object.assign({}, o, { itens: (o.itens || []).filter(i => i.id !== itemId) })); toast('Item tirado.'); }
+  catch (e) { toast(msgErro(e), true); }
+}
+/* só a OS aberta se apaga (lançada por engano): o veículo volta à situação de antes */
+async function osApagar(id) {
+  const o = D.os.get(id);
+  UI.confirmar = null;
+  if (!o || o.situacao === 'fechada') { render(); return; }
+  const v = osVeic(o), ops = [['del', 'os', id]];
+  if (v && v.situacao === 'oficina') ops.push(['set', osColVeic(o), Object.assign({}, v, { situacao: o.situacaoAntes || 'rodando' })]);
+  try { await gravarVarios(ops); if (OSV.id === id) OSV.id = ''; toast(`${o.numero} apagada.`); }
+  catch (e) { toast(msgErro(e), true); render(); }
+}
+/* Imprimir: monta a OS e abre a tela de impressão do navegador (como o orçamento do Controle) */
+function osImprimir() {
+  const o = D.os.get(OSV.id);
+  if (!o) return;
+  const v = osVeic(o), sin = o.sinistroId && D.sinistros.get(o.sinistroId), itens = o.itens || [];
+  const linha = (rot, val) => (val ? `<tr><th scope="row">${esc(rot)}</th><td>${esc(val)}</td></tr>` : '');
+  $('#os-impressao').innerHTML = `<h1>Ordem de serviço ${esc(o.numero)}</h1><p>${esc(emitido())}</p>
+    <table>${linha('Veículo', o.veiculoTipo === 'semirreboque' ? rotuloSemi(v) : rotuloCam(v))}${linha('Entrada', fmtData(o.data) + (o.km != null ? ', ' + fKm(o.km) : ''))}${linha('Oficina', osOficina(o))}${linha('O que foi pedido', o.pedido)}${linha('Previsão de saída', fmtData(o.previsao))}${linha('Sinistro', sin ? rotuloSinistro(sin) : '')}${linha('Situação', OS_SIT[o.situacao])}${o.situacao === 'fechada' ? linha('Saída', fmtData(o.saida) + (o.kmSaida != null ? ', ' + fKm(o.kmSaida) : '')) : ''}</table>
+    <h2>Itens</h2>${itens.length ? `<table><tr><th>Item</th><th>Descrição</th><th class="n">Quantidade</th><th class="n">Valor</th></tr>${itens.map(i => `<tr><td>${esc(OS_ITEM[i.tipo] || '')}</td><td>${esc(i.tipo === 'estoque' ? i.nome : i.descricao)}</td><td class="n">${i.tipo === 'estoque' ? esc(fQtd(i.qtd, i.unidade)) : ''}</td><td class="n">${esc(fR(osCusto(i)))}</td></tr>`).join('')}<tr class="total"><th colspan="3">Total</th><td class="n">${esc(fR(osTotal(o)))}</td></tr></table>` : '<p>Nenhum item lançado.</p>'}
+    <p class="assina">Responsável pela oficina</p>`;
+  document.body.classList.add('imprimir-os');
+  setTimeout(() => {
+    try { window.print(); } catch (e) { /* sem impressão aqui */ }
+    setTimeout(() => { document.body.classList.remove('imprimir-os'); }, 500);
+  }, 60);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-acao^="os-"]');
+  if (!b) return;
+  const acao = b.dataset.acao, id = b.dataset.os;
+  if (acao === 'os-ver') {
+    if (OSV.id !== id) ['#f-os-item', '#f-os-fechar'].forEach(s => { $(s).reset(); msgForm($(s), '', ''); });
+    OSV.id = id;
+    render();
+    $('#os-box').scrollIntoView({ block: 'start' });
+  }
+  else if (acao === 'os-esconder') { OSV.id = ''; render(); }
+  else if (acao === 'os-apagar') { UI.confirmar = 'os:' + id; render(); }
+  else if (acao === 'os-apagar-sim') osApagar(id);
+  else if (acao === 'os-tirar-item') osTirarItem(b.dataset.item);
+  else if (acao === 'os-imprimir') osImprimir();
+  else if (acao === 'os-ver-man') { UI.confirmar = null; editar('manutencoes', b.dataset.man); }
+});
+document.addEventListener('submit', e => {
+  const id = e.target.id;
+  if (id === 'f-os') { e.preventDefault(); osAbrir(); }
+  else if (id === 'f-os-item') { e.preventDefault(); osLancarItem(); }
+  else if (id === 'f-os-fechar') { e.preventDefault(); osFechar(); }
+});
+document.addEventListener('change', e => {
+  const id = e.target.id;
+  if (id === 'osb-sit') osMudar('situacao', e.target.value);
+  else if (id === 'osb-prev') osMudar('previsao', e.target.value);
+  else if (id === 'osi-tipo' || id === 'os-veic') render();
 });
 
 
