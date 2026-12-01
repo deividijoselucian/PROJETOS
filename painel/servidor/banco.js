@@ -63,6 +63,7 @@ function criarBanco(pastaDados, sistema) {
   let timer = null;
   let esperando = []; // quem espera a próxima gravação para responder
   let desfazer = []; // como voltar a memória ao que está no disco, se a gravação falhar
+  let histNovos = [], histOuvinte = null; // histórico de alterações: o antes e o depois de cada registro, entregue depois de estar no disco
 
   function copiaDoDia() {
     const prefixo = sistema.id + '-';
@@ -75,6 +76,7 @@ function criarBanco(pastaDados, sistema) {
   function descartar() {
     for (let i = desfazer.length - 1; i >= 0; i--) desfazer[i]();
     desfazer = [];
+    histNovos = [];
   }
   function gravarAgora() {
     clearTimeout(timer);
@@ -88,6 +90,9 @@ function criarBanco(pastaDados, sistema) {
     }
     desfazer = [];
     quem.forEach(p => p.ok());
+    const hist = histNovos;
+    histNovos = [];
+    if (histOuvinte && hist.length) { try { histOuvinte(sistema.id, hist); } catch (e) { console.error('Histórico de ' + sistema.id + ':', e.message); } }
     try { copiaDoDia(); } catch (e) { console.error('Não consegui fazer a cópia do dia de ' + sistema.id + ':', e.message); }
   }
   // Promessa que se cumpre quando o que já mudou na memória estiver no disco (ou falha com o erro da gravação).
@@ -109,10 +114,11 @@ function criarBanco(pastaDados, sistema) {
     if (op.tipo === 'del') return ID_OK.test(String(op.id || '')) ? { tipo: 'del', col: op.col, id: op.id } : null;
     return null;
   }
-  function executar(v) {
+  function executar(v, autor) {
     const col = dados[v.col], id = v.tipo === 'set' ? v.obj.id : v.id;
     const tinha = Object.prototype.hasOwnProperty.call(col, id), antes = col[id];
     desfazer.push(() => { if (tinha) col[id] = antes; else delete col[id]; });
+    histNovos.push({ autor, col: v.col, id, antes: tinha ? antes : null, depois: v.tipo === 'set' ? v.obj : null, em: new Date().toISOString() });
     if (v.tipo === 'set') col[id] = v.obj;
     else delete col[id];
     return v;
@@ -123,8 +129,10 @@ function criarBanco(pastaDados, sistema) {
     lista: col => Object.values(dados[col] || {}),
     pegar: (col, id) => (dados[col] && Object.prototype.hasOwnProperty.call(dados[col], id) ? dados[col][id] : null),
     conferir: op => !!validar(op),
-    aplicar(op) { const v = validar(op); return v ? executar(v) : null; },
-    aplicarLote(ops) { const vs = ops.map(validar); if (vs.some(x => !x)) return null; return vs.map(executar); },
+    // autor: { quem, origem } de quem grava, para o histórico de alterações
+    aplicar(op, autor) { const v = validar(op); return v ? executar(v, autor) : null; },
+    aplicarLote(ops, autor) { const vs = ops.map(validar); if (vs.some(x => !x)) return null; return vs.map(v => executar(v, autor)); },
+    histOuvir(fn) { histOuvinte = fn; },
     salvar,
     gravarAgora,
     descartar,

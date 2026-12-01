@@ -36,6 +36,9 @@ cp "$RAIZ/relatorios/relatorios.html" "$DEST/publico/relatorios.html"
 # Painel do dono: o resumo do dia (dono.js) e a página
 cp "$AQUI/dono.js" "$DEST/"
 cp "$RAIZ/dono/dono.html" "$DEST/publico/dono.html"
+# Histórico de alterações: a gravação e a leitura dos arquivos do mês, e a página
+cp "$AQUI/historico.js" "$DEST/"
+cp "$RAIZ/historico/historico.html" "$DEST/publico/historico.html"
 chmod +x "$DEST/instalar-no-servidor.sh"
 # dono root no pacote: extraído como root em /opt, nenhum outro usuário da VM fica dono do programa
 tar --owner=0 --group=0 --numeric-owner -czf "$SAIDA/painel-deconto-servidor.tar.gz" -C "$TMP" painel-deconto

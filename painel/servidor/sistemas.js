@@ -61,4 +61,11 @@ module.exports = [
     // só uma página, só para o admin; o resumo é calculado no servidor (dono.js) com os dados dos outros sistemas
     cols: [], soAdmin: true,
   },
+  {
+    id: 'historico', numero: 10, nome: 'Histórico de alterações', pronto: true,
+    descricao: 'Quem criou, mudou ou apagou o quê em cada sistema, e quando. Fica guardado 24 meses.',
+    pagina: 'historico.html', arquivos: false, extras: [], cor: '#475569',
+    // só uma página, só para o admin; os registros ficam em data/historico/AAAA-MM.jsonl (historico.js), fora das coleções
+    cols: [], soAdmin: true,
+  },
 ];
