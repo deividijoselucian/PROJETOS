@@ -27,7 +27,8 @@ module.exports = [
     // As senhas e as sessões do app do ponto ficam fora daqui (data/ponto-senhas.json e ponto-sessoes.json).
     // EPI: catálogo (epis) e entregas a página grava; a confirmação (Recebi no app do ponto) só o servidor.
     // bancohoras: os lançamentos do banco de horas (folga, horas pagas, ajuste), gravados pela página
-    cols: ['funcionarios', 'pontos', 'marcacoes', 'config', 'ferias', 'epis', 'entregas', 'confirmacoesepi', 'bancohoras'], soServidor: ['pontos', 'marcacoes', 'confirmacoesepi'],
+    // exames: ASO e exames (o PDF fica nos arquivos do RH), gravados pela página
+    cols: ['funcionarios', 'pontos', 'marcacoes', 'config', 'ferias', 'epis', 'entregas', 'confirmacoesepi', 'bancohoras', 'exames'], soServidor: ['pontos', 'marcacoes', 'confirmacoesepi'],
   },
   {
     id: 'financeiro', numero: 4, nome: 'Financeiro', pronto: true,
