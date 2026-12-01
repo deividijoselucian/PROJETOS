@@ -309,3 +309,25 @@ teste('Relatórios: o valor dos dias do DECONTO entra no faturado, no a receber 
   assert.deepStrictEqual([await celula(p, '#t-caminhoes tr[data-chave="cam-rec"]', 'faturado'), await celula(p, '#t-caminhoes tr[data-chave="cam-rec"]', 'resultado')], [brl(2500.5), brl(2200.5)]);
   assert.strictEqual(await celula(p, '#t-meses tr[data-mes="2026-07"]', 'faturado'), brl(2500.5), 'os 12 meses também');
 });
+
+/* Contrato mensal de locação, em maio de 2026 (mês e empresa só deste teste): contrato de 11 a 31/05 = 21 de 31 dias,
+   mensal 3.100 → 2.100 e 31 h → 21 h incluídas; usou 15 + 10 = 25 h → 4 h × 100 = 400 → 2.500, ainda não recebido.
+   A operação de dentro (1.000) não soma; a de antes do contrato (600, a receber) e a de outro cliente (200, paga) somam.
+   Faturado 2.500 + 600 + 200 = 3.300; a receber 2.500 + 600 = 3.100; operações 4; horas 25. */
+teste('Relatórios: contrato mensal: o faturado do caminhão no mês é o valor do contrato, sem as operações de dentro', async () => {
+  const ctx = await logado();
+  await lote(ctx, 'frota', [['caminhoes', { id: 'cam-ctr', placa: 'CTR5E55', tipo: 'Truck', situacao: 'rodando', empresa: 'Contrato Exemplo', criadoEm: CRIADO }]]);
+  const op = (id, data, valor, extra) => ['km', Object.assign({ id, caminhaoId: 'cam-ctr', data, valor, pago: false, cliente: 'Cliente Exemplo', kmInicial: 0, kmFinal: 10 }, extra)];
+  await lote(ctx, 'operacao', [
+    ['contratos', { id: 'ctr-rel', cliente: 'cliente exemplo', caminhaoId: 'cam-ctr', inicio: '2026-05-11', fim: '2026-05-31', valorMensal: 3100, horasIncluidas: 31, valorHoraExcedente: 100, diaVencimento: 10 }],
+    op('o-ctr1', '2026-05-12', 1000, { horimetroInicial: 0, horimetroFinal: 15 }), op('o-ctr2', '2026-05-20', null, { horimetroInicial: 15, horimetroFinal: 25 }),
+    op('o-antes', '2026-05-05', 600), op('o-outro', '2026-05-15', 200, { cliente: 'Outro Cliente Teste', pago: true }),
+  ]);
+  const p = await relatorio(ctx, '2026-05');
+  await p.selectOption('#f-empresa', 'Contrato Exemplo');
+  assert.deepStrictEqual([await kpi(p, 'faturado'), await kpi(p, 'receber'), await kpi(p, 'ops'), await kpi(p, 'horas')], [brl(3300), brl(3100), '4', '25 h']);
+  assert.strictEqual(await celula(p, '#t-caminhoes tr[data-chave="cam-ctr"]', 'faturado'), brl(3300));
+  assert.strictEqual(await celula(p, '#t-meses tr[data-mes="2026-05"]', 'faturado'), brl(3300), 'os 12 meses também');
+  await p.selectOption('#f-mes', '2026-06');
+  assert.strictEqual(await kpi(p, 'faturado'), brl(0), 'depois do fim, nada');
+});

@@ -132,7 +132,7 @@ select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color
     </div>
 
     <div class="kpis" id="kpis"></div>
-    <p class="nota" id="nota-resultado">Resultado = faturado − combustível − manutenção. Faturado = as operações do Controle de Operação + o valor dos dias do DECONTO. Km, combustível e manutenção vêm do DECONTO.</p>
+    <p class="nota" id="nota-resultado">Resultado = faturado − combustível − manutenção. Faturado = as operações do Controle de Operação + o valor dos dias do DECONTO; num contrato mensal de locação, entra o valor do contrato no mês no lugar das operações de dentro dele. Km, combustível e manutenção vêm do DECONTO.</p>
     <p class="nota parte" id="manut-controle"></p>
 
     <section class="bloco">
@@ -245,6 +245,33 @@ function kmlDe(F, doGrupo, mes, km, litros) {
   if (algum) return null;
   return km && litros ? km / litros : null;
 }
+/* contrato mensal de locação: as mesmas contas da aba Contratos (munck.html) e do Financeiro (financeiro.js).
+   Dias do contrato no mês ÷ dias do mês dá a parte do mensal e das horas incluídas; a hora que passa soma a excedente. */
+const ctrR2 = n => Math.round(n * 100) / 100;
+const ctrChave = s => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); // o mesmo nome do cliente que o Portal usa
+const ctrValidos = C => lista(C, 'contratos').filter(c => c && c.id && ctrChave(c.cliente) && c.caminhaoId && /^\d{4}-\d{2}-\d{2}$/.test(c.inicio || '') && !(c.fim && c.fim < c.inicio)
+  && c.valorMensal != null && c.valorMensal !== '' && Number(c.valorMensal) >= 0);
+// o contrato que cobre a operação: mesmo cliente (o da operação, ou o da obra nos registros antigos) e caminhão, data no período
+function ctrAchar(C) {
+  const contratos = ctrValidos(C), obras = new Map(lista(C, 'obras').map(o => [o.id, o]));
+  return r => {
+    const quem = ctrChave(r.cliente || (obras.get(r.obraId) || {}).nome);
+    return (quem && contratos.find(c => c.caminhaoId === r.caminhaoId && ctrChave(c.cliente) === quem && r.data >= c.inicio && (!c.fim || r.data <= c.fim))) || null;
+  };
+}
+// o valor de cada mês, do início até o mês de hoje (ou o do fim); ops = as operações do contrato
+function ctrMeses(c, ops, hoje) {
+  const out = [], ultimo = (c.fim && c.fim < hoje ? c.fim : hoje).slice(0, 7);
+  for (let mes = c.inicio.slice(0, 7); mes <= ultimo; mes = somaMes(mes, 1)) {
+    const fim = mes + '-' + String(new Date(+mes.slice(0, 4), +mes.slice(5, 7), 0).getDate()).padStart(2, '0');
+    const de = c.inicio > mes + '-01' ? c.inicio : mes + '-01', ate = c.fim && c.fim < fim ? c.fim : fim;
+    const parte = (Math.round((Date.parse(ate) - Date.parse(de)) / 86400000) + 1) / Number(fim.slice(8));
+    const usadas = ctrR2(ops.filter(r => r.data >= de && r.data <= ate).reduce((t, r) => t + horasDe(r), 0));
+    const incluidas = ctrR2(num(c.horasIncluidas) * parte), mensal = ctrR2(num(c.valorMensal) * parte);
+    out.push({ mes, valor: ctrR2(mensal + ctrR2(Math.max(0, usadas - incluidas)) * num(c.valorHoraExcedente)) });
+  }
+  return out;
+}
 
 /* ---------- as contas do mês ---------- */
 const zero = () => ({ km: 0, litros: 0, comb: 0, gastoDiesel: 0, manut: 0, manutControle: 0, ops: 0, faturado: 0, receber: 0, horas: 0 });
@@ -292,13 +319,23 @@ function calcular(F, C, mes) {
     const c = camsC.get(id), noDeconto = cams.has(id) ? id : c && pelaPlaca.get(normPlaca(c.placa));
     return noDeconto ? doCam(noDeconto) : linha('op:' + id, 'controle', c, SEM);
   };
+  const ctrDe = ctrAchar(C); // contrato mensal de locação: a operação de dentro dele não soma no faturado (o contrato soma, abaixo)
   for (const r of lista(C, 'km')) {
     if (!doMes(r, mes)) continue;
     const x = doCamC(r.caminhaoId);
     x.ops++;
+    if (ctrDe(r)) { x.horas += horasDe(r); continue; }
     x.faturado += num(r.valor);
     if (r.pago !== true) x.receber += num(r.valor);
     x.horas += horasDe(r);
+  }
+  // o valor do contrato no mês vai para o caminhão dele; a receber enquanto o mês não tem a data do recebimento no contrato
+  for (const c of ctrValidos(C)) {
+    const m = ctrMeses(c, lista(C, 'km').filter(r => ctrDe(r) === c), hojeISO()).find(x => x.mes === mes);
+    if (!m) continue;
+    const x = doCamC(c.caminhaoId);
+    x.faturado += m.valor;
+    if (!(c.recebidos || {})[mes]) x.receber += m.valor;
   }
   for (const m of lista(C, 'manutencoes')) if (doMes(m, mes)) doCamC(m.caminhaoId).manutControle += num(m.valor);
   // receita do DECONTO: o valor faturado de cada dia; a receber enquanto o dia não tem "recebido em"

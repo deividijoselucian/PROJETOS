@@ -336,6 +336,9 @@ button.seg { border: 0; background: transparent; }
   #bol-impressao .bol-ass-img { border: 0; max-width: 220pt; }
   #bol-impressao .bol-linha-ass { width: 60%; height: 40pt; border-bottom: 1px solid #000000; }
 }
+/* Contratos: a data do recebimento e o botão, embaixo da situação do mês */
+.ctr-receber { display: flex; align-items: center; gap: 8px; margin-top: 6px; white-space: nowrap; }
+.tabela input.ctr-data { width: auto; min-height: 32px; padding: 4px 8px; font-size: .9rem; }
 </style>
 
 <header class="barra">
@@ -367,6 +370,7 @@ button.seg { border: 0; background: transparent; }
     <a class="aba" role="tab" href="#cadastro" data-aba="cadastro">Caminhões e motoristas</a>
     <a class="aba" role="tab" href="#orcamentos" data-aba="orcamentos">Orçamentos</a>
     <a class="aba" role="tab" href="#boletins" data-aba="boletins">Boletins</a>
+    <a class="aba" role="tab" href="#contratos" data-aba="contratos">Contratos</a>
   </nav>
 </header>
 
@@ -799,6 +803,41 @@ button.seg { border: 0; background: transparent; }
     </section>
   </section>
 
+  <!-- CONTRATOS MENSAIS DE LOCAÇÃO -->
+  <section class="vista" id="v-contratos" data-vista="contratos" hidden>
+    <div class="cab">
+      <div><h1 class="h1">Contratos de locação</h1><p class="hint">Caminhão alugado por mês para um cliente: valor mensal com horas incluídas, e a hora que passar é cobrada à parte. As operações desse cliente com esse caminhão no período entram no fechamento do mês, não como conta própria.</p></div>
+      <button class="btn" type="button" data-acao="abrir-form" data-form="f-ctr">Novo contrato</button>
+    </div>
+    <form class="ficha" id="f-ctr" data-col="contratos" novalidate hidden>
+      <div class="ficha-cab">
+        <h2 class="h2" data-novo="Novo contrato" data-editar="Editando contrato">Novo contrato</h2>
+        <button class="lnk" type="button" data-acao="fechar-form">Fechar</button>
+      </div>
+      <div class="campos">
+        <div class="campo"><label for="ctr-cliente">Cliente</label><input id="ctr-cliente" name="cliente" list="lista-clientes" autocomplete="off"><span class="dica">O nome igual ao das operações.</span></div>
+        <div class="campo"><label for="ctr-cam">Caminhão</label><select id="ctr-cam" name="caminhaoId" data-lista="caminhoes"></select></div>
+        <div class="campo"><label for="ctr-inicio">Início</label><input type="date" id="ctr-inicio" name="inicio"></div>
+        <div class="campo"><label for="ctr-fim">Fim</label><input type="date" id="ctr-fim" name="fim"><span class="dica">Vazio: sem fim.</span></div>
+        <div class="campo"><label for="ctr-mensal">Valor mensal (R$)</label><input id="ctr-mensal" name="valorMensal" data-tipo="moeda" inputmode="decimal" autocomplete="off" placeholder="Ex.: 9.000,00"></div>
+        <div class="campo"><label for="ctr-horas">Horas incluídas no mês</label><input id="ctr-horas" name="horasIncluidas" data-tipo="dec" inputmode="decimal" autocomplete="off" placeholder="Ex.: 60"></div>
+        <div class="campo"><label for="ctr-hora">Valor da hora excedente (R$)</label><input id="ctr-hora" name="valorHoraExcedente" data-tipo="moeda" inputmode="decimal" autocomplete="off" placeholder="Ex.: 200,00"></div>
+        <div class="campo"><label for="ctr-dia">Dia do vencimento</label><input id="ctr-dia" name="diaVencimento" data-tipo="int" inputmode="numeric" autocomplete="off"><span class="dica">No mês seguinte ao mês fechado.</span></div>
+        <div class="campo largo"><label for="ctr-obs">Observação</label><input id="ctr-obs" name="obs" autocomplete="off"></div>
+      </div>
+      <div class="acoes-linha">
+        <button class="btn" type="submit" data-novo="Salvar contrato" data-editar="Salvar alteração">Salvar contrato</button>
+        <button class="btn ghost" type="button" data-acao="cancelar-edicao" hidden>Cancelar edição</button>
+        <span class="f-msg" role="status"></span>
+      </div>
+    </form>
+    <section class="bloco" id="ctr-detalhe" hidden></section>
+    <section class="bloco">
+      <div class="bloco-cab"><div><h2 class="h2">Contratos</h2><p class="hint">No mês de início e no de fim pela metade, o mensal e as horas incluídas ficam proporcionais aos dias. Cada mês que já acabou vira conta a receber no Financeiro; o recebimento se marca aqui, no fechamento.</p></div></div>
+      <div class="tabela-box"><table class="tabela" id="t-ctr"></table></div>
+    </section>
+  </section>
+
   <datalist id="lista-servicos"></datalist>
   <datalist id="lista-clientes"></datalist>
   <ul id="sug-destino" class="sugestoes" role="listbox" hidden></ul>
@@ -818,7 +857,7 @@ button.seg { border: 0; background: transparent; }
    dados ficam na conta (capability db); aberto como arquivo, no navegador.
    ==================================================================== */
 
-const COLS = ['caminhoes', 'motoristas', 'obras', 'agenda', 'km', 'manutencoes', 'documentos', 'config', 'orcamentos', 'boletins'];
+const COLS = ['caminhoes', 'motoristas', 'obras', 'agenda', 'km', 'manutencoes', 'documentos', 'config', 'orcamentos', 'boletins', 'contratos'];
 const D = {};
 COLS.forEach(c => { D[c] = new Map(); });
 
@@ -830,9 +869,9 @@ const CATEGORIAS_CNH = ['B', 'C', 'D', 'E', 'AC', 'AD', 'AE'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const SEMANA_LONGA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
-const ABAS = ['painel', 'agenda', 'operacao', 'documento', 'manutencao', 'relatorio', 'cadastro', 'orcamentos', 'boletins'];
-const FORM_DA_COL = { caminhoes: 'f-cam', motoristas: 'f-mot', agenda: 'f-ag', km: 'f-km', manutencoes: 'f-man', documentos: 'f-doc', orcamentos: 'f-orc' };
-const VISTA_DO_FORM = { 'f-cam': 'cadastro', 'f-mot': 'cadastro', 'f-ag': 'agenda', 'f-km': 'operacao', 'f-man': 'manutencao', 'f-doc': 'documento', 'f-orc': 'orcamentos' };
+const ABAS = ['painel', 'agenda', 'operacao', 'documento', 'manutencao', 'relatorio', 'cadastro', 'orcamentos', 'boletins', 'contratos'];
+const FORM_DA_COL = { caminhoes: 'f-cam', motoristas: 'f-mot', agenda: 'f-ag', km: 'f-km', manutencoes: 'f-man', documentos: 'f-doc', orcamentos: 'f-orc', contratos: 'f-ctr' };
+const VISTA_DO_FORM = { 'f-cam': 'cadastro', 'f-mot': 'cadastro', 'f-ag': 'agenda', 'f-km': 'operacao', 'f-man': 'manutencao', 'f-doc': 'documento', 'f-orc': 'orcamentos', 'f-ctr': 'contratos' };
 const TIPOS_MANUT = ['Troca de óleo e filtros', 'Revisão preventiva', 'Pneus', 'Freios', 'Suspensão', 'Elétrica', 'Motor', 'Câmbio e embreagem', 'Funilaria e pintura',
   'Munck: sistema hidráulico', 'Munck: cabo de aço e gancho', 'Munck: lubrificação e graxa', 'Munck: inspeção e laudo (NR-11/NR-12)', 'Munck: reparo na estrutura', 'Corretiva (quebra)', 'Outro'];
 const NOME_APP = 'Controle de Operação';
@@ -1382,6 +1421,7 @@ function render() {
   else if (UI.aba === 'cadastro') renderCadastro();
   else if (UI.aba === 'orcamentos') renderOrcamentos();
   else if (UI.aba === 'boletins') bolRender();
+  else if (UI.aba === 'contratos') ctrRender();
 }
 function renderEstado() {
   const el = $('#estado');
@@ -1628,7 +1668,7 @@ function renderPainel(alertas) {
   const semana = todos('agenda').filter(a => agValido(a) && a.data > h && a.data <= somaDias(h, 7));
   const mesIni = h.slice(0, 8) + '01';
   const kmMes = soma(todos('km').filter(r => r.data >= mesIni && r.data <= h), kmDe);
-  const naoPagas = todos('km').filter(r => r.pago !== true && r.valor > 0);
+  const naoPagas = todos('km').filter(r => r.pago !== true && r.valor > 0 && !ctrDaOperacao(r));
   $('#painel-kpis').innerHTML = [
     ['Trabalhando hoje', `${nf0.format(trabalhando)}<small>de ${nf0.format(cams.length)}</small>`, cams.length ? plural(cams.length - trabalhando, 'livre', 'livres') + ' hoje' : 'Cadastre os caminhões'],
     ['Próximos 7 dias', nf0.format(semana.length), plural(new Set(semana.map(a => a.caminhaoId)).size, 'caminhão agendado', 'caminhões agendados')],
@@ -1755,12 +1795,12 @@ function calcAg() {
    ==================================================================== */
 function renderListaKm() {
   const fc = $('#fk-cam').value, fcl = $('#fk-cliente').value, fp = $('#fk-pago').value, mes = $('#fk-mes').value;
-  const aReceber = r => r.pago !== true && r.valor > 0;
+  const aReceber = r => r.pago !== true && r.valor > 0 && !ctrDaOperacao(r);
   const lista = todos('km').filter(r => (!fc || r.caminhaoId === fc) && (!fcl || clienteDe(r) === fcl)
     && (fp !== 'pago' || r.pago === true) && (fp !== 'receber' || aReceber(r))
     && (mes === 'todos' || !mes || r.data.slice(0, 7) === mes || fimDe(r).slice(0, 7) === mes))
     .sort((a, b) => b.data.localeCompare(a.data) || (b.kmInicial || 0) - (a.kmInicial || 0));
-  const pagoHTML = r => r.pago === true ? '<span class="pill ok">Pago</span>' : aReceber(r) ? '<span class="pill warn">A receber</span>' : '<span class="sem">—</span>';
+  const pagoHTML = r => ctrDaOperacao(r) ? '<span class="pill info" title="O valor vem do contrato mensal (aba Contratos)">No contrato</span>' : r.pago === true ? '<span class="pill ok">Pago</span>' : aReceber(r) ? '<span class="pill warn">A receber</span>' : '<span class="sem">—</span>';
   const linhas = lista.map(r => `<tr>
     <td class="d"><strong>${esc(diaSem(r.data))}</strong> ${esc(periodoTxt(r))}</td>
     <td>${celCam(cam(r.caminhaoId))}</td>
@@ -1957,7 +1997,7 @@ function bolLinha(k) {
 /* as operações do cliente no período (pela data da operação) que não estão em outro boletim; o cancelado não conta */
 function bolMontar(cliente, de, ate, menos) {
   const usadas = new Set(todos('boletins').filter(b => b.id !== menos && b.situacao !== 'cancelado').flatMap(b => (b.linhas || []).map(l => l.kmId)));
-  const ops = todos('km').filter(k => !usadas.has(k.id) && k.data >= de && k.data <= ate && bolChave(clienteDe(k)) === bolChave(cliente))
+  const ops = todos('km').filter(k => !usadas.has(k.id) && k.data >= de && k.data <= ate && bolChave(clienteDe(k)) === bolChave(cliente) && !ctrDaOperacao(k))
     .sort((a, b) => a.data.localeCompare(b.data) || (a.criadoEm || '').localeCompare(b.criadoEm || ''));
   const linhas = ops.map(bolLinha);
   return { ops, linhas, total: centavos(soma(linhas, l => l.valor)) };
@@ -2105,6 +2145,102 @@ document.addEventListener('click', e => {
 });
 $('#bol-de').value = hojeISO().slice(0, 8) + '01';
 $('#bol-ate').value = hojeISO();
+/* ====================================================================
+   CONTRATOS MENSAIS DE LOCAÇÃO: caminhão alugado por mês para um cliente. As operações desse cliente com esse
+   caminhão no período entram no fechamento do mês: não viram conta própria no Financeiro, não somam no faturado
+   dos Relatórios e ficam fora do boletim. O fechamento é calculado, com as mesmas contas do Financeiro
+   (financeiro.js) e dos Relatórios (relatorios.html). O mês recebido fica no contrato: recebidos { 'AAAA-MM': data }.
+   ==================================================================== */
+let ctrAberto = '';
+const ctrValido = c => !!(c && c.cliente && c.caminhaoId && c.inicio && !(c.fim && c.fim < c.inicio) && c.valorMensal != null && c.valorMensal >= 0);
+const ctrFimMes = mes => iso(new Date(+mes.slice(0, 4), +mes.slice(5, 7), 0));
+const ctrProxMes = mes => iso(new Date(+mes.slice(0, 4), +mes.slice(5, 7), 1)).slice(0, 7);
+const ctrPeriodo = c => fmtData(c.inicio) + (c.fim ? ' a ' + fmtData(c.fim) : ', sem fim');
+const ctrMesTxt = mes => nomeMesAno(mes).replace(/^./, l => l.toUpperCase());
+/* o contrato que cobre a operação: mesmo cliente (o nome que o Portal usa) e caminhão, data no período */
+function ctrDaOperacao(k) {
+  const quem = bolChave(clienteDe(k));
+  return (quem && todos('contratos').find(c => ctrValido(c) && c.caminhaoId === k.caminhaoId && bolChave(c.cliente) === quem && k.data >= c.inicio && (!c.fim || k.data <= c.fim))) || null;
+}
+/* o fechamento de cada mês, do início até o mês de hoje (ou o do fim): dias do contrato no mês ÷ dias do mês dá a
+   parte do mensal e das horas incluídas; a hora usada (horímetro) que passar das incluídas soma a hora excedente */
+function ctrMeses(c) {
+  const hoje = hojeISO(), out = [], ultimo = (c.fim && c.fim < hoje ? c.fim : hoje).slice(0, 7), recebidos = c.recebidos || {};
+  const ops = todos('km').filter(k => ctrDaOperacao(k) === c);
+  for (let mes = c.inicio.slice(0, 7); mes <= ultimo; mes = ctrProxMes(mes)) {
+    const fim = ctrFimMes(mes), de = c.inicio > mes + '-01' ? c.inicio : mes + '-01', ate = c.fim && c.fim < fim ? c.fim : fim;
+    const total = Number(fim.slice(8)), dias = difDias(de, ate) + 1, parte = dias / total, prox = ctrProxMes(mes);
+    const usadas = bolR2(soma(ops.filter(k => k.data >= de && k.data <= ate), horasDe));
+    const incluidas = bolR2((c.horasIncluidas || 0) * parte), excedente = bolR2(Math.max(0, usadas - incluidas)), mensal = centavos(c.valorMensal * parte);
+    const dia = Math.min(Math.max(1, c.diaVencimento || 10), Number(ctrFimMes(prox).slice(8)));
+    out.push({ mes, dias, total, mensal, incluidas, usadas, excedente, valor: centavos(mensal + excedente * (c.valorHoraExcedente || 0)),
+      vencimento: prox + '-' + String(dia).padStart(2, '0'), fechado: fim < hoje, recebidoEm: recebidos[mes] || '' });
+  }
+  return out;
+}
+/* o que o formulário confere (a gravação é a de sempre, em salvarForm); devolve o aviso ou false */
+function ctrValidar(f, o, editando) {
+  if (!o.cliente) return marcarErro(f, 'cliente', 'Escreva o cliente.');
+  if (!o.caminhaoId) return marcarErro(f, 'caminhaoId', 'Escolha o caminhão.');
+  if (!o.inicio) return marcarErro(f, 'inicio', 'Escolha a data do início.');
+  if (o.fim && o.fim < o.inicio) return marcarErro(f, 'fim', 'O fim é antes do início.');
+  if (o.valorMensal == null || isNaN(o.valorMensal) || o.valorMensal < 0) return marcarErro(f, 'valorMensal', 'Escreva o valor mensal (só números, como 9.000,00).');
+  for (const [k, nome] of [['horasIncluidas', 'As horas incluídas'], ['valorHoraExcedente', 'O valor da hora excedente']]) if (o[k] != null && (isNaN(o[k]) || o[k] < 0)) return marcarErro(f, k, nome + ' tem que ser só números, como 60 ou 200,00.');
+  if (o.diaVencimento == null) o.diaVencimento = 10;
+  if (isNaN(o.diaVencimento) || o.diaVencimento < 1 || o.diaVencimento > 31) return marcarErro(f, 'diaVencimento', 'O dia do vencimento vai de 1 a 31.');
+  // um caminhão num contrato só por vez: assim as horas de cada operação vão para um contrato só
+  const outro = todos('contratos').find(c => c.id !== editando && c.caminhaoId === o.caminhaoId && c.inicio <= (o.fim || '9999-12-31') && o.inicio <= (c.fim || '9999-12-31'));
+  if (outro) return marcarErro(f, 'inicio', `Esse caminhão já tem contrato nesse período: ${outro.cliente}, ${ctrPeriodo(outro)}.`);
+  return `Contrato salvo: ${o.cliente}, ${fR(o.valorMensal)} por mês.`;
+}
+function ctrRender() {
+  const h = hojeISO(), lista = todos('contratos').sort((a, b) => (b.inicio || '').localeCompare(a.inicio || '') || (a.cliente || '').localeCompare(b.cliente || '', 'pt-BR'));
+  const situacao = c => c.inicio > h ? `<span class="pill info">Começa em ${esc(fmtData(c.inicio))}</span>` : c.fim && c.fim < h ? '<span class="pill">Encerrado</span>' : '<span class="pill ok">Ativo</span>';
+  tabela('#t-ctr', [['Cliente'], ['Caminhão'], ['Período'], ['Mensal', 'n'], ['Horas incluídas', 'n'], ['Hora excedente', 'n'], ['Situação'], ['', 'n']], lista.map(c => `<tr data-ctr="${esc(c.id)}">
+    <td class="forte">${esc(c.cliente)}${c.obs ? `<div class="fraco">${esc(c.obs)}</div>` : ''}</td><td>${celCam(cam(c.caminhaoId))}</td><td class="d">${esc(ctrPeriodo(c))}</td>
+    <td class="n forte">${esc(fR(c.valorMensal))}</td><td class="n">${esc(fH(c.horasIncluidas))}</td><td class="n">${esc(fR(c.valorHoraExcedente))}</td><td>${situacao(c)}</td>
+    <td class="acoes">${acoesHTML('contratos', c.id, `<button class="lnk" type="button" data-acao="ctr-abrir" data-ctr="${esc(c.id)}">Fechamento</button>`)}</td></tr>`), '', 'Nenhum contrato ainda. Use “Novo contrato”.');
+  const c = D.contratos.get(ctrAberto), box = $('#ctr-detalhe');
+  box.hidden = !ctrValido(c);
+  if (box.hidden) return;
+  const meses = ctrMeses(c);
+  const sitMes = m => !m.fechado ? '<span class="pill info">Em andamento</span>' : m.recebidoEm ? `<span class="pill ok">Recebido em ${esc(fmtData(m.recebidoEm))}</span>`
+    : m.vencimento < h ? '<span class="pill bad">Vencido</span>' : '<span class="pill warn">A receber</span>';
+  const acao = m => !m.fechado || !(m.valor > 0) ? '' : m.recebidoEm ? `<button class="lnk" type="button" data-acao="ctr-desfazer" data-mes="${m.mes}">Desfazer</button>`
+    : `<input type="date" class="ctr-data" value="${h}" aria-label="Recebido em"> <button class="lnk" type="button" data-acao="ctr-recebido" data-mes="${m.mes}">Recebido</button>`;
+  box.innerHTML = `<div class="bloco-cab"><div><h2 class="h2">Fechamento · ${esc(c.cliente)} · ${esc(rotuloCam(cam(c.caminhaoId)))}</h2>
+      <p class="hint">${esc(ctrPeriodo(c))} · ${esc(fR(c.valorMensal))} por mês com ${esc(nfH.format(c.horasIncluidas || 0))} h incluídas e a hora excedente a ${esc(fR(c.valorHoraExcedente || 0))}. Horas usadas: o horímetro das operações do cliente com o caminhão. O mês que já acabou vira conta a receber no Financeiro.</p></div>
+      <button class="lnk" type="button" data-acao="ctr-fechar">Fechar</button></div>
+    <div class="tabela-box"><table class="tabela" id="t-ctr-meses"></table></div>`;
+  tabela('#t-ctr-meses', [['Mês'], ['Dias', 'n'], ['Mensal', 'n'], ['Horas incluídas', 'n'], ['Horas usadas', 'n'], ['Excedente', 'n'], ['Valor', 'n'], ['Vence em'], ['Situação']], meses.map(m => `<tr data-mes="${m.mes}">
+    <td class="forte">${esc(ctrMesTxt(m.mes))}</td><td class="n" data-c="dias">${m.dias} de ${m.total}</td><td class="n" data-c="mensal">${esc(fR(m.mensal))}</td>
+    <td class="n" data-c="incluidas">${esc(fH(m.incluidas))}</td><td class="n" data-c="usadas">${esc(fH(m.usadas))}</td><td class="n" data-c="excedente">${esc(fH(m.excedente))}</td>
+    <td class="n forte" data-c="valor">${esc(fR(m.valor))}</td><td class="d" data-c="vence">${esc(fmtData(m.vencimento))}</td><td>${sitMes(m)}${acao(m) ? `<div class="ctr-receber">${acao(m)}</div>` : ''}</td></tr>`),
+    meses.length > 1 ? `<tr><td colspan="6">Total</td><td class="n">${esc(fR(centavos(soma(meses, m => m.valor))))}</td><td colspan="2"></td></tr>` : '', `O contrato começa em ${esc(fmtData(c.inicio))}.`);
+}
+async function ctrReceber(c, mes, data) {
+  const recebidos = Object.assign({}, c.recebidos);
+  if (data) recebidos[mes] = data; else delete recebidos[mes];
+  try {
+    await gravar('contratos', Object.assign({}, c, { recebidos, alteradoEm: new Date().toISOString() }));
+    toast(`Contrato de ${c.cliente}, ${nomeMesAno(mes)}: ${data ? 'recebido em ' + fmtData(data) : 'volta a receber'}.`);
+  } catch (e) { toast((e && e.message) || msgErro(e), true); }
+}
+// botões dos contratos: ouvinte próprio, fora do switch de ligarEventos()
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-acao^="ctr-"]');
+  if (!el) return;
+  const acao = el.dataset.acao.slice(4), c = D.contratos.get(ctrAberto);
+  if (acao === 'abrir' || acao === 'fechar') {
+    ctrAberto = acao === 'abrir' ? el.dataset.ctr : '';
+    render();
+    if (ctrAberto) $('#ctr-detalhe').scrollIntoView({ block: 'start' });
+  } else if (c && acao === 'desfazer') ctrReceber(c, el.dataset.mes, '');
+  else if (c && acao === 'recebido') {
+    const data = $('.ctr-data', el.parentElement).value;
+    if (!data) toast('Escolha a data do recebimento.', true); else ctrReceber(c, el.dataset.mes, data);
+  }
+});
 /* ====================================================================
    Gráficos (SVG desenhado aqui, sem biblioteca; os mesmos do DECONTO)
    ==================================================================== */
@@ -2636,6 +2772,7 @@ const PADROES = {
   'f-man': () => ({ data: hojeISO(), tipo: TIPOS_MANUT[0] }),
   'f-doc': () => ({ temSeguro: 'nao' }),
   'f-orc': () => ({ situacao: 'rascunho', validade: somaDias(hojeISO(), 15) }),
+  'f-ctr': () => ({ inicio: hojeISO(), diaVencimento: 10 }),
 };
 function limparForm(f, manter) {
   const base = PADROES[f.id]();
@@ -2790,9 +2927,12 @@ async function salvarForm(f) {
     for (const [k, nome] of [['precoHora', 'O preço por hora'], ['horaMinima', 'A hora mínima'], ['deslocamento', 'O deslocamento'], ['valorFixo', 'O valor fixo']]) if (o[k] != null && (isNaN(o[k]) || o[k] < 0)) return marcarErro(f, k, nome + ' tem que ser só números, como 300,00.');
     if (o.valorFixo == null && !o.precoHora) return marcarErro(f, 'precoHora', 'Escreva o preço por hora ou o valor fixo.');
     aviso = `Orçamento salvo: ${o.cliente}, ${fR(valorOrc(o, 0))}.`;
+  } else if (col === 'contratos') {
+    aviso = ctrValidar(f, o, editando);
+    if (!aviso) return;
   }
 
-  const prefixo = { agenda: 'ag', km: 'km', obras: 'ob', caminhoes: 'cam', motoristas: 'mot', manutencoes: 'man', documentos: 'doc', orcamentos: 'orc' }[col];
+  const prefixo = { agenda: 'ag', km: 'km', obras: 'ob', caminhoes: 'cam', motoristas: 'mot', manutencoes: 'man', documentos: 'doc', orcamentos: 'orc', contratos: 'ctr' }[col];
   const reg = Object.assign({}, antigo || {}, o, { id: editando || novoId(prefixo), criadoEm: (antigo && antigo.criadoEm) || agora, alteradoEm: agora });
   ops.push(['set', col, reg]);
   f.dataset.salvando = '1';
