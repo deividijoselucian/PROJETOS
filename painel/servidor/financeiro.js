@@ -28,6 +28,7 @@ const CATEGORIA_DO_ESTOQUE = { 'Combustível': 'Combustível', EPI: 'Outros', Ou
 const LINK = { 'operacao:km': '/operacao/#operacao', 'operacao:manutencoes': '/operacao/#manutencao', 'frota:manutencoes': '/frota/#manutencao', 'frota:abastecimentos': '/frota/#abastecer', 'frota:multas': '/frota/#multas', 'frota:sinistros': '/frota/#sinistros', 'estoque:movimentos': '/estoque/' };
 LINK['financeiro:despesas'] = '/financeiro/#despesas';
 LINK['frota:dias'] = '/frota/#dia'; // receita do DECONTO: o valor faturado do dia
+LINK['operacao:contratos'] = '/operacao/#contratos'; // contrato mensal de locação: o mês fechado
 // despesas de viagem mandadas pelo app do ponto (o servidor confere o tipo; o nome vai na descrição da conta)
 const TIPOS_DESPESA = { pedagio: 'Pedágio', refeicao: 'Refeição', borracharia: 'Borracharia', hospedagem: 'Hospedagem', outro: 'Outro' };
 const fimDoMes = data => { const [a, m] = data.split('-').map(Number); return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10); };
@@ -89,10 +90,12 @@ function calcularFinanceiro(dados, hoje) {
   const valido = reg => temId(reg) && dataOk(reg.data);
   // despesa automática: já paga na data, com o valor da origem
   const paga = (valor, extra) => Object.assign({ tipo: 'pagar', valor, situacao: 'paga', valorPago: valor }, extra);
+  const ctrDe = ctrAchar(op); // contrato mensal: a operação dentro dele entra no fechamento do mês (bloco logo abaixo)
 
   for (const k of lista(op.km).filter(valido)) {
     const valor = positivo(k.valor);
     if (valor == null) continue;
+    if (ctrDe(k)) continue;
     const cliente = texto(k.cliente) || texto((obras.get(k.obraId) || {}).nome);
     const rota = [texto(k.destinoA), texto(k.destinoB)].filter(Boolean).join(' → ');
     auto('operacao', 'km', k, {
@@ -101,6 +104,17 @@ function calcularFinanceiro(dados, hoje) {
       vencimento: maisDias(k.data, PRAZO_RECEBER_DIAS), // dono: a operação vence 30 dias depois
       situacao: k.pago === true ? 'paga' : 'aberta', pagoEm: k.recebidoEm || k.data, valorPago: valor,
     });
+  }
+  // contrato mensal de locação: cada mês fechado vira conta a receber, vencendo no dia escolhido do mês seguinte;
+  // fica recebida com a data gravada no próprio contrato (aba Contratos do Controle). Id: <contrato>:<AAAA-MM>
+  for (const c of ctrValidos(op)) {
+    const v = doControle(c.caminhaoId), ops = lista(op.km).filter(k => valido(k) && ctrDe(k) === c), recebidos = c.recebidos && typeof c.recebidos === 'object' ? c.recebidos : {};
+    for (const m of ctrMeses(c, ops, hoje)) {
+      if (!m.fechado || !(m.valor > 0)) continue;
+      auto('operacao', 'contratos', { id: c.id + ':' + m.mes }, { tipo: 'receber', valor: m.valor, vencimento: m.vencimento,
+        descricao: ['Contrato', texto(c.cliente), m.mes.slice(5) + '/' + m.mes.slice(0, 4), placa(v)].filter(Boolean).join(' · '), empresa: empresaDe(v), categoria: 'Locação', pessoa: texto(c.cliente),
+        situacao: dataOk(recebidos[m.mes]) ? 'paga' : 'aberta', pagoEm: recebidos[m.mes], valorPago: m.valor });
+    }
   }
   // o que custaram as peças do estoque já saiu do caixa na compra
   const semPecasDoEstoque = m => {
@@ -193,6 +207,38 @@ function calcularFinanceiro(dados, hoje) {
   return { hoje, contas, empresas };
 }
 
+/* ---------- Contrato mensal de locação (Controle de Operação, coleção contratos) ----------
+   As mesmas contas da aba Contratos (munck.html) e dos Relatórios (relatorios.html). Um mês: dias do contrato
+   no mês ÷ dias do mês dá a parte do mensal e das horas incluídas; as horas usadas são as do horímetro das
+   operações do cliente com o caminhão; a hora que passa das incluídas soma a hora excedente. */
+const ctrChave = s => texto(s).replace(/\s+/g, ' ').toLowerCase(); // o mesmo nome do cliente que o Portal usa (portal.js)
+const ctrHoras = k => { const i = numero(k.horimetroInicial), f = numero(k.horimetroFinal); return i != null && f != null ? Math.max(0, f - i) : numero(k.horas) || 0; };
+const ctrDias = (de, ate) => Math.round((Date.parse(ate) - Date.parse(de)) / 86400000) + 1;
+function ctrValidos(op) {
+  return lista(op.contratos).filter(c => temId(c) && ctrChave(c.cliente) && texto(c.caminhaoId) && dataOk(c.inicio) && (!c.fim || (dataOk(c.fim) && c.fim >= c.inicio)) && numero(c.valorMensal) != null && numero(c.valorMensal) >= 0);
+}
+// o contrato que cobre a operação: mesmo cliente (o da operação, ou o da obra nos registros antigos) e caminhão, data no período
+function ctrAchar(op) {
+  const contratos = ctrValidos(op), obras = new Map(lista(op.obras).map(o => [o.id, o]));
+  return k => {
+    const quem = ctrChave(texto(k.cliente) || texto((obras.get(k.obraId) || {}).nome));
+    return (quem && contratos.find(c => c.caminhaoId === k.caminhaoId && ctrChave(c.cliente) === quem && k.data >= c.inicio && (!c.fim || k.data <= c.fim))) || null;
+  };
+}
+// o fechamento de cada mês, do início até o mês de hoje (ou o do fim); ops = as operações do contrato
+function ctrMeses(c, ops, hoje) {
+  const out = [], ultimo = (c.fim && c.fim < hoje ? c.fim : hoje).slice(0, 7), dia = Math.min(31, Math.max(1, Math.round(numero(c.diaVencimento) || 10)));
+  for (let mes = c.inicio.slice(0, 7); mes <= ultimo; mes = maisDias(fimDoMes(mes + '-01'), 1).slice(0, 7)) {
+    const fim = fimDoMes(mes + '-01'), de = c.inicio > mes + '-01' ? c.inicio : mes + '-01', ate = c.fim && c.fim < fim ? c.fim : fim;
+    const parte = ctrDias(de, ate) / Number(fim.slice(8)), prox = maisDias(fim, 1).slice(0, 7);
+    const usadas = r2(ops.filter(k => k.data >= de && k.data <= ate).reduce((t, k) => t + ctrHoras(k), 0));
+    const incluidas = r2((numero(c.horasIncluidas) || 0) * parte), excedente = r2(Math.max(0, usadas - incluidas)), mensal = r2(numero(c.valorMensal) * parte);
+    out.push({ mes, de, ate, mensal, incluidas, usadas, excedente, valor: r2(mensal + excedente * (numero(c.valorHoraExcedente) || 0)), fechado: fim < hoje,
+      vencimento: prox + '-' + String(Math.min(dia, Number(fimDoMes(prox + '-01').slice(8)))).padStart(2, '0') });
+  }
+  return out;
+}
+
 /* Fluxo de caixa do mês: a conta paga entra no dia em que foi paga, com o valor pago (realizado);
    a aberta, no vencimento, com o valor (previsto); a cancelada não entra. O saldo acumulado começa
    em 0 no mês e soma o realizado e o previsto. empresa '' = todas. */
@@ -230,6 +276,7 @@ function avisoPainel(contas) {
 // gravações dos outros sistemas que mudam as contas (as do próprio Financeiro já chegam a quem ouve)
 const MEXE_NO_FINANCEIRO = { frota: ['abastecimentos', 'manutencoes', 'multas', 'sinistros', 'caminhoes', 'semirreboques'], operacao: ['km', 'manutencoes', 'caminhoes', 'obras'], estoque: ['movimentos', 'materiais'] };
 MEXE_NO_FINANCEIRO.frota.push('dias'); // receita do DECONTO
+MEXE_NO_FINANCEIRO.operacao.push('contratos'); // contrato mensal de locação
 function mexeNoFinanceiro(sisId, msg) {
   const cols = MEXE_NO_FINANCEIRO[sisId];
   return !!cols && !!msg && (msg.tipo === 'lote' ? lista(msg.ops) : [msg]).some(o => cols.includes(o.col));

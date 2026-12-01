@@ -512,6 +512,7 @@ function acoesHTML(c) {
     if (ehOperacao(c)) return (c.situacao === 'paga' ? b('desfazer-op', 'Desfazer') : b('pagar', 'Receber')) + link;
     if (c.origem.col === 'multas') return link; // já tem vencimento; paga-se na própria multa
     if (c.origem.col === 'sinistros') return link; // franquia e valor a receber: paga-se e recebe-se no próprio sinistro
+    if (c.origem.col === 'contratos') return link; // mês do contrato de locação: recebe-se no próprio contrato (aba Contratos do Controle)
     if (c.origem.col === 'despesas') return (c.situacao === 'aberta' ? b('pagar', 'Pagar') : b('desfazer-reembolso', 'Desfazer o pagamento')) + link; // o reembolso: aberto até ser pago aqui
     if (!c.aPrazo) return b('prazo', 'A prazo') + link;
     return (c.situacao === 'aberta' ? b('pagar', 'Pagar') : '') + b('tirar-prazo', 'Tirar o a prazo') + link;

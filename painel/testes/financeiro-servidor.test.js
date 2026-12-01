@@ -505,3 +505,47 @@ test('contas recorrentes: um mês por conta, do início até o mês que vem; dia
   assert.deepStrictEqual(k.recorrentes.map(x => x.id), ['rc-rota']);
   assert.ok(k.contas.some(c => c.id === `auto:financeiro:recorrentes:rc-rota:${hojeSP().slice(0, 7)}`));
 });
+
+test('contrato mensal de locação: mês fechado vira conta a receber (mensal proporcional, hora excedente); a operação dentro dele não', () => {
+  /* setembro: 16 a 30 = 15 de 30 dias → mensal 4.500 e 30 h incluídas; usou 20 h → 4.500, vence 10/10.
+     outubro: inteiro → 9.000 e 60 h; usou 50 + 15,5 = 65,5 h → 5,5 h × 200 = 1.100 → 10.100, vence 10/11; recebido em 12/11.
+     novembro ainda não acabou (hoje 20/11): não vira conta. ctr-fim: agosto, 20 de 31 dias → 2.000 e 20 h; usou 25 h → +500 → 2.500;
+     vence no dia 31 de setembro, que vira 30/09. */
+  const op = (id, data, extra) => Object.assign({ id, data, caminhaoId: 'mk-1', cliente: 'Cliente Exemplo', kmInicial: 1, kmFinal: 2, valor: null, pago: false }, extra);
+  const r = calc({
+    frota: { caminhoes: [{ id: 'mk-1', placa: 'CTR1A11', empresa: D }] },
+    operacao: {
+      caminhoes: [{ id: 'mk-2', placa: 'CTR2B22' }],
+      contratos: [
+        { id: 'ctr-1', cliente: 'Cliente Exemplo', caminhaoId: 'mk-1', inicio: '2026-09-16', fim: '', valorMensal: 9000, horasIncluidas: 60, valorHoraExcedente: 200, diaVencimento: 10, recebidos: { '2026-10': '2026-11-12' } },
+        { id: 'ctr-fim', cliente: 'Outro Cliente Teste', caminhaoId: 'mk-2', inicio: '2026-08-01', fim: '2026-08-20', valorMensal: 3100, horasIncluidas: 31, valorHoraExcedente: 100, diaVencimento: 31 },
+        { id: 'ctr-torto', cliente: '', caminhaoId: 'mk-1', inicio: '2026-01-01', valorMensal: 100 },
+        { id: 'ctr-ao-contrario', cliente: 'Cliente Exemplo', caminhaoId: 'mk-1', inicio: '2026-06-10', fim: '2026-06-01', valorMensal: 100 },
+      ],
+      km: [
+        op('k-set', '2026-09-20', { horimetroInicial: 100, horimetroFinal: 120, valor: 800 }),
+        op('k-out1', '2026-10-05', { cliente: '  cliente   EXEMPLO ', horimetroInicial: 120, horimetroFinal: 170, valor: 999, pago: true }),
+        op('k-out2', '2026-10-25', { horimetroInicial: 170, horimetroFinal: 185.5 }),
+        op('k-antes', '2026-09-10', { valor: 700 }),
+        op('k-outro-cam', '2026-10-07', { caminhaoId: 'mk-2', valor: 500, horimetroInicial: 0, horimetroFinal: 30 }),
+        op('k-outro-cli', '2026-10-08', { cliente: 'Outra Empresa Teste', valor: 300, horimetroInicial: 0, horimetroFinal: 10 }),
+        op('k-ago', '2026-08-15', { caminhaoId: 'mk-2', cliente: 'Outro Cliente Teste', horimetroInicial: 0, horimetroFinal: 25 }),
+        op('k-ago-fora', '2026-08-25', { caminhaoId: 'mk-2', cliente: 'Outro Cliente Teste', valor: 400, horimetroInicial: 25, horimetroFinal: 35 }),
+      ],
+    },
+  });
+  const ids = r.contas.map(c => c.id).sort();
+  assert.deepStrictEqual(ids.filter(id => id.includes(':contratos:')), ['auto:operacao:contratos:ctr-1:2026-09', 'auto:operacao:contratos:ctr-1:2026-10', 'auto:operacao:contratos:ctr-fim:2026-08']);
+  assert.deepStrictEqual(ids.filter(id => id.includes(':km:')), ['auto:operacao:km:k-ago-fora', 'auto:operacao:km:k-antes', 'auto:operacao:km:k-outro-cam', 'auto:operacao:km:k-outro-cli'],
+    'a operação dentro do contrato não vira conta própria');
+  const set = por(r, 'auto:operacao:contratos:ctr-1:2026-09');
+  assert.deepStrictEqual([set.tipo, set.valor, set.vencimento, set.situacao, set.prazo, set.empresa, set.pessoa, set.categoria],
+    ['receber', 4500, '2026-10-10', 'aberta', 'vencida', D, 'Cliente Exemplo', 'Locação'], 'primeiro mês pela metade');
+  assert.deepStrictEqual(set.origem, { sistema: 'operacao', col: 'contratos', id: 'ctr-1:2026-09', link: '/operacao/#contratos' });
+  assert.strictEqual(set.descricao, 'Contrato · Cliente Exemplo · 09/2026 · CTR1A11');
+  const out = por(r, 'auto:operacao:contratos:ctr-1:2026-10');
+  assert.deepStrictEqual([out.valor, out.vencimento, out.situacao, out.pagoEm, out.valorPago], [10100, '2026-11-10', 'paga', '2026-11-12', 10100], 'hora excedente; recebido no contrato');
+  const ago = por(r, 'auto:operacao:contratos:ctr-fim:2026-08');
+  assert.deepStrictEqual([ago.valor, ago.vencimento, ago.empresa, ago.descricao], [2500, '2026-09-30', 'Sem empresa', 'Contrato · Outro Cliente Teste · 08/2026 · CTR2B22'], 'último mês pela metade; dia 31 em mês de 30');
+  assert.strictEqual(mexeNoFinanceiro('operacao', { tipo: 'set', col: 'contratos' }), true, 'gravar contrato avisa o Financeiro');
+});
