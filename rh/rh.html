@@ -143,6 +143,7 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
     <a href="#epi" data-aba="epi">EPI</a>
     <a href="#bancohoras" data-aba="bancohoras">Banco de horas</a>
     <a href="#exames" data-aba="exames">Exames</a>
+    <a href="#atestados" data-aba="atestados">Feriados e atestados</a>
   </nav>
 
   <section id="v-registros" aria-label="Registros">
@@ -264,7 +265,7 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
       <label>Mês <input type="month" id="b-mes"></label>
       <div class="botoes"><button class="btn" type="button" data-acao="banco-excel">Baixar Excel</button></div>
     </div>
-    <p class="hint">Saldo = horas trabalhadas (a mesma conta do Relatório do mês) menos a jornada do cadastro de cada dia: de segunda a sexta, e no sábado só se a jornada disser, como "8:00 + sáb 4:00". Conta do primeiro registro de cada funcionário até ontem. Feriado e atestado não entram sozinhos: lance um ajuste.</p>
+    <p class="hint">Saldo = horas trabalhadas (a mesma conta do Relatório do mês) menos a jornada do cadastro de cada dia: de segunda a sexta, e no sábado só se a jornada disser, como "8:00 + sáb 4:00". Conta do primeiro registro de cada funcionário até ontem. Feriado e atestado (aba Feriados e atestados) não devem horas; a declaração de horas tira as horas dela.</p>
     <div id="b-avisos"></div>
     <div id="b-conteudo" class="lista"></div>
     <form class="bloco" id="f-banco" novalidate>
@@ -311,6 +312,41 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
     </form>
     <div class="rolar"><table class="tabela" id="t-exames"></table></div>
   </section>
+
+  <section id="v-atestados" class="nao-imprime" aria-label="Feriados e atestados" hidden>
+    <p class="hint">Feriado e atestado de dia inteiro aparecem no Relatório do mês no lugar da falta e não devem horas no Banco de horas. A declaração de horas tira só as horas dela. O ponto facultativo é dia normal de trabalho, a menos que a empresa dispense.</p>
+    <div class="filtros">
+      <label>Ano <input type="number" id="atf-ano" min="1900" max="2200" step="1" inputmode="numeric"></label>
+      <div class="botoes"><button class="btn sec" type="button" data-acao="atf-nacionais">Pôr os nacionais</button></div>
+    </div>
+    <form class="bloco" id="atf-f-feriado" novalidate>
+      <h2 id="atf-fe-titulo">Novo feriado</h2>
+      <div class="campos">
+        <label>Data <input type="date" id="atf-fe-data"></label>
+        <label>Nome <input id="atf-fe-nome" autocomplete="off" placeholder="Aniversário da cidade"></label>
+        <label>Tipo <select id="atf-fe-tipo"><option value="municipal">Municipal</option><option value="estadual">Estadual</option><option value="nacional">Nacional</option><option value="facultativo">Ponto facultativo</option></select></label>
+        <label class="check" id="atf-fe-dispensa-l"><input type="checkbox" id="atf-fe-dispensa"> A empresa dispensa neste dia</label>
+      </div>
+      <p class="hint">O botão "Pôr os nacionais" lança os feriados nacionais do ano, com a Sexta-feira Santa, e o Carnaval e o Corpus Christi como ponto facultativo. Os municipais e os estaduais você lança aqui.</p>
+      <div class="botoes"><button class="btn" type="submit">Salvar feriado</button><button class="btn sec" type="button" data-acao="atf-cancelar-feriado" id="atf-fe-cancelar" hidden>Cancelar</button></div>
+      <div class="rolar"><table class="tabela" id="atf-t-feriados"></table></div>
+    </form>
+    <form class="bloco" id="atf-f-atestado" novalidate>
+      <h2 id="atf-at-titulo">Lançar atestado</h2>
+      <div class="campos">
+        <label>Funcionário <select id="atf-at-func"></select></label>
+        <label>Tipo <select id="atf-at-tipo"><option value="medico">Atestado médico</option><option value="licenca">Licença</option><option value="justificada">Falta justificada</option><option value="horas">Declaração de horas</option></select></label>
+        <label>De <input type="date" id="atf-at-de"></label>
+        <label>Até <input type="date" id="atf-at-ate"></label>
+        <label id="atf-at-horas-l">Horas <input id="atf-at-horas" placeholder="2:30" autocomplete="off"></label>
+        <label>Observação <input id="atf-at-obs" autocomplete="off"></label>
+        <label>Arquivo <input type="file" id="atf-at-arquivo" accept="application/pdf,image/jpeg,image/png,image/webp"><span class="hint" id="atf-at-arquivo-dica">Foto ou PDF, até 15 MB.</span></label>
+      </div>
+      <p class="hint">"Até" vazio é um dia só. A declaração de horas (consulta, exame) tira as horas dela da jornada do dia.</p>
+      <div class="botoes"><button class="btn" type="submit">Salvar atestado</button><button class="btn sec" type="button" data-acao="atf-cancelar-atestado" id="atf-at-cancelar" hidden>Cancelar</button></div>
+      <div class="rolar"><table class="tabela" id="atf-t-atestados"></table></div>
+    </form>
+  </section>
 </main>
 
 <dialog id="d-cor" aria-labelledby="co-titulo">
@@ -348,8 +384,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // acessos: quem já tem senha do app do ponto ({ id, trocar }; a senha fica só no servidor, embaralhada)
 // marcacoes: as situações da jornada do motorista; config: os limites dos alertas (config/jornada)
-const COLS = ['funcionarios', 'pontos', 'acessos', 'marcacoes', 'config', 'ferias', 'epis', 'entregas', 'confirmacoesepi', 'bancohoras', 'exames'];
-const D = { funcionarios: new Map(), pontos: new Map(), acessos: new Map(), marcacoes: new Map(), config: new Map(), ferias: new Map(), epis: new Map(), entregas: new Map(), confirmacoesepi: new Map(), bancohoras: new Map(), exames: new Map() };
+const COLS = ['funcionarios', 'pontos', 'acessos', 'marcacoes', 'config', 'ferias', 'epis', 'entregas', 'confirmacoesepi', 'bancohoras', 'exames', 'feriados', 'atestados'];
+const D = { funcionarios: new Map(), pontos: new Map(), acessos: new Map(), marcacoes: new Map(), config: new Map(), ferias: new Map(), epis: new Map(), entregas: new Map(), confirmacoesepi: new Map(), bancohoras: new Map(), exames: new Map(), feriados: new Map(), atestados: new Map() };
 const todos = c => [...D[c].values()];
 const FUSO = 'America/Sao_Paulo'; // o dia do ponto é o de Xanxerê, como no servidor
 const hojeISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -662,7 +698,7 @@ function diasDoMes(mes) {
   return Array.from({ length: n }, (_, i) => mes + '-' + String(i + 1).padStart(2, '0'));
 }
 const emitido = () => 'emitido em ' + fmtQuando(new Date().toISOString());
-const obsDia = l => [l.ferias ? 'Férias' : '', ...l.problemas, l.ajustado ? 'ajustado pelo RH' : ''].filter(Boolean).join('; ');
+const obsDia = l => [l.ferias ? 'Férias' : '', l.atf, ...l.problemas, l.ajustado ? 'ajustado pelo RH' : ''].filter(Boolean).join('; ');
 /* Por funcionário (os ativos e quem teve registro no mês), cada dia do mês com entradas, saídas,
    horas e o que passou da jornada daquele dia; os totais somam só os pares completos. */
 function relatorioMes(mes) {
@@ -672,7 +708,7 @@ function relatorioMes(mes) {
     const linhas = dias.map(data => {
       const r = diaDe(f.id, data, troca);
       return { data, tem: r.marcas.length > 0, entradas: r.marcas.filter(m => m.tipo === 'entrada').map(m => m.hora), saidas: r.marcas.filter(m => m.tipo === 'saida').map(m => m.hora),
-        minutos: r.minutos, extra: r.extra, problemas: r.problemas, ajustado: r.regs.length !== r.marcas.length || r.marcas.some(m => m.origem === 'rh'), ferias: emFerias(f.id, data) };
+        minutos: r.minutos, extra: r.extra, problemas: r.problemas, ajustado: r.regs.length !== r.marcas.length || r.marcas.some(m => m.origem === 'rh'), ferias: emFerias(f.id, data), atf: atfObs(f.id, data) };
     });
     const soma = k => linhas.reduce((t, l) => t + l[k], 0);
     return { f, linhas, minutos: soma('minutos'), extra: soma('extra'), dias: linhas.filter(l => l.tem).length, pendentes: linhas.filter(l => l.problemas.length).length };
@@ -1231,7 +1267,7 @@ const nomeFuncionario = id => (D.funcionarios.get(id) || {}).nome || '';
 function devidoNoDia(f, data) {
   if (emFerias(f.id, data)) return 0;
   const s = new Date(data + 'T12:00:00Z').getUTCDay();
-  return s === 0 ? 0 : s === 6 ? f.sabadoMin || 0 : f.jornadaMin || 0;
+  return atfDevido(f.id, data, s === 0 ? 0 : s === 6 ? f.sabadoMin || 0 : f.jornadaMin || 0);
 }
 const diaSeguinte = d => new Date(Date.parse(d + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10);
 const lancamentosDoMes = mes => todos('bancohoras').filter(l => String(l.data).startsWith(mes)).sort((a, b) => String(a.data).localeCompare(String(b.data)) || String(a.em).localeCompare(String(b.em)));
@@ -1477,6 +1513,209 @@ document.addEventListener('click', e => {
   else if (b.dataset.acao === 'cancelar-exame') asoLimpar();
 });
 
+/* ---------- Feriados e atestados ----------
+   feriados: { data, nome, tipo, dispensa } (dispensa só vale no ponto facultativo; os outros sempre dispensam o dia).
+   atestados: { funcionarioId, tipo, de, ate, minutos (só na declaração de horas), obs, arquivo (arquivos do RH) }.
+   O efeito é calculado: o Relatório do mês mostra o dia (atfObs) e o Banco de horas tira do devido (atfDevido). */
+const ATF_FERIADO = { nacional: 'Nacional', estadual: 'Estadual', municipal: 'Municipal', facultativo: 'Ponto facultativo' };
+const ATF_ATESTADO = { medico: 'Atestado médico', licenca: 'Licença', justificada: 'Falta justificada', horas: 'Declaração de horas' };
+let atfEditFer = null, atfEditAt = null;
+// Páscoa pelo algoritmo gregoriano anônimo (Meeus/Jones/Butcher) → 'AAAA-MM-DD'
+function atfPascoa(ano) {
+  const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const n = h + l - 7 * m + 114;
+  return ano + '-' + String(Math.floor(n / 31)).padStart(2, '0') + '-' + String(n % 31 + 1).padStart(2, '0');
+}
+// os nacionais fixos e os que dependem da Páscoa; Carnaval e Corpus Christi entram como ponto facultativo
+function atfNacionais(ano) {
+  const pascoa = atfPascoa(ano), fixo = (md, nome) => ({ data: ano + '-' + md, nome, tipo: 'nacional' }), movel = (n, nome, tipo) => ({ data: maisDias(pascoa, n), nome, tipo });
+  return [fixo('01-01', 'Confraternização Universal'), movel(-48, 'Carnaval (segunda)', 'facultativo'), movel(-47, 'Carnaval (terça)', 'facultativo'), movel(-2, 'Sexta-feira Santa', 'nacional'),
+    fixo('04-21', 'Tiradentes'), fixo('05-01', 'Dia do Trabalho'), movel(60, 'Corpus Christi', 'facultativo'), fixo('09-07', 'Independência do Brasil'), fixo('10-12', 'Nossa Senhora Aparecida'),
+    fixo('11-02', 'Finados'), fixo('11-15', 'Proclamação da República'), ...(ano >= 2024 ? [fixo('11-20', 'Dia Nacional de Zumbi e da Consciência Negra')] : []), fixo('12-25', 'Natal')]; // 20/11: Lei 14.759/2023
+}
+// o feriado que dispensa o dia (o ponto facultativo só se a empresa dispensa), ou null
+function atfFeriado(data) {
+  for (const x of D.feriados.values()) if (x.data === data && (x.tipo !== 'facultativo' || x.dispensa === true)) return x;
+  return null;
+}
+function atfAtestados(fid, data) {
+  const out = [];
+  for (const a of D.atestados.values()) if (a.funcionarioId === fid && a.de <= data && data <= (a.ate || a.de)) out.push(a);
+  return out;
+}
+const atfHoras = a => fmtHoras(Number(a.minutos) || 0);
+// o que o Relatório do mês escreve no dia
+function atfObs(fid, data) {
+  const fer = atfFeriado(data);
+  return [fer ? (fer.tipo === 'facultativo' ? 'Ponto facultativo: ' : 'Feriado: ') + fer.nome : '',
+    ...atfAtestados(fid, data).map(a => (a.tipo === 'horas' ? 'Declaração de horas (' + atfHoras(a) + ')' : ATF_ATESTADO[a.tipo] || 'Atestado'))].filter(Boolean).join('; ');
+}
+// o devido do dia no Banco de horas: feriado e atestado de dia inteiro zeram; a declaração tira as horas dela
+function atfDevido(fid, data, devido) {
+  if (!devido || atfFeriado(data)) return 0;
+  for (const a of atfAtestados(fid, data)) devido = a.tipo === 'horas' ? Math.max(0, devido - (Number(a.minutos) || 0)) : 0;
+  return devido;
+}
+function atfCampos() {
+  $('#atf-fe-dispensa-l').hidden = $('#atf-fe-tipo').value !== 'facultativo';
+  $('#atf-at-horas-l').hidden = $('#atf-at-tipo').value !== 'horas';
+}
+function atfRender() {
+  if (!$('#atf-ano').value) $('#atf-ano').value = hojeISO().slice(0, 4);
+  const ano = $('#atf-ano').value, editado = (D.atestados.get(atfEditAt) || {}).funcionarioId;
+  $('[data-acao="atf-nacionais"]').textContent = 'Pôr os nacionais de ' + ano;
+  opcoesEpi('#atf-at-func', todos('funcionarios').filter(f => f.situacao !== 'desligado' || f.id === editado).sort(porNome), 'Escolha');
+  atfCampos();
+  const acoes = (qual, id) => `<td><div class="acoes"><button type="button" class="btn sec mini" data-acao="atf-editar-${qual}" data-id="${esc(id)}">Editar</button><button type="button" class="btn sec mini" data-acao="atf-apagar-${qual}" data-id="${esc(id)}">Apagar</button></div></td>`;
+  const fers = todos('feriados').filter(x => String(x.data).startsWith(ano)).sort((a, b) => a.data.localeCompare(b.data));
+  $('#atf-t-feriados').innerHTML = fers.length
+    ? '<thead><tr><th>Data</th><th>Dia</th><th>Nome</th><th>Tipo</th><th>No ponto</th><th></th></tr></thead><tbody>' + fers.map(x => `<tr data-data="${esc(x.data)}"><td>${esc(dataBR(x.data))}</td><td>${esc(diaSemana(x.data))}</td><td>${esc(x.nome)}</td><td>${esc(ATF_FERIADO[x.tipo] || x.tipo)}</td>`
+      + `<td>${x.tipo !== 'facultativo' ? '<span class="pill">folga</span>' : x.dispensa ? '<span class="pill ok">a empresa dispensa</span>' : '<span class="pill warn">trabalha normal</span>'}</td>${acoes('feriado', x.id)}</tr>`).join('') + '</tbody>'
+    : `<tbody><tr><td class="vazio">Nenhum feriado em ${esc(ano)}. Use "Pôr os nacionais" e lance os municipais.</td></tr></tbody>`;
+  const ats = todos('atestados').filter(a => typeof a.de === 'string' && a.de.slice(0, 4) <= ano && ano <= String(a.ate || a.de).slice(0, 4)).sort((a, b) => a.de.localeCompare(b.de));
+  $('#atf-t-atestados').innerHTML = ats.length
+    ? '<thead><tr><th>Funcionário</th><th>Tipo</th><th>Dias</th><th class="num">Horas</th><th>Observação</th><th>Arquivo</th><th></th></tr></thead><tbody>' + ats.map(a => `<tr data-atestado="${esc(a.id)}"><td>${esc(nomeFuncionario(a.funcionarioId))}</td><td>${esc(ATF_ATESTADO[a.tipo] || a.tipo)}</td>`
+      + `<td>${esc(a.ate && a.ate !== a.de ? periodoTxt(a.de, a.ate) : dataBR(a.de))}</td><td class="num">${a.tipo === 'horas' ? atfHoras(a) : ''}</td><td>${esc(a.obs)}</td>`
+      + `<td>${a.arquivo && a.arquivo.id ? `<a class="atf-arquivo" href="api/arquivos/${esc(a.arquivo.id)}" target="_blank" rel="noopener">Ver arquivo</a>` : ''}</td>${acoes('atestado', a.id)}</tr>`).join('') + '</tbody>'
+    : `<tbody><tr><td class="vazio">Nenhum atestado em ${esc(ano)}.</td></tr></tbody>`;
+}
+async function atfPorNacionais() {
+  const b = $('[data-acao="atf-nacionais"]'), ano = Number($('#atf-ano').value);
+  if (!Number.isInteger(ano) || ano < 1900 || ano > 2200) return toast('Escreva o ano, como 2027.', true);
+  if (b.disabled) return; // clique duplo não lança duas vezes
+  const tem = new Set(todos('feriados').map(x => x.data)), agora = new Date().toISOString();
+  const ops = atfNacionais(ano).filter(x => !tem.has(x.data)).map(x => ({ tipo: 'set', col: 'feriados', obj: Object.assign({ id: novoId('atf-') }, x, { dispensa: false, criadoEm: agora, alteradoEm: agora }) }));
+  if (!ops.length) return toast('Os feriados nacionais de ' + ano + ' já estão lançados.');
+  b.disabled = true;
+  try {
+    await api('POST', 'api/lote', { ops });
+    ops.forEach(o => D.feriados.set(o.obj.id, o.obj));
+    toast(ops.length + ' feriados de ' + ano + ' lançados. Carnaval e Corpus Christi são ponto facultativo: se a empresa der folga, edite e marque "A empresa dispensa".');
+    render();
+  } catch (er) { toast(er.message, true); } finally { b.disabled = false; }
+}
+function atfLimparFeriado() {
+  atfEditFer = null;
+  $('#atf-f-feriado').reset();
+  $('#atf-fe-titulo').textContent = 'Novo feriado';
+  $('#atf-fe-cancelar').hidden = true;
+  atfCampos();
+}
+function atfEditarFeriado(id) {
+  const x = D.feriados.get(id);
+  if (!x) return;
+  atfEditFer = id;
+  $('#atf-fe-data').value = x.data || '';
+  $('#atf-fe-nome').value = x.nome || '';
+  $('#atf-fe-tipo').value = ATF_FERIADO[x.tipo] ? x.tipo : 'municipal';
+  $('#atf-fe-dispensa').checked = x.dispensa === true;
+  $('#atf-fe-titulo').textContent = 'Editar ' + x.nome;
+  $('#atf-fe-cancelar').hidden = false;
+  atfCampos();
+  $('#atf-fe-nome').focus();
+}
+async function atfSalvarFeriado() {
+  const data = $('#atf-fe-data').value, nome = $('#atf-fe-nome').value.trim(), tipo = $('#atf-fe-tipo').value;
+  if (!data) return toast('Escolha a data do feriado.', true);
+  if (!nome) return toast('Escreva o nome do feriado.', true);
+  const id = atfEditFer || novoId('atf-'), antes = D.feriados.get(id), agora = new Date().toISOString();
+  const obj = Object.assign({ criadoEm: agora }, antes, { id, data, nome, tipo, dispensa: tipo === 'facultativo' && $('#atf-fe-dispensa').checked, alteradoEm: agora });
+  try {
+    await api('PUT', 'api/dados/feriados/' + encodeURIComponent(id), obj);
+    D.feriados.set(id, obj);
+    toast(antes ? 'Feriado salvo.' : 'Feriado lançado.');
+    $('#atf-ano').value = data.slice(0, 4);
+    atfLimparFeriado();
+    render();
+  } catch (er) { toast(er.message, true); }
+}
+// foto ou PDF para os arquivos do RH (o servidor confere o tipo e o tamanho)
+async function atfEnviarArquivo(arq) {
+  let r;
+  try { r = await fetch('api/arquivos', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': arq.type || 'application/octet-stream', 'X-Nome-Arquivo': encodeURIComponent(arq.name || 'atestado') }, body: arq }); } catch (e) { throw new Error('O servidor não respondeu. Confira a internet.'); }
+  if (r.status === 401) { location.href = '/entrar'; throw new Error('Entre de novo.'); }
+  const d = await r.json().catch(() => null);
+  if (!r.ok || !d) throw new Error((d && d.erro) || 'Não consegui enviar o arquivo.');
+  return d;
+}
+function atfLimparAtestado() {
+  atfEditAt = null;
+  $('#atf-f-atestado').reset();
+  $('#atf-at-titulo').textContent = 'Lançar atestado';
+  $('#atf-at-arquivo-dica').textContent = 'Foto ou PDF, até 15 MB.';
+  $('#atf-at-cancelar').hidden = true;
+  atfCampos();
+}
+function atfEditarAtestado(id) {
+  const a = D.atestados.get(id);
+  if (!a) return;
+  atfEditAt = id;
+  atfRender(); // põe o funcionário na lista, mesmo desligado
+  $('#atf-at-func').value = a.funcionarioId;
+  $('#atf-at-tipo').value = ATF_ATESTADO[a.tipo] ? a.tipo : 'medico';
+  $('#atf-at-de').value = a.de || '';
+  $('#atf-at-ate').value = a.ate || '';
+  $('#atf-at-horas').value = a.tipo === 'horas' ? atfHoras(a) : '';
+  $('#atf-at-obs').value = a.obs || '';
+  $('#atf-at-arquivo').value = '';
+  $('#atf-at-arquivo-dica').textContent = a.arquivo && a.arquivo.nome ? 'Arquivo: ' + a.arquivo.nome + '. Escolha outro para trocar.' : 'Foto ou PDF, até 15 MB.';
+  $('#atf-at-titulo').textContent = 'Editar atestado de ' + nomeFuncionario(a.funcionarioId);
+  $('#atf-at-cancelar').hidden = false;
+  atfCampos();
+  $('#atf-at-de').focus();
+}
+async function atfSalvarAtestado() {
+  const funcionarioId = $('#atf-at-func').value, tipo = $('#atf-at-tipo').value, de = $('#atf-at-de').value, ate = $('#atf-at-ate').value || de, arq = $('#atf-at-arquivo').files[0];
+  const minutos = tipo === 'horas' ? lerJornada($('#atf-at-horas').value) : 0;
+  if (!D.funcionarios.has(funcionarioId)) return toast('Escolha o funcionário.', true);
+  if (!de) return toast('Escolha o primeiro dia (De).', true);
+  if (ate < de) return toast('O último dia (Até) não pode ser antes do primeiro (De).', true);
+  if (!minutos && tipo === 'horas') return toast('Escreva as horas da declaração, como 2:30.', true);
+  const id = atfEditAt || novoId('at-'), antes = D.atestados.get(id), agora = new Date().toISOString();
+  const obj = Object.assign({ criadoEm: agora }, antes, { id, funcionarioId, tipo, de, ate, minutos, obs: $('#atf-at-obs').value.trim(), alteradoEm: agora });
+  try {
+    if (arq) obj.arquivo = await atfEnviarArquivo(arq); // o arquivo sobe antes: o atestado só grava com ele no servidor
+    await api('PUT', 'api/dados/atestados/' + encodeURIComponent(id), obj);
+    D.atestados.set(id, obj);
+    if (arq && antes && antes.arquivo && antes.arquivo.id) api('DELETE', 'api/arquivos/' + encodeURIComponent(antes.arquivo.id)).catch(() => {}); // o trocado vai para a lixeira
+    toast(antes ? 'Atestado salvo.' : 'Atestado lançado.');
+    $('#atf-ano').value = de.slice(0, 4);
+    atfLimparAtestado();
+    render();
+  } catch (er) { toast(er.message, true); }
+}
+async function atfApagar(col, id) {
+  const x = D[col].get(id);
+  if (!x || !confirm(col === 'feriados' ? `Apagar o feriado ${x.nome} de ${dataBR(x.data)}?` : `Apagar o atestado de ${nomeFuncionario(x.funcionarioId)} de ${dataBR(x.de)}?`)) return;
+  try {
+    await api('DELETE', `api/dados/${col}/${encodeURIComponent(id)}`);
+    D[col].delete(id);
+    if (x.arquivo && x.arquivo.id) api('DELETE', 'api/arquivos/' + encodeURIComponent(x.arquivo.id)).catch(() => {}); // vai para a lixeira
+    if (atfEditFer === id) atfLimparFeriado();
+    if (atfEditAt === id) atfLimparAtestado();
+    toast(col === 'feriados' ? 'Feriado apagado.' : 'Atestado apagado.');
+    render();
+  } catch (er) { toast(er.message, true); }
+}
+$('#atf-f-feriado').addEventListener('submit', e => { e.preventDefault(); umEnvio(e.target, atfSalvarFeriado); });
+$('#atf-f-atestado').addEventListener('submit', e => { e.preventDefault(); umEnvio(e.target, atfSalvarAtestado); });
+$('#atf-fe-tipo').addEventListener('change', atfCampos);
+$('#atf-at-tipo').addEventListener('change', atfCampos);
+$('#atf-ano').addEventListener('change', render);
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-acao^="atf-"]');
+  if (!b) return;
+  const { acao, id } = b.dataset;
+  if (acao === 'atf-nacionais') atfPorNacionais();
+  else if (acao === 'atf-editar-feriado') atfEditarFeriado(id);
+  else if (acao === 'atf-editar-atestado') atfEditarAtestado(id);
+  else if (acao === 'atf-apagar-feriado') atfApagar('feriados', id);
+  else if (acao === 'atf-apagar-atestado') atfApagar('atestados', id);
+  else if (acao === 'atf-cancelar-feriado') atfLimparFeriado();
+  else if (acao === 'atf-cancelar-atestado') atfLimparAtestado();
+});
+
 /* ---------- tela ---------- */
 let toastTimer = null;
 function toast(t, erro) {
@@ -1486,7 +1725,7 @@ function toast(t, erro) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.className = 'toast'; }, 5000);
 }
-const ABAS = ['registros', 'funcionarios', 'relatorio', 'jornada', 'ferias', 'epi', 'bancohoras', 'exames'];
+const ABAS = ['registros', 'funcionarios', 'relatorio', 'jornada', 'ferias', 'epi', 'bancohoras', 'exames', 'atestados'];
 const abaAtual = () => (ABAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'registros');
 function opcoesFuncionario() {
   const sel = $('#r-func'), v = sel.value;
@@ -1508,6 +1747,7 @@ function render() {
   else if (a === 'epi') renderEpi();
   else if (a === 'bancohoras') renderBanco();
   else if (a === 'exames') asoRender();
+  else if (a === 'atestados') atfRender();
   else renderRelatorio();
   mostrarEstado();
 }
