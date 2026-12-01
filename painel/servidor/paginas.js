@@ -738,6 +738,10 @@ const ESTILO_CLIENTE = `
 .cli-wrap .n { text-align: right; font-variant-numeric: tabular-nums; }
 .cli-wrap .pago { color: var(--ok); font-weight: 700; }
 .cli-wrap .vencida { color: var(--bad); font-weight: 700; }
+.cli-wrap .lnk { font: 600 0.92rem var(--body); background: none; border: 0; color: var(--accent); cursor: pointer; padding: 8px 4px; min-height: 40px; text-decoration: underline; }
+.cli-wrap .btn.sec { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.cli-wrap .bol-f { display: flex; flex-direction: column; gap: 12px; }
+.bol-quadro { display: block; width: 100%; max-width: 600px; height: auto; background: #FFFFFF; border: 1px dashed var(--muted); border-radius: 10px; touch-action: none; }
 `;
 function paginaCliente() {
   return cabeca('Portal do cliente · Deconto').replace('</style>', ESTILO_CLIENTE + '</style>') + `<body>
@@ -756,6 +760,21 @@ function paginaCliente() {
     <div><h1 class="h1" id="titulo"></h1><p class="hint">Os serviços marcados e as operações feitas para você. Alguma dúvida sobre um valor: fale com a Deconto.</p></div>
     <section class="bloco"><h2>Próximos serviços</h2><div class="tabela-box"><table id="t-agenda"></table></div></section>
     <section class="bloco"><h2>Operações</h2><div class="tabela-box"><table id="t-op"></table></div></section>
+    <section class="bloco"><h2>Boletins de medição</h2><p class="hint">O boletim que a Deconto enviou você confere e assina aqui.</p><div class="tabela-box"><table id="t-bol"></table></div></section>
+    <section class="bloco" id="bol-ver" hidden>
+      <h2 id="bol-titulo"></h2>
+      <p class="hint" id="bol-periodo"></p>
+      <div class="tabela-box"><table id="t-bol-linhas"></table></div>
+      <p id="bol-situacao"></p>
+      <form class="bol-f" id="f-bol" novalidate hidden>
+        <p class="hint">Conferiu? Assine no quadro com o dedo (ou o mouse) e escreva o seu nome.</p>
+        <canvas class="bol-quadro" id="bol-quadro" width="600" height="200" aria-label="Quadro da assinatura"></canvas>
+        <div><button class="btn sec" type="button" id="bol-limpar">Limpar o quadro</button></div>
+        <label>Seu nome <input id="bol-nome" autocomplete="name"></label>
+        <button class="btn" id="bol-assinar" type="submit">Assinar o boletim</button>
+      </form>
+      <p class="msg erro" id="bol-msg" role="status"></p>
+    </section>
   </div>
   <p class="msg erro" id="msg-geral" role="status"></p>
 </main>
@@ -786,6 +805,7 @@ function mostrar(d) {
   tabela('t-op', [['Data'], ['Caminhão'], ['De onde para onde'], ['Horas', 1], ['Km', 1], ['Valor', 1], ['Situação']], d.operacoes.map(function (o) {
     return '<tr>' + td(esc(dataBR(o.data))) + td(esc(o.placa)) + td(esc(rota(o))) + td(o.horas ? NUM.format(o.horas) : '', 1) + td(o.km ? NUM.format(o.km) : '', 1) + td(o.valor != null ? REAL.format(o.valor) : '', 1) + td(situacao(o, d.hoje)) + '</tr>';
   }), 'Nenhuma operação ainda.');
+  bolMostrar(d);
 }
 async function carregar() {
   $('msg-geral').textContent = '';
@@ -812,7 +832,71 @@ $('f').addEventListener('submit', async function (e) {
 $('sair').addEventListener('click', async function () {
   try { await fetch('/cliente/sair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', credentials: 'same-origin' }); } catch (e) { /* sai assim mesmo */ }
   $('t-agenda').innerHTML = ''; $('t-op').innerHTML = '';
+  $('t-bol').innerHTML = ''; bolLista = []; bolVer('');
   entrar();
+});
+/* Boletins de medição: o enviado o cliente confere e assina aqui (desenho no quadro e o nome); o servidor confere de quem é */
+var bolLista = [], bolAberto = '', bolFeito = false;
+function bolNum(n, f) { return n == null ? '—' : f(n); }
+function bolQuando(em) { var d = new Date(em), p = function (n) { return String(n).padStart(2, '0'); }; return isNaN(d) ? '' : p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' às ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+function bolMostrar(d) {
+  bolLista = d.boletins || [];
+  tabela('t-bol', [['Número'], ['Período'], ['Total', 1], ['Situação'], ['']], bolLista.map(function (b) {
+    return '<tr>' + td(esc(b.numero)) + td(esc(dataBR(b.de) + ' a ' + dataBR(b.ate))) + td(esc(REAL.format(b.total || 0)), 1)
+      + td(b.situacao === 'assinado' ? '<span class="pago">Assinado</span>' : 'Para assinar')
+      + td('<button class="lnk" type="button" data-bol="' + esc(b.id) + '">' + (b.situacao === 'enviado' ? 'Conferir e assinar' : 'Ver') + '</button>') + '</tr>';
+  }), 'Nenhum boletim de medição.');
+  bolVer(bolAberto);
+}
+function bolVer(id) {
+  var b = bolLista.filter(function (x) { return x.id === id; })[0], h = function (x) { return NUM.format(x) + ' h'; };
+  if (!b) id = '';
+  if (id !== bolAberto) { bolLimpar(); $('bol-nome').value = ''; $('bol-msg').textContent = ''; }
+  bolAberto = id;
+  $('bol-ver').hidden = !b;
+  if (!b) return;
+  $('bol-titulo').textContent = 'Boletim ' + b.numero;
+  $('bol-periodo').textContent = 'De ' + dataBR(b.de) + ' a ' + dataBR(b.ate) + ' · total ' + REAL.format(b.total || 0);
+  tabela('t-bol-linhas', [['Data'], ['Caminhão'], ['De onde para onde'], ['Horímetro inicial', 1], ['Horímetro final', 1], ['Horas', 1], ['Horas cobradas', 1], ['Km', 1], ['Deslocamento', 1], ['Valor', 1]], b.linhas.map(function (l) {
+    return '<tr>' + td(esc(dataBR(l.data))) + td(esc(l.placa)) + td(esc(rota(l))) + td(esc(bolNum(l.horimetroInicial, NUM.format)), 1) + td(esc(bolNum(l.horimetroFinal, NUM.format)), 1)
+      + td(esc(bolNum(l.horas, h)), 1) + td(esc(bolNum(l.horasCobradas, h)), 1) + td(esc(bolNum(l.km, NUM.format)), 1) + td(esc(bolNum(l.deslocamento, REAL.format)), 1) + td(esc(bolNum(l.valor, REAL.format)), 1) + '</tr>';
+  }).concat(['<tr><th scope="row" colspan="9">Total</th>' + td(esc(REAL.format(b.total || 0)), 1) + '</tr>']), '');
+  $('bol-situacao').textContent = b.assinatura ? 'Assinado por ' + b.assinatura.nome + ' em ' + bolQuando(b.assinatura.em) + (b.assinatura.origem === 'portal' ? ', aqui no portal.' : ', na Deconto.') : 'Esperando a sua assinatura.';
+  $('f-bol').hidden = b.situacao !== 'enviado';
+}
+function bolLimpar() { var cv = $('bol-quadro'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); bolFeito = false; }
+(function () {
+  var cv = $('bol-quadro'), ctx = cv.getContext('2d'), ult = null;
+  function ponto(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; }
+  function traco(a, b) { ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#000000'; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+  cv.addEventListener('pointerdown', function (e) { e.preventDefault(); cv.setPointerCapture(e.pointerId); ult = ponto(e); traco(ult, ult); bolFeito = true; });
+  cv.addEventListener('pointermove', function (e) { if (!ult) return; var p = ponto(e); traco(ult, p); ult = p; });
+  cv.addEventListener('pointerup', function () { ult = null; });
+  cv.addEventListener('pointercancel', function () { ult = null; });
+})();
+$('bol-limpar').addEventListener('click', bolLimpar);
+$('t-bol').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-bol]');
+  if (b) { bolVer(b.dataset.bol); $('bol-ver').scrollIntoView({ block: 'start' }); }
+});
+$('f-bol').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  var msg = $('bol-msg'), ir = $('bol-assinar'), nome = $('bol-nome').value.trim();
+  msg.className = 'msg erro'; msg.textContent = '';
+  if (!bolFeito) { msg.textContent = 'Faça a assinatura no quadro.'; return; }
+  if (!nome) { msg.textContent = 'Escreva o seu nome.'; $('bol-nome').focus(); return; }
+  var imagem = $('bol-quadro').toDataURL('image/png');
+  if (imagem.length > 200 * 1024) { msg.textContent = 'A assinatura ficou grande demais. Limpe o quadro e assine de novo.'; return; }
+  ir.disabled = true;
+  try {
+    var r = await fetch('/cliente/boletins/' + encodeURIComponent(bolAberto) + '/assinar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+      body: JSON.stringify({ nome: nome, imagem: imagem }) });
+    var d = await r.json().catch(function () { return {}; });
+    if (r.status === 401) entrar();
+    else if (!r.ok) msg.textContent = d.erro || 'Não consegui assinar. Tente de novo.';
+    else { await carregar(); msg.className = 'msg ok'; msg.textContent = 'Boletim assinado. Obrigado!'; }
+  } catch (er) { msg.textContent = 'O servidor não respondeu. Confira a internet e tente de novo.'; }
+  ir.disabled = false;
 });
 carregar();
 </script>

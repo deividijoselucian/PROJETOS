@@ -316,6 +316,26 @@ button.seg { border: 0; background: transparent; }
   #orc-impressao .total td, #orc-impressao .total th { font-weight: 700; border-bottom: 2px solid #000000; }
   #orc-impressao p { margin-top: 10pt; }
 }
+/* Boletim de medição: o quadro da assinatura é branco também no tema escuro (é o papel) */
+.bol-quadro { display: block; width: 100%; max-width: 600px; height: auto; background: #FFFFFF; border: 1px dashed var(--muted); border-radius: 10px; touch-action: none; cursor: crosshair; }
+.bol-ass { display: flex; flex-direction: column; gap: 6px; }
+.bol-ass-img { display: block; width: 100%; max-width: 300px; height: auto; background: #FFFFFF; border: 1px solid var(--line); border-radius: 8px; }
+/* Boletim impresso (Imprimir/PDF): só o boletim, preto no branco, com o espaço da assinatura ou a assinatura feita */
+#bol-impressao { display: none; }
+@media print {
+  body.imprimir-bol > :not(#bol-impressao), body.imprimir-bol::before { display: none !important; }
+  body.imprimir-bol { background: #FFFFFF; }
+  body.imprimir-bol #bol-impressao { display: block; color: #000000; font-size: 10pt; }
+  #bol-impressao h1 { font-family: var(--display); font-size: 20pt; border-bottom: 2px solid #000000; padding-bottom: 6pt; margin-bottom: 4pt; }
+  #bol-impressao table { border-collapse: collapse; width: 100%; margin-top: 10pt; }
+  #bol-impressao th, #bol-impressao td { text-align: left; padding: 3pt 4pt; border-bottom: 1px solid #BBBBBB; vertical-align: top; font-size: 9pt; }
+  #bol-impressao .n { text-align: right; }
+  #bol-impressao .bol-cab th { width: 18%; }
+  #bol-impressao tfoot td { font-weight: 700; border-bottom: 2px solid #000000; }
+  #bol-impressao .bol-ass { margin-top: 28pt; }
+  #bol-impressao .bol-ass-img { border: 0; max-width: 220pt; }
+  #bol-impressao .bol-linha-ass { width: 60%; height: 40pt; border-bottom: 1px solid #000000; }
+}
 </style>
 
 <header class="barra">
@@ -346,6 +366,7 @@ button.seg { border: 0; background: transparent; }
     <a class="aba" role="tab" href="#relatorio" data-aba="relatorio">Relatório</a>
     <a class="aba" role="tab" href="#cadastro" data-aba="cadastro">Caminhões e motoristas</a>
     <a class="aba" role="tab" href="#orcamentos" data-aba="orcamentos">Orçamentos</a>
+    <a class="aba" role="tab" href="#boletins" data-aba="boletins">Boletins</a>
   </nav>
 </header>
 
@@ -729,6 +750,55 @@ button.seg { border: 0; background: transparent; }
     </section>
   </section>
 
+  <!-- BOLETINS DE MEDIÇÃO -->
+  <section class="vista" id="v-boletins" data-vista="boletins" hidden>
+    <div class="cab">
+      <div><h1 class="h1">Boletins de medição</h1><p class="hint">As operações do cliente num período, com o total, para o cliente conferir e assinar. Depois de enviado, o boletim não muda mais.</p></div>
+    </div>
+    <form class="ficha" id="f-bol" novalidate>
+      <div class="ficha-cab"><h2 class="h2">Gerar boletim</h2></div>
+      <div class="campos">
+        <div class="campo"><label for="bol-cliente">Cliente</label><input id="bol-cliente" name="cliente" list="lista-clientes" autocomplete="off"></div>
+        <div class="campo"><label for="bol-de">De</label><input type="date" id="bol-de" name="de"></div>
+        <div class="campo"><label for="bol-ate">Até</label><input type="date" id="bol-ate" name="ate"></div>
+      </div>
+      <div class="acoes-linha">
+        <button class="btn" type="submit">Gerar boletim</button>
+        <span class="f-msg" role="status"></span>
+      </div>
+    </form>
+    <section class="bloco" id="bol-detalhe" hidden>
+      <div class="bloco" id="bol-ver"></div>
+      <form class="ficha" id="f-bol-assinar" novalidate hidden>
+        <div class="ficha-cab"><h2 class="h2">Assinar na tela</h2></div>
+        <p class="hint">Quem assina pelo cliente desenha a assinatura no quadro, com o dedo ou o mouse, e escreve o nome e o documento.</p>
+        <canvas class="bol-quadro" id="bol-quadro" width="600" height="200" aria-label="Quadro da assinatura"></canvas>
+        <div class="campos">
+          <div class="campo"><label for="bol-nome">Nome de quem assina</label><input id="bol-nome" name="nome" autocomplete="off"></div>
+          <div class="campo"><label for="bol-doc">Documento (CPF ou RG)</label><input id="bol-doc" name="documento" autocomplete="off"></div>
+        </div>
+        <div class="acoes-linha">
+          <button class="btn" type="submit">Salvar assinatura</button>
+          <button class="btn ghost" type="button" data-acao="bol-limpar">Limpar o quadro</button>
+          <button class="lnk" type="button" data-acao="bol-voltar">Voltar</button>
+          <span class="f-msg" role="status"></span>
+        </div>
+      </form>
+      <form class="ficha" id="f-bol-cancelar" novalidate hidden>
+        <div class="campos"><div class="campo largo"><label for="bol-motivo">Motivo do cancelamento</label><input id="bol-motivo" name="motivo" autocomplete="off"><span class="dica">As operações ficam livres para outro boletim.</span></div></div>
+        <div class="acoes-linha">
+          <button class="btn perigo" type="submit">Cancelar o boletim</button>
+          <button class="lnk" type="button" data-acao="bol-voltar">Voltar</button>
+          <span class="f-msg" role="status"></span>
+        </div>
+      </form>
+    </section>
+    <section class="bloco">
+      <div class="bloco-cab"><div><h2 class="h2">Boletins</h2><p class="hint">Entram as operações do cliente no período que ainda não estão em outro boletim (o cancelado solta as operações).</p></div></div>
+      <div class="tabela-box"><table class="tabela" id="t-bol"></table></div>
+    </section>
+  </section>
+
   <datalist id="lista-servicos"></datalist>
   <datalist id="lista-clientes"></datalist>
   <ul id="sug-destino" class="sugestoes" role="listbox" hidden></ul>
@@ -737,6 +807,7 @@ button.seg { border: 0; background: transparent; }
 </main>
 <div class="toast" id="toast" role="status" hidden></div>
 <div id="orc-impressao"></div>
+<div id="bol-impressao"></div>
 
 <script>
 'use strict';
@@ -747,7 +818,7 @@ button.seg { border: 0; background: transparent; }
    dados ficam na conta (capability db); aberto como arquivo, no navegador.
    ==================================================================== */
 
-const COLS = ['caminhoes', 'motoristas', 'obras', 'agenda', 'km', 'manutencoes', 'documentos', 'config', 'orcamentos'];
+const COLS = ['caminhoes', 'motoristas', 'obras', 'agenda', 'km', 'manutencoes', 'documentos', 'config', 'orcamentos', 'boletins'];
 const D = {};
 COLS.forEach(c => { D[c] = new Map(); });
 
@@ -759,7 +830,7 @@ const CATEGORIAS_CNH = ['B', 'C', 'D', 'E', 'AC', 'AD', 'AE'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const SEMANA_LONGA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
-const ABAS = ['painel', 'agenda', 'operacao', 'documento', 'manutencao', 'relatorio', 'cadastro', 'orcamentos'];
+const ABAS = ['painel', 'agenda', 'operacao', 'documento', 'manutencao', 'relatorio', 'cadastro', 'orcamentos', 'boletins'];
 const FORM_DA_COL = { caminhoes: 'f-cam', motoristas: 'f-mot', agenda: 'f-ag', km: 'f-km', manutencoes: 'f-man', documentos: 'f-doc', orcamentos: 'f-orc' };
 const VISTA_DO_FORM = { 'f-cam': 'cadastro', 'f-mot': 'cadastro', 'f-ag': 'agenda', 'f-km': 'operacao', 'f-man': 'manutencao', 'f-doc': 'documento', 'f-orc': 'orcamentos' };
 const TIPOS_MANUT = ['Troca de óleo e filtros', 'Revisão preventiva', 'Pneus', 'Freios', 'Suspensão', 'Elétrica', 'Motor', 'Câmbio e embreagem', 'Funilaria e pintura',
@@ -1310,6 +1381,7 @@ function render() {
   else if (UI.aba === 'relatorio') renderRelatorio();
   else if (UI.aba === 'cadastro') renderCadastro();
   else if (UI.aba === 'orcamentos') renderOrcamentos();
+  else if (UI.aba === 'boletins') bolRender();
 }
 function renderEstado() {
   const el = $('#estado');
@@ -1860,6 +1932,179 @@ document.addEventListener('click', e => {
 });
 // o campo não perde o foco no "Pôr no valor": o change dele redesenharia o botão antes do clique
 document.addEventListener('mousedown', e => { if (e.target.closest('[data-acao="orc-usar-valor"]')) e.preventDefault(); });
+/* ====================================================================
+   BOLETINS DE MEDIÇÃO: as operações do cliente no período, com o total, para o cliente conferir e assinar.
+   O boletim copia as linhas: é o documento que o cliente assina. Rascunho recalcula; enviado e assinado não
+   mudam (o servidor também não deixa: portal.js). Assina na tela ou pelo Portal do cliente (rota do servidor).
+   ==================================================================== */
+const BOL_SIT = { rascunho: 'Rascunho', enviado: 'Enviado, esperando assinatura', assinado: 'Assinado', cancelado: 'Cancelado' };
+const BOL_PILL = { rascunho: '', enviado: 'info', assinado: 'ok', cancelado: 'bad' };
+const BOL_IMAGEM_MAX = 200 * 1024; // a assinatura: PNG em data URL, até 200 KB
+let bolAberto = '';
+const bolChave = s => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); // o mesmo nome do cliente que o Portal usa
+const bolR2 = n => Math.round(n * 100) / 100;
+const bolPill = b => `<span class="pill ${BOL_PILL[b.situacao] || ''}">${esc(BOL_SIT[b.situacao] || '')}</span>`;
+const bolNum = (n, f) => (n == null ? '—' : f(n));
+function bolQuando(em) { const d = new Date(em); return isNaN(d) ? '' : fmtData(iso(d)) + ' às ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+/* uma linha: a operação que veio de agenda com orçamento segue o orçamento (como o "Valor pelo orçamento" da operação);
+   as outras, o valor da própria operação */
+function bolLinha(k) {
+  const c = cam(k.caminhaoId), h = bolR2(horasDe(k));
+  const ag = k.caminhaoId ? agendaDe(k.caminhaoId, k.data).find(a => D.orcamentos.has(a.orcamentoId)) : null, o = ag && D.orcamentos.get(ag.orcamentoId);
+  return { kmId: k.id, data: k.data, placa: c ? c.placa : '', destinoA: k.destinoA || '', destinoB: k.destinoB || '', horimetroInicial: k.horimetroInicial ?? null, horimetroFinal: k.horimetroFinal ?? null,
+    horas: h, horasCobradas: o && o.valorFixo == null ? horasCobradas(o, h) : null, km: kmDe(k), deslocamento: o ? o.deslocamento || 0 : null, valor: o ? valorOrc(o, h) : centavos(k.valor || 0) };
+}
+/* as operações do cliente no período (pela data da operação) que não estão em outro boletim; o cancelado não conta */
+function bolMontar(cliente, de, ate, menos) {
+  const usadas = new Set(todos('boletins').filter(b => b.id !== menos && b.situacao !== 'cancelado').flatMap(b => (b.linhas || []).map(l => l.kmId)));
+  const ops = todos('km').filter(k => !usadas.has(k.id) && k.data >= de && k.data <= ate && bolChave(clienteDe(k)) === bolChave(cliente))
+    .sort((a, b) => a.data.localeCompare(b.data) || (a.criadoEm || '').localeCompare(b.criadoEm || ''));
+  const linhas = ops.map(bolLinha);
+  return { ops, linhas, total: centavos(soma(linhas, l => l.valor)) };
+}
+// shortcut: dois computadores gerando ao mesmo tempo podem pegar o mesmo número; se acontecer, o número passa a vir do servidor
+function bolNumero() {
+  const pre = 'BM-' + hojeISO().slice(0, 4) + '-';
+  const n = todos('boletins').reduce((m, b) => (String(b.numero || '').startsWith(pre) ? Math.max(m, Number(b.numero.slice(pre.length)) || 0) : m), 0);
+  return pre + String(n + 1).padStart(3, '0');
+}
+function bolTabela(b, cls) {
+  const h = x => nfH.format(x) + ' h';
+  const linhas = (b.linhas || []).map(l => `<tr><td class="d">${esc(fmtData(l.data))}</td><td>${esc(mostraPlaca(l.placa))}</td><td>${esc(rotaDe(l))}</td>
+    <td class="n">${esc(bolNum(l.horimetroInicial, x => nfH.format(x)))}</td><td class="n">${esc(bolNum(l.horimetroFinal, x => nfH.format(x)))}</td><td class="n">${esc(bolNum(l.horas, h))}</td>
+    <td class="n">${esc(bolNum(l.horasCobradas, h))}</td><td class="n">${esc(fKm(l.km))}</td><td class="n">${esc(bolNum(l.deslocamento, fR))}</td><td class="n">${esc(fR(l.valor))}</td></tr>`);
+  return `<table class="${cls}"><thead><tr><th scope="col">Data</th><th scope="col">Placa</th><th scope="col">De onde para onde</th><th scope="col" class="n">Horímetro inicial</th><th scope="col" class="n">Horímetro final</th>
+    <th scope="col" class="n">Horas</th><th scope="col" class="n">Horas cobradas</th><th scope="col" class="n">Km</th><th scope="col" class="n">Deslocamento</th><th scope="col" class="n">Valor</th></tr></thead>
+    <tbody>${linhas.join('')}</tbody><tfoot><tr><td colspan="9">Total</td><td class="n">${esc(fR(b.total))}</td></tr></tfoot></table>`;
+}
+function bolAssHTML(b) {
+  const a = b.assinatura;
+  if (!a) return '';
+  const img = /^data:image\/png;base64,/.test(a.imagem || '') ? `<img class="bol-ass-img" src="${esc(a.imagem)}" alt="Assinatura de ${esc(a.nome)}">` : '';
+  return `<div class="bol-ass">${img}<p>Assinado por ${esc(a.nome)}${a.documento ? ' · ' + esc(a.documento) : ''}, em ${esc(bolQuando(a.em))}, ${a.origem === 'portal' ? 'pelo Portal do cliente' : 'na tela'}.</p></div>`;
+}
+function bolRender() {
+  const lista = todos('boletins').sort((a, b) => String(b.numero || '').localeCompare(String(a.numero || '')));
+  tabela('#t-bol', [['Número'], ['Cliente'], ['Período'], ['Operações', 'n'], ['Total', 'n'], ['Situação'], ['', 'n']], lista.map(b => `<tr>
+    <td class="forte">${esc(b.numero)}</td><td>${esc(b.cliente)}</td><td class="d">${esc(fmtData(b.de))} a ${esc(fmtData(b.ate))}</td>
+    <td class="n">${(b.linhas || []).length}</td><td class="n forte">${esc(fR(b.total))}</td><td>${bolPill(b)}</td>
+    <td class="acoes"><button class="lnk" type="button" data-acao="bol-abrir" data-bol="${esc(b.id)}">Abrir</button></td></tr>`), '', 'Nenhum boletim ainda. Escolha o cliente e o período e use “Gerar boletim”.');
+  const b = D.boletins.get(bolAberto), sit = b && b.situacao;
+  $('#bol-detalhe').hidden = !b;
+  // assinado pelo portal ou cancelado em outro computador com o boletim aberto aqui: o formulário some
+  if (sit !== 'enviado') $('#f-bol-assinar').hidden = true;
+  if (!b || sit === 'cancelado') $('#f-bol-cancelar').hidden = true;
+  if (!b) return;
+  const mudou = sit === 'rascunho' && JSON.stringify(bolMontar(b.cliente, b.de, b.ate, b.id).linhas) !== JSON.stringify(b.linhas);
+  const botao = (acao, txt, principal) => `<button class="btn${principal ? '' : ' ghost'}" type="button" data-acao="bol-${acao}">${txt}</button>`;
+  $('#bol-ver').innerHTML = `<div class="bloco-cab"><div><h2 class="h2">${esc(b.numero)} · ${esc(b.cliente)}</h2>
+      <p class="hint">De ${esc(fmtData(b.de))} a ${esc(fmtData(b.ate))} · ${esc(plural((b.linhas || []).length, 'operação', 'operações'))} · total ${esc(fR(b.total))}</p></div>
+      <div>${bolPill(b)} <button class="lnk" type="button" data-acao="bol-fechar">Fechar</button></div></div>
+    ${mudou ? '<div class="calc"><span class="aviso">As operações mudaram depois que o boletim foi gerado. Use “Recalcular” antes de enviar.</span></div>' : ''}
+    ${sit === 'cancelado' ? `<div class="calc"><span class="aviso">Cancelado${b.motivo ? ': ' + esc(b.motivo) : ''}.</span></div>` : ''}
+    <div class="tabela-box">${bolTabela(b, 'tabela')}</div>${bolAssHTML(b)}
+    <div class="acoes-linha">${botao('imprimir', 'Imprimir')}${sit === 'rascunho' ? botao('recalcular', 'Recalcular') + botao('enviar', 'Marcar como enviado', true) : ''}${sit === 'enviado' ? botao('assinar', 'Assinar na tela', true) : ''}${sit !== 'cancelado' ? botao('cancelar', 'Cancelar boletim') : ''}</div>`;
+}
+/* Imprimir/PDF: como o orçamento; com o espaço da assinatura ou a assinatura feita */
+function bolImprimir(b) {
+  const vazio = '<div class="bol-ass"><div class="bol-linha-ass"></div><p>Assinatura do cliente</p><p>Nome: ______________________________ Documento: ____________________ Data: ____/____/________</p></div>';
+  $('#bol-impressao').innerHTML = `<h1>Boletim de medição ${esc(b.numero)}</h1><p>${esc(emitido())}</p>
+    <table class="bol-cab"><tr><th scope="row">Cliente</th><td>${esc(b.cliente)}</td></tr><tr><th scope="row">Período</th><td>${esc(fmtData(b.de))} a ${esc(fmtData(b.ate))}</td></tr>${b.situacao === 'cancelado' ? `<tr><th scope="row">Cancelado</th><td>${esc(b.motivo || '')}</td></tr>` : ''}</table>
+    ${bolTabela(b, 'bol-linhas')}${b.assinatura ? bolAssHTML(b) : vazio}`;
+  document.body.classList.add('imprimir-bol');
+  setTimeout(() => {
+    try { window.print(); } catch (e) { /* sem impressão aqui */ }
+    setTimeout(() => { document.body.classList.remove('imprimir-bol'); }, 500);
+  }, 60);
+}
+/* o quadro da assinatura: desenha com o dedo, a caneta ou o mouse */
+function bolLimpar() { const cv = $('#bol-quadro'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); delete cv.dataset.feito; }
+{
+  const cv = $('#bol-quadro'), ctx = cv.getContext('2d');
+  let ult = null;
+  const ponto = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  const traco = (a, b) => { ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#000000'; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); };
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); ult = ponto(e); traco(ult, ult); cv.dataset.feito = '1'; });
+  cv.addEventListener('pointermove', e => { if (!ult) return; const p = ponto(e); traco(ult, p); ult = p; });
+  for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { ult = null; });
+}
+function bolFechaForms() {
+  for (const f of [$('#f-bol-assinar'), $('#f-bol-cancelar')]) { f.hidden = true; f.reset(); msgForm(f, ''); }
+  bolLimpar();
+}
+async function bolGravar(b, extra, aviso) {
+  try { await gravar('boletins', Object.assign({}, b, extra, { alteradoEm: new Date().toISOString() })); toast(aviso); }
+  catch (e) { toast((e && e.message) || msgErro(e), true); }
+}
+/* os três formulários: gerar, assinar na tela e cancelar (o submit vem de ligarEventos) */
+async function bolForm(f) {
+  if (f.dataset.salvando) return;
+  if (UI.somenteLeitura) { msgForm(f, msgErro({ code: 'invalid_argument' }), 'erro'); return; }
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const o = lerForm(f), b = D.boletins.get(bolAberto), agora = new Date().toISOString();
+  let reg = null, aviso = '';
+  if (f.id === 'f-bol') {
+    if (!o.cliente) return marcarErro(f, 'cliente', 'Escreva o cliente.');
+    if (!o.de) return marcarErro(f, 'de', 'Escolha a data “De”.');
+    if (!o.ate) return marcarErro(f, 'ate', 'Escolha a data “Até”.');
+    if (o.ate < o.de) return marcarErro(f, 'ate', 'A data “Até” é antes da data “De”.');
+    const m = bolMontar(o.cliente, o.de, o.ate);
+    if (!m.linhas.length) return marcarErro(f, 'cliente', 'Nenhuma operação desse cliente nesse período que ainda não esteja em outro boletim.');
+    reg = { id: novoId('bol'), numero: bolNumero(), cliente: clienteDe(m.ops[0]), de: o.de, ate: o.ate, situacao: 'rascunho', linhas: m.linhas, total: m.total, criadoEm: agora };
+    aviso = `Boletim ${reg.numero} gerado: ${plural(m.linhas.length, 'operação', 'operações')}, ${fR(m.total)}.`;
+  } else if (!b) return;
+  else if (f.id === 'f-bol-cancelar') {
+    if (!o.motivo) return marcarErro(f, 'motivo', 'Escreva o motivo do cancelamento.');
+    reg = Object.assign({}, b, { situacao: 'cancelado', motivo: o.motivo, canceladoEm: agora });
+    aviso = `Boletim ${b.numero} cancelado.`;
+  } else {
+    if (b.situacao !== 'enviado') return msgForm(f, 'Esse boletim não está esperando assinatura.', 'erro');
+    if (!$('#bol-quadro').dataset.feito) return msgForm(f, 'Faça a assinatura no quadro.', 'erro');
+    if (!o.nome) return marcarErro(f, 'nome', 'Escreva o nome de quem assina.');
+    if (!o.documento) return marcarErro(f, 'documento', 'Escreva o documento de quem assina (CPF ou RG).');
+    const imagem = $('#bol-quadro').toDataURL('image/png');
+    if (imagem.length > BOL_IMAGEM_MAX) return msgForm(f, 'A assinatura ficou grande demais. Limpe o quadro e assine de novo.', 'erro');
+    reg = Object.assign({}, b, { situacao: 'assinado', assinatura: { imagem, nome: o.nome, documento: o.documento, em: agora, origem: 'presencial' } });
+    aviso = `Boletim ${b.numero} assinado.`;
+  }
+  reg.alteradoEm = agora;
+  f.dataset.salvando = '1';
+  renderEstado();
+  try {
+    await gravar('boletins', reg);
+    if (f.id === 'f-bol') { f.elements.cliente.value = ''; msgForm(f, ''); bolAberto = reg.id; } else bolFechaForms();
+    toast(aviso);
+  } catch (e) { msgForm(f, (e && e.message) || msgErro(e), 'erro'); }
+  finally { delete f.dataset.salvando; render(); }
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-acao^="bol-"]');
+  if (!el) return;
+  const acao = el.dataset.acao.slice(4), b = D.boletins.get(bolAberto);
+  if (acao === 'abrir' || acao === 'fechar') {
+    bolAberto = acao === 'abrir' ? el.dataset.bol : '';
+    bolFechaForms();
+    render();
+    if (bolAberto) $('#bol-detalhe').scrollIntoView({ block: 'start' });
+  } else if (acao === 'limpar') bolLimpar();
+  else if (acao === 'voltar') bolFechaForms();
+  else if (!b) return;
+  else if (acao === 'imprimir') bolImprimir(b);
+  else if (acao === 'recalcular') {
+    const m = bolMontar(b.cliente, b.de, b.ate, b.id);
+    if (!m.linhas.length) toast('Nenhuma operação desse cliente no período que ainda não esteja em outro boletim. Se o boletim não serve mais, cancele.', true);
+    else bolGravar(b, { linhas: m.linhas, total: m.total }, `Boletim ${b.numero} recalculado: ${plural(m.linhas.length, 'operação', 'operações')}, ${fR(m.total)}.`);
+  } else if (acao === 'enviar') bolGravar(b, { situacao: 'enviado', enviadoEm: new Date().toISOString() }, `Boletim ${b.numero} enviado: agora não muda mais. O cliente assina pelo Portal do cliente ou aqui, na tela.`);
+  else if (acao === 'assinar' || acao === 'cancelar') {
+    bolFechaForms();
+    const f = $(acao === 'assinar' ? '#f-bol-assinar' : '#f-bol-cancelar');
+    f.hidden = false;
+    f.scrollIntoView({ block: 'center' });
+    $('input', f).focus({ preventScroll: true });
+  }
+});
+$('#bol-de').value = hojeISO().slice(0, 8) + '01';
+$('#bol-ate').value = hojeISO();
 /* ====================================================================
    Gráficos (SVG desenhado aqui, sem biblioteca; os mesmos do DECONTO)
    ==================================================================== */
@@ -3012,6 +3257,7 @@ function ligarEventos() {
     e.preventDefault();
     if (f.id === 'f-usuario') { criarUsuario(f); return; }
     if (f.id === 'f-senha') { trocarSenha(f); return; }
+    if (f.id.startsWith('f-bol')) { bolForm(f); return; }
     salvarForm(f);
   });
 }

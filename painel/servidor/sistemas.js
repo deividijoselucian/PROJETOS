@@ -16,7 +16,7 @@ module.exports = [
     descricao: 'Caminhões munck: agenda de operação, operações, documentos, manutenção e relatório.',
     pagina: 'operacao.html', arquivos: false, extras: [], cor: '#5B3FD6',
     // obras: só para mostrar os registros antigos (não se cria mais obra)
-    cols: ['caminhoes', 'motoristas', 'obras', 'agenda', 'km', 'manutencoes', 'documentos', 'config', 'orcamentos'],
+    cols: ['caminhoes', 'motoristas', 'obras', 'agenda', 'km', 'manutencoes', 'documentos', 'config', 'orcamentos', 'boletins'],
   },
   {
     id: 'rh', numero: 3, nome: 'RH', pronto: true,

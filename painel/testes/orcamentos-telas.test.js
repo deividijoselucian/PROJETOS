@@ -87,8 +87,8 @@ teste('aba Orçamentos no fim: novo orçamento com cliente da lista e cidade sug
   await gravar(ctx, 'caminhoes', { id: 'cam-or1', placa: 'ORC1A11', apelido: 'Munck Orçamento', situacao: 'ativo' });
   await gravar(ctx, 'agenda', { id: 'ag-or0', data: dia(-20), caminhaoId: 'cam-or1', cliente: 'Cliente Exemplo', situacao: 'feito' });
   const p = await abrir(ctx, '/operacao/#orcamentos');
-  const abas = await p.$$eval('.abas .aba', l => l.map(a => [a.dataset.aba, a.textContent.trim()]));
-  assert.deepStrictEqual(abas[abas.length - 1], ['orcamentos', 'Orçamentos'], 'a aba nova é a última');
+  // pelo data-aba, não pela posição: depois dela vieram outras abas (Boletins)
+  assert.strictEqual((await p.textContent('.abas .aba[data-aba="orcamentos"]')).trim(), 'Orçamentos', 'a aba Orçamentos');
   await esperarTexto(p, '#t-orc', 'Nenhum orçamento');
   await p.click('[data-acao="abrir-form"][data-form="f-orc"]');
   assert.strictEqual(await p.getAttribute('#orc-cliente', 'list'), 'lista-clientes', 'a mesma lista de clientes');
