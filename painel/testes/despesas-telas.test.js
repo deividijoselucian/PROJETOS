@@ -204,7 +204,7 @@ teste('Financeiro: aba Despesas no fim, com a foto; aprovar vira conta a pagar, 
   const p = await abrir(adm, '/financeiro/');
   await esperarServidor(p);
   const abas = await p.$$eval('nav.abas a', l => l.map(a => a.textContent.replace(/\s+/g, ' ').trim()));
-  assert.ok(abas.some(a => /^Despesas/.test(a)), 'tem a aba Despesas: ' + abas.join(', '));
+  assert.ok(abas.some(a => /^Despesas/.test(a)), 'tem a aba Despesas: ' + abas.join(', ')); // a posição muda quando entra aba nova (lição do lote 3)
   await esperarTexto(p, '#cont-despesas', '4');
   assert.ok(!(await p.isVisible('#aba-despesas')), 'começa nas contas');
   await p.click('nav.abas a[data-aba="despesas"]');
