@@ -47,6 +47,11 @@ function fechar(c, hoje) {
   return c;
 }
 
+// contas recorrentes (aba Recorrentes): meses no formato AAAA-MM
+LINK['financeiro:recorrentes'] = '/financeiro/#recorrentes';
+const recorMesOk = s => typeof s === 'string' && /^20\d{2}-(0[1-9]|1[0-2])$/.test(s);
+const recorMes = (mes, n) => { const [a, m] = mes.split('-').map(Number); return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7); };
+
 function calcularFinanceiro(dados, hoje) {
   const fin = dados.financeiro || {}, fr = dados.frota || {}, op = dados.operacao || {}, est = dados.estoque || {};
   const cams = lista(fr.caminhoes), semis = lista(fr.semirreboques);
@@ -148,6 +153,26 @@ function calcularFinanceiro(dados, hoje) {
     if (d.situacao !== 'aprovada' || valor == null) continue;
     auto('financeiro', 'despesas', d, { tipo: 'pagar', valor, descricao: ['Despesa de viagem', TIPOS_DESPESA[d.tipo] || texto(d.tipo)].filter(Boolean).join(' · '),
       empresa: SEM_EMPRESA, categoria: 'Despesas de viagem', pessoa: texto(d.funcionario), vencimento: fimDoMes(d.data), situacao: 'aberta' });
+  }
+  // conta recorrente: uma conta por mês, do início até o mês que vem (ou até o fim ou a última parcela, o que vier
+  // antes); dia 31 em mês curto vence no último dia. Paga-se pelo registro "a prazo" de cada mês, que guarda o
+  // valor pago: mudar o valor só muda os meses não pagos, e o mês pago fica mesmo fora do período
+  for (const r of lista(fin.recorrentes).filter(temId)) {
+    const valor = positivo(r.valor), dia = numero(r.dia), n = numero(r.parcelas), prefixo = `financeiro:recorrentes:${r.id}:`;
+    if (!['pagar', 'receber'].includes(r.tipo) || valor == null || !Number.isInteger(dia) || dia < 1 || dia > 31 || !recorMesOk(r.inicio)) continue;
+    let ate = recorMes(hoje.slice(0, 7), 1);
+    if (recorMesOk(r.fim) && r.fim < ate) ate = r.fim;
+    if (Number.isInteger(n) && n > 0 && recorMes(r.inicio, n - 1) < ate) ate = recorMes(r.inicio, n - 1);
+    const meses = new Map(); // mês → parcela (0: mês pago fora do período)
+    for (let i = 0, m = r.inicio; m <= ate; m = recorMes(r.inicio, ++i)) meses.set(m, i + 1);
+    for (const [k, s] of aPrazo) { const mes = k.slice(prefixo.length); if (k.startsWith(prefixo) && s.situacao === 'paga' && recorMesOk(mes) && !meses.has(mes)) meses.set(mes, 0); }
+    for (const [mes, parcela] of meses) {
+      const sobre = aPrazo.get(prefixo + mes), paga = !!sobre && sobre.situacao === 'paga';
+      const venc = mes + '-' + String(Math.min(dia, Number(fimDoMes(mes + '-01').slice(8)))).padStart(2, '0');
+      auto('financeiro', 'recorrentes', { id: r.id + ':' + mes }, Object.assign({ tipo: r.tipo, valor: (paga && positivo(sobre.valorPago)) || valor, descricao: texto(r.descricao),
+        empresa: texto(r.empresa) || SEM_EMPRESA, categoria: texto(r.categoria), pessoa: texto(r.pessoa), vencimento: paga && dataOk(sobre.vencimento) ? sobre.vencimento : venc,
+        situacao: paga ? 'paga' : 'aberta', pagoEm: paga ? sobre.pagoEm : '', valorPago: paga ? sobre.valorPago : null }, n > 1 && parcela ? { parcela, parcelas: n } : {}));
+    }
   }
 
   // receita do DECONTO: dia com valor faturado vira conta a receber, como a operação do Controle;
