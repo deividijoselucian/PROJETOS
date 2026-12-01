@@ -322,7 +322,7 @@ ${BARRA_PONTO}
     <p class="hint" id="ultimo"></p>
     <section class="bloco" id="aviso" hidden>
       <h2>Aviso de privacidade</h2>
-      <p>Ao registrar o ponto, este celular manda para o RH da Deconto uma foto sua e o local daquele momento. No checklist do caminhão, manda para o escritório (DECONTO) as fotos dos itens Não OK e o local daquele momento.${estado.controlaJornada ? ' Como você controla a jornada, cada toque na situação (Dirigindo, Espera e as outras) manda para o RH o local daquele momento, sem foto.' : ''} Nada é enviado fora disso, e a Deconto usa só para conferir o ponto e o checklist (LGPD).</p>
+      <p>Ao registrar o ponto, este celular manda para o RH da Deconto uma foto sua e o local daquele momento. No checklist do caminhão, manda para o escritório (DECONTO) as fotos dos itens Não OK e o local daquele momento.${estado.controlaJornada ? ' Como você controla a jornada, cada toque na situação (Dirigindo, Espera e as outras) manda para o RH o local daquele momento, sem foto.' : ''} Na despesa de viagem, manda para o escritório (Financeiro) a foto do recibo e, se estiver liberado, o local daquele momento. Nada é enviado fora disso, e a Deconto usa só para conferir o ponto, o checklist e as despesas (LGPD).</p>
       <div><button class="btn" type="button" id="entendi">Entendi</button></div>
     </section>
     <button class="btn bater entrada" type="button" id="bater" hidden>Registrar entrada</button>
@@ -348,6 +348,7 @@ ${BARRA_PONTO}
     </section>
     <p class="hint">Ao tocar no botão, a câmera da frente abre para a foto e o celular pega o local na hora.</p>
     <div><a class="btn sec" href="/ponto/checklist" id="ir-checklist">Checklist do caminhão</a></div>
+    <div><a class="btn sec" href="/ponto/despesa" id="ir-despesa">Despesa de viagem</a></div>
   </div>
   <div><button class="btn sec" type="button" id="sair">Sair deste celular</button></div>
 </main>
@@ -820,4 +821,119 @@ carregar();
 `;
 }
 
-module.exports = { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, paginaChecklist, MANIFEST_PONTO, SW_PONTO, paginaCliente };
+/* Despesa de viagem (/ponto/despesa): tipo, valor, a foto do recibo (câmera de trás, ao vivo, como no checklist)
+   e a observação. O local vai se estiver liberado; sem ele a despesa vai do mesmo jeito. O id do envio é
+   sorteado aqui: mandar de novo (resposta perdida) não repete a despesa. */
+function paginaDespesa(estado) {
+  const dados = JSON.stringify(estado).replace(/</g, '\\u003c');
+  return cabecaPonto('Ponto Deconto · Despesa') + `<body>
+${BARRA_PONTO}
+<main class="wrap ponto-wrap">
+  <div><p class="hint"><a href="/ponto/">← Voltar ao ponto</a></p><h1 class="h1">Despesa de viagem</h1>
+    <p class="hint">Pedágio, refeição, borracharia, hospedagem: mande o valor com a foto do recibo, e o escritório confere para o reembolso. Ao enviar, o celular manda também o local daquele momento, se estiver liberado.</p></div>
+  <form class="bloco" id="f-dp" novalidate>
+    <label>Tipo <select id="dp-tipo"><option value="">Escolha o tipo</option></select></label>
+    <label>Valor (R$) <input id="dp-valor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 12,50"></label>
+    <div class="botoes"><button class="btn sec" type="button" id="dp-foto">Tirar foto do recibo</button><img class="ck-mini" id="dp-mini" alt="Foto do recibo" hidden></div>
+    <label>Observação <textarea id="dp-obs" rows="2" maxlength="500" placeholder="Ex.: praça do pedágio, nome do restaurante"></textarea></label>
+    <button class="btn" id="dp-enviar" type="submit">Enviar a despesa</button>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+  </form>
+  <section class="bloco camera traseira" id="camera" hidden aria-label="Câmera">
+    <video id="video" autoplay playsinline muted></video>
+    <div class="botoes"><button class="btn" type="button" id="tirar" disabled>Tirar foto</button><button class="btn sec" type="button" id="cancelar">Cancelar</button></div>
+  </section>
+  <section class="bloco comprovante" id="comprovante" hidden aria-live="polite">
+    <strong id="comp-tipo"></strong>
+    <p id="comp-det"></p>
+    <div class="botoes"><a class="btn" href="/ponto/">Voltar ao ponto</a><a class="btn sec" href="/ponto/despesa">Outra despesa</a></div>
+  </section>
+</main>
+<script>
+var D = ${dados};
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var dataBR = function (s) { return s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4); };
+var ID = 'dp-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), function (b) { return (b % 36).toString(36); }).join('');
+var foto = ''; // a foto do recibo em base64
+${JS_CAMERA}
+function msg(t, erro) { $('msg').textContent = t; $('msg').className = 'msg' + (erro ? ' erro' : ''); }
+// "12,50", "1.234,56" ou "12.5"
+function lerValor(t) {
+  var s = String(t).trim().replace(/\\s|R\\$/g, '');
+  if (s.indexOf(',') >= 0) s = s.replace(/\\./g, '').replace(',', '.');
+  else if (/^\\d{1,3}(\\.\\d{3})+$/.test(s)) s = s.replace(/\\./g, '');
+  var n = Number(s);
+  return s && isFinite(n) ? n : NaN;
+}
+$('dp-tipo').innerHTML += Object.keys(D.tipos).map(function (k) { return '<option value="' + esc(k) + '">' + esc(D.tipos[k]) + '</option>'; }).join('');
+// a foto: sempre ao vivo, da câmera de trás; não há como escolher uma da galeria
+var fluxo = null;
+function fecharCamera() {
+  if (fluxo) fluxo.getTracks().forEach(function (t) { t.stop(); });
+  fluxo = null;
+  $('video').srcObject = null;
+  $('camera').hidden = true;
+}
+$('dp-foto').addEventListener('click', async function () {
+  msg('');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { msg('Este navegador não abre a câmera. Use o Chrome (Android) ou o Safari (iPhone).', true); return; }
+  fecharCamera();
+  $('dp-foto').disabled = true;
+  try { fluxo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false }); }
+  catch (er) {
+    msg(er && (er.name === 'NotAllowedError' || er.name === 'SecurityError')
+      ? 'Sem a câmera não dá para tirar a foto do recibo: a câmera não foi liberada para o app do ponto.' + comoLiberar('Câmera', 'Câmera')
+      : 'Não consegui abrir a câmera deste celular. Feche outros apps que usam a câmera e tente de novo.', true);
+    return;
+  } finally { $('dp-foto').disabled = false; }
+  $('tirar').disabled = true;
+  $('video').srcObject = fluxo;
+  $('camera').hidden = false;
+  $('camera').scrollIntoView({ block: 'center' });
+});
+$('video').addEventListener('loadeddata', function () { $('tirar').disabled = false; });
+$('cancelar').addEventListener('click', fecharCamera);
+$('tirar').addEventListener('click', function () {
+  var url = quadro($('video')).toDataURL('image/jpeg', 0.8);
+  fecharCamera();
+  if (url.length < 30) return;
+  foto = url.split(',')[1];
+  $('dp-mini').src = url; $('dp-mini').hidden = false;
+  $('dp-foto').textContent = 'Tirar outra foto';
+});
+$('f-dp').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  var tipo = $('dp-tipo').value, valor = lerValor($('dp-valor').value), obs = $('dp-obs').value.trim();
+  if (!tipo) { msg('Escolha o tipo da despesa.', true); $('dp-tipo').focus(); return; }
+  if (!(valor > 0)) { msg('Escreva o valor (ex.: 12,50).', true); $('dp-valor').focus(); return; }
+  if (!foto) { msg('Tire a foto do recibo.', true); $('dp-foto').focus(); return; }
+  if (tipo === 'outro' && !obs) { msg('No tipo "Outro", escreva na observação o que foi a despesa.', true); $('dp-obs').focus(); return; }
+  $('dp-enviar').disabled = true;
+  var r, d;
+  try {
+    msg('Pegando o local…');
+    var pos = null;
+    try { pos = await local(); } catch (er) { pos = null; } // sem o local a despesa vai do mesmo jeito
+    msg('Enviando…');
+    try {
+      r = await fetch('/ponto/despesa', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: ID, tipo: tipo, valor: valor, foto: foto, obs: obs, lat: pos ? pos.coords.latitude : null, lon: pos ? pos.coords.longitude : null, precisao: pos ? Math.round(pos.coords.accuracy || 0) : null }) });
+      d = await r.json().catch(function () { return {}; });
+    } catch (er) { msg('Não deu para confirmar se a despesa chegou (sem internet?). Toque em Enviar de novo: ela não fica repetida.', true); return; }
+  } finally { $('dp-enviar').disabled = false; }
+  if (r.status === 401 || r.status === 403) { location.replace('/ponto/'); return; } // saiu deste celular ou tem de trocar a senha
+  if (!r.ok) { msg(d.erro || 'A despesa não foi enviada. Tente de novo.', true); return; }
+  $('f-dp').hidden = true;
+  $('comp-tipo').textContent = 'Despesa enviada';
+  $('comp-det').textContent = (D.tipos[d.tipo] || d.tipo) + ' · ' + d.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + ' · ' + dataBR(d.data) + ' às ' + d.hora + ' · o escritório vai conferir.';
+  $('comprovante').hidden = false;
+  window.scrollTo(0, 0);
+});
+</script>
+</body>
+</html>
+`;
+}
+
+module.exports = { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, paginaChecklist, paginaDespesa, MANIFEST_PONTO, SW_PONTO, paginaCliente };

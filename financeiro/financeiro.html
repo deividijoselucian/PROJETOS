@@ -126,6 +126,14 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 .toast.erro { background: var(--bad); color: #FFFFFF; }
 @media (pointer: coarse) { .lnk { min-height: 44px; padding: 10px 8px; } .btn.small, .filtros select, .filtros input { min-height: 44px; } }
 @media (max-width: 560px) { .h1 { font-size: 1.6rem; } .ficha { padding: 14px; } .tabela th, .tabela td { padding: 8px; } }
+/* abas Contas e Despesas (como no RH): a aba Despesas esconde o resto e mostra só a sua seção */
+.abas { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); }
+.abas a { padding: 10px 14px; min-height: 44px; font-weight: 700; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -1px; display: inline-flex; align-items: center; gap: 6px; }
+.abas a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+.abas .cont { font-size: 0.72rem; background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 0 7px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+#tudo[data-aba="despesas"] > :not(:first-child):not(.abas):not(#aba-despesas), #tudo:not([data-aba="despesas"]) > #aba-despesas { display: none !important; }
+#t-despesas .fraco a { color: var(--accent); }
+.recibo img { display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: var(--sunk); }
 </style>
 
 <header class="barra">
@@ -152,6 +160,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 
   <div id="tudo" class="bloco" style="gap:20px" hidden>
   <div class="bloco" style="gap:4px"><h1 class="h1">Financeiro</h1><p class="hint">Contas lançadas aqui e as que entram sozinhas: operações a receber do Controle, manutenções, abastecimentos no posto e compras do Estoque (já pagas na data).</p></div>
+  <nav class="abas" aria-label="Seções"><a href="#contas" data-aba="contas">Contas</a><a href="#despesas" data-aba="despesas">Despesas <span class="cont" id="cont-despesas" hidden></span></a></nav>
 
   <section class="bloco" id="bloco-avisos" hidden>
     <h2 class="h2">Contas vencendo</h2>
@@ -204,6 +213,31 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
   <section class="bloco">
     <div class="bloco-cab"><div><h2 class="h2">Contas do mês</h2><p class="hint" id="contas-resumo"></p></div></div>
     <div class="tabela-box"><table class="tabela" id="t-contas"></table></div>
+  </section>
+
+  <section class="bloco" id="aba-despesas" style="gap:20px">
+    <div class="bloco">
+      <div class="bloco-cab">
+        <div><h2 class="h2">Despesas de viagem</h2><p class="hint">Mandadas pelo app do ponto, com a foto do recibo. Aprovada vira conta a pagar (o reembolso ao funcionário), que vence no fim do mês da despesa. "Para aprovar" mostra as de todos os meses.</p></div>
+        <div class="filtros">
+          <input type="month" id="d-mes" aria-label="Mês">
+          <select id="d-func" aria-label="Funcionário"></select>
+          <select id="d-sit" aria-label="Situação"><option value="">Todas as situações</option><option value="pendente">Para aprovar</option><option value="aprovada">Aprovadas</option><option value="recusada">Recusadas</option></select>
+          <select id="d-tipo" aria-label="Tipo"></select>
+          <button class="btn ghost small" type="button" data-acao="excel-despesas">Baixar no Excel (.xlsx)</button>
+        </div>
+      </div>
+      <form class="ficha baixa" id="f-recusa" novalidate hidden>
+        <h2 class="h2" id="r-titulo">Recusar</h2>
+        <div class="campos"><div class="campo largo"><label for="r-motivo">Motivo da recusa</label><input id="r-motivo" autocomplete="off" placeholder="Ex.: recibo ilegível"><span class="dica">O funcionário não recebe esse valor. Depois de recusada, a despesa não muda mais.</span></div></div>
+        <div class="acoes-linha"><button class="btn" type="submit">Recusar a despesa</button><button class="btn ghost" type="button" data-acao="fechar-recusa">Fechar</button><span class="f-msg" role="status"></span></div>
+      </form>
+      <div class="tabela-box"><table class="tabela" id="t-despesas"></table></div>
+    </div>
+    <div class="bloco">
+      <div><h2 class="h2" id="acerto-titulo">Acerto do mês</h2><p class="hint">Por funcionário, no mês escolhido. A reembolsar: aprovadas que ainda não foram pagas (pague nas Contas).</p></div>
+      <div class="tabela-box"><table class="tabela" id="t-acerto"></table></div>
+    </div>
   </section>
   </div>
 </main>
@@ -304,6 +338,7 @@ async function lerContas() {
   S.contas = (d.contas || []).map(c => Object.assign(c, { descricao: String(c.descricao || '(sem descrição)') }));
   S.empresas = d.empresas || [];
   S.fluxo = d.fluxo;
+  S.despesas = (d.despesas || []).filter(x => x && typeof x.data === 'string');
   S.hoje = d.hoje;
   S.porId = new Map(S.contas.map(c => [c.id, c]));
   if (!UI.mes) { UI.mes = d.fluxo.mes; $('#f-mes').value = UI.mes; }
@@ -416,6 +451,7 @@ function acoesHTML(c) {
     if (ehOperacao(c)) return (c.situacao === 'paga' ? b('desfazer-op', 'Desfazer') : b('pagar', 'Receber')) + link;
     if (c.origem.col === 'multas') return link; // já tem vencimento; paga-se na própria multa
     if (c.origem.col === 'sinistros') return link; // franquia e valor a receber: paga-se e recebe-se no próprio sinistro
+    if (c.origem.col === 'despesas') return (c.situacao === 'aberta' ? b('pagar', 'Pagar') : b('desfazer-reembolso', 'Desfazer o pagamento')) + link; // o reembolso: aberto até ser pago aqui
     if (!c.aPrazo) return b('prazo', 'A prazo') + link;
     return (c.situacao === 'aberta' ? b('pagar', 'Pagar') : '') + b('tirar-prazo', 'Tirar o a prazo') + link;
   }
@@ -449,6 +485,7 @@ function render() {
   renderAvisos();
   renderFluxo();
   renderContas();
+  renderDespesas();
 }
 
 /* ---------- conta lançada ---------- */
@@ -808,8 +845,149 @@ function ligarEventos() {
   });
 }
 
+/* ---------- despesas de viagem (aba Despesas) ----------
+   Mandadas pelo app do ponto (coleção despesas, só o servidor grava) e lidas junto com as contas (api/contas).
+   Aprovar e recusar pela rota própria; a aprovada vira conta a pagar (o reembolso), calculada no servidor. */
+ORIGEM.financeiro = ['do app do ponto', 'Ver a despesa'];
+const TIPOS_DESPESA = { pedagio: 'Pedágio', refeicao: 'Refeição', borracharia: 'Borracharia', hospedagem: 'Hospedagem', outro: 'Outro' };
+const SIT_DESPESA = { pendente: ['Para aprovar', 'warn'], aprovada: ['Aprovada', 'ok'], recusada: ['Recusada', 'bad'] };
+S.despesas = [];
+UI.mesDesp = null; // null: ainda não veio o "hoje" do servidor; '': todos os meses
+UI.recusa = null;
+const nomeTipo = d => TIPOS_DESPESA[d.tipo] || d.tipo || '';
+const reembolsoDe = d => S.porId.get('auto:financeiro:despesas:' + d.id); // a conta a pagar da aprovada
+const doMesDesp = d => !UI.mesDesp || d.data.slice(0, 7) === UI.mesDesp;
+function despesasDaTela() {
+  const f = $('#d-func').value, s = $('#d-sit').value, t = $('#d-tipo').value;
+  // "para aprovar" é uma fila: as de todos os meses
+  return S.despesas.filter(d => (s === 'pendente' || doMesDesp(d)) && (!f || d.funcionario === f) && (!s || d.situacao === s) && (!t || d.tipo === t))
+    .sort((a, b) => (b.data + b.hora).localeCompare(a.data + a.hora));
+}
+function reembolsoTxt(d) {
+  if (d.situacao !== 'aprovada') return '';
+  const c = reembolsoDe(d);
+  return c && c.situacao === 'paga' ? 'Reembolsada em ' + fmtDM(c.pagoEm) : 'A reembolsar';
+}
+// por funcionário, no mês: [quantidade, valor] de cada situação; o reembolso pago e o que falta pagar
+function acertoDoMes() {
+  const por = new Map();
+  for (const d of S.despesas.filter(doMesDesp)) {
+    if (!por.has(d.funcionario)) por.set(d.funcionario, { nome: d.funcionario, aprovada: [0, 0], recusada: [0, 0], pendente: [0, 0], pago: 0, aPagar: 0 });
+    const a = por.get(d.funcionario), x = a[d.situacao];
+    if (!x) continue;
+    x[0]++; x[1] = r2(x[1] + d.valor);
+    if (d.situacao !== 'aprovada') continue;
+    const c = reembolsoDe(d);
+    if (c && c.situacao === 'paga') a.pago = r2(a.pago + c.valorPago); else a.aPagar = r2(a.aPagar + d.valor);
+  }
+  return [...por.values()].sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
+}
+const qtdValor = x => (x[0] ? `${x[0]} · ${fR(x[1])}` : '—');
+function renderDespesas() {
+  if (UI.mesDesp == null && S.hoje) { UI.mesDesp = S.hoje.slice(0, 7); $('#d-mes').value = UI.mesDesp; }
+  const pend = S.despesas.filter(d => d.situacao === 'pendente').length;
+  $('#cont-despesas').textContent = pend;
+  $('#cont-despesas').hidden = !pend;
+  trocarOpcoes($('#d-func'), '<option value="">Todos os funcionários</option>' + unicos(S.despesas.map(d => d.funcionario)).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join(''));
+  trocarOpcoes($('#d-tipo'), '<option value="">Todos os tipos</option>' + Object.entries(TIPOS_DESPESA).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join(''));
+  const lista = despesasDaTela();
+  const cab = '<thead><tr><th>Data</th><th>Funcionário</th><th>Tipo</th><th class="n">Valor</th><th>Recibo</th><th>Situação</th><th class="n"></th></tr></thead>';
+  $('#t-despesas').innerHTML = cab + '<tbody>' + (lista.length ? lista.map(d => {
+    const b = (acao, txt, perigo) => `<button class="lnk${perigo ? ' perigo' : ''}" type="button" data-acao="${acao}" data-despesa="${esc(d.id)}">${txt}</button>`;
+    const mapa = d.lat != null && d.lon != null ? `<a href="https://www.google.com/maps?q=${esc(d.lat)},${esc(d.lon)}" target="_blank" rel="noopener">ver no mapa</a>` : '';
+    const det = [esc(d.obs), mapa].filter(Boolean).join(' · ');
+    const [sit, cls] = SIT_DESPESA[d.situacao] || [d.situacao, ''];
+    const sob = d.situacao === 'recusada' ? d.motivo : reembolsoTxt(d);
+    const quem = d.decididaPor ? `<div class="fraco">${esc(d.decididaPor)} em ${esc(new Date(d.decididaEm).toLocaleDateString('pt-BR'))}</div>` : '';
+    const foto = d.foto && d.foto.id ? `<a class="recibo" href="api/arquivos/${esc(d.foto.id)}" target="_blank" rel="noopener" title="Abrir a foto do recibo"><img src="api/arquivos/${esc(d.foto.id)}" alt="Recibo: ${esc(nomeTipo(d))}" loading="lazy"></a>` : '';
+    return `<tr data-despesa="${esc(d.id)}"><td class="d">${esc(fmtData(d.data))}<div class="fraco">${esc(d.hora)}</div></td>
+      <td><span class="forte">${esc(d.funcionario)}</span>${det ? `<div class="fraco">${det}</div>` : ''}</td><td>${esc(nomeTipo(d))}</td><td class="n forte">${esc(fR(d.valor))}</td><td>${foto}</td>
+      <td><span class="pill ${cls}">${esc(sit)}</span>${sob ? `<div class="fraco">${esc(sob)}</div>` : ''}${quem}</td>
+      <td class="acoes">${d.situacao === 'pendente' ? b('aprovar-despesa', 'Aprovar') + b('recusar-despesa', 'Recusar', true) : ''}</td></tr>`;
+  }).join('') : '<tr><td colspan="7" class="vazio-txt">Nenhuma despesa com esses filtros.</td></tr>') + '</tbody>';
+  const ac = acertoDoMes(), tot = k => ac.reduce((t, a) => [t[0] + a[k][0], r2(t[1] + a[k][1])], [0, 0]), soma = k => r2(ac.reduce((t, a) => t + a[k], 0));
+  $('#acerto-titulo').textContent = 'Acerto ' + (UI.mesDesp ? 'de ' + nomeMes(UI.mesDesp) : 'de todos os meses');
+  const cabA = '<thead><tr><th>Funcionário</th><th class="n">Aprovadas</th><th class="n">Recusadas</th><th class="n">Para aprovar</th><th class="n">Reembolsado</th><th class="n">A reembolsar</th></tr></thead>';
+  $('#t-acerto').innerHTML = cabA + '<tbody>' + (ac.length ? ac.map(a => `<tr><td class="forte">${esc(a.nome)}</td><td class="n">${esc(qtdValor(a.aprovada))}</td><td class="n">${esc(qtdValor(a.recusada))}</td><td class="n">${esc(qtdValor(a.pendente))}</td><td class="n">${esc(fR(a.pago))}</td><td class="n forte">${esc(fR(a.aPagar))}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="vazio-txt">Nenhuma despesa neste mês.</td></tr>') + '</tbody>'
+    + (ac.length ? `<tfoot><tr><td>Total</td><td class="n">${esc(qtdValor(tot('aprovada')))}</td><td class="n">${esc(qtdValor(tot('recusada')))}</td><td class="n">${esc(qtdValor(tot('pendente')))}</td><td class="n">${esc(fR(soma('pago')))}</td><td class="n">${esc(fR(soma('aPagar')))}</td></tr></tfoot>` : '');
+}
+async function decidirDespesa(d, acao, motivo) {
+  await api('POST', `api/despesas/${encodeURIComponent(d.id)}/${acao}`, acao === 'recusar' ? { motivo } : {});
+  pedirContas();
+}
+function abrirRecusa(d) {
+  const f = $('#f-recusa');
+  UI.recusa = d.id;
+  f.hidden = false;
+  $('#r-titulo').textContent = `Recusar: ${nomeTipo(d)} de ${d.funcionario} (${fR(d.valor)})`;
+  $('#r-motivo').value = '';
+  $('#r-motivo').removeAttribute('aria-invalid');
+  msgForm(f, '', '');
+  f.scrollIntoView({ block: 'start' });
+  $('#r-motivo').focus({ preventScroll: true });
+}
+function fecharRecusa() { UI.recusa = null; $('#f-recusa').hidden = true; }
+async function salvarRecusa(f) {
+  if (f.dataset.salvando || !UI.recusa) return;
+  const d = S.despesas.find(x => x.id === UI.recusa), motivo = $('#r-motivo').value.trim();
+  if (!d) { msgForm(f, 'Essa despesa não existe mais.', 'erro'); return; }
+  if (!motivo) return erroCampo(f, '#r-motivo', 'Escreva o motivo da recusa.');
+  f.dataset.salvando = '1';
+  renderEstado();
+  try { await decidirDespesa(d, 'recusar', motivo); toast(`Recusada: ${nomeTipo(d)} de ${d.funcionario}, ${fR(d.valor)}.`); fecharRecusa(); }
+  catch (e) { msgForm(f, msgErro(e), 'erro'); }
+  finally { delete f.dataset.salvando; renderEstado(); }
+}
+function baixarExcelDespesas() {
+  let arq;
+  try {
+    const sub = ['Financeiro Deconto', UI.mesDesp ? nomeMes(UI.mesDesp) : 'todos os meses', 'emitido em ' + fmtData(iso(new Date())) + ' às ' + agoraHM()].join(' · ');
+    const linhas = despesasDaTela().map(d => [{ d: d.data, s: XS.data }, xT(d.hora), xF(d.funcionario), xT(nomeTipo(d)), xR(d.valor), xT((SIT_DESPESA[d.situacao] || [d.situacao])[0]), xT(d.motivo), xT(reembolsoTxt(d)), xT(d.obs), xT(d.lat != null ? d.lat + ', ' + d.lon : ''), xT(d.decididaPor)]);
+    const acerto = acertoDoMes().map(a => [xF(a.nome), xN(a.aprovada[0]), xR(a.aprovada[1]), xN(a.recusada[0]), xR(a.recusada[1]), xN(a.pendente[0]), xR(a.pendente[1]), xR(a.pago), { v: a.aPagar, s: XS.moedaForte }]);
+    arq = montarXlsx([
+      abaSimples('Despesas', 'Despesas de viagem', sub, ['Data', 'Hora', 'Funcionário', 'Tipo', 'Valor', 'Situação', 'Motivo da recusa', 'Reembolso', 'Observação', 'Local (lat, lon)', 'Decidida por'], [12, 8, 24, 14, 13, 13, 28, 20, 30, 22, 14], linhas),
+      abaSimples('Acerto do mês', $('#acerto-titulo').textContent, sub, ['Funcionário', 'Aprovadas', 'Valor aprovado', 'Recusadas', 'Valor recusado', 'Para aprovar', 'Valor para aprovar', 'Reembolsado', 'A reembolsar'], [24, 11, 15, 11, 15, 12, 17, 15, 15], acerto),
+    ]);
+  } catch (e) { toast('Não consegui montar a planilha.', true); return; }
+  const url = URL.createObjectURL(arq), a = document.createElement('a');
+  a.href = url; a.download = 'despesas-' + (UI.mesDesp || 'todos') + '.xlsx'; a.rel = 'noopener';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2000);
+  toast('Planilha salva.');
+}
+// a aba vem do endereço (#despesas): o link "Ver a despesa" das contas e o do Painel abrem direto nela
+function mostrarAba() {
+  UI.aba = location.hash === '#despesas' ? 'despesas' : 'contas';
+  $('#tudo').dataset.aba = UI.aba;
+  $$('.abas a').forEach(a => { if (a.dataset.aba === UI.aba) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+}
+window.addEventListener('hashchange', () => { mostrarAba(); window.scrollTo(0, 0); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-acao]');
+  if (!b) return;
+  const d = S.despesas.find(x => x.id === b.dataset.despesa), c = S.porId.get(b.dataset.id);
+  switch (b.dataset.acao) {
+    case 'aprovar-despesa':
+      if (!d) break;
+      b.disabled = true;
+      decidirDespesa(d, 'aprovar').then(() => toast(`Aprovada: ${nomeTipo(d)} de ${d.funcionario}, ${fR(d.valor)}. Virou conta a pagar.`), er => { b.disabled = false; toast(msgErro(er), true); });
+      break;
+    case 'recusar-despesa': if (d) abrirRecusa(d); break;
+    case 'fechar-recusa': fecharRecusa(); break;
+    case 'excel-despesas': baixarExcelDespesas(); break;
+    case 'desfazer-reembolso': if (c) apagar(c.id).then(() => toast(`${c.descricao}: volta a reembolsar.`), er => toast(msgErro(er), true)); break;
+  }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'd-mes' && (!e.target.value || /^\d{4}-\d{2}$/.test(e.target.value))) { UI.mesDesp = e.target.value; renderDespesas(); }
+  else if (['d-func', 'd-sit', 'd-tipo'].includes(e.target.id)) renderDespesas();
+});
+$('#f-recusa').addEventListener('submit', e => { e.preventDefault(); salvarRecusa(e.target); });
+mostrarAba();
+
 function iniciar() {
-  const formas = '<option value="">—</option>' + FORMAS.map(x => `<option>${esc(x)}</option>`).join('');
+  const formas ='<option value="">—</option>' + FORMAS.map(x => `<option>${esc(x)}</option>`).join('');
   $('#c-forma').innerHTML = formas;
   $('#b-forma').innerHTML = formas;
   ligarEventos();

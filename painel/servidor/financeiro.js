@@ -25,6 +25,10 @@ function maisDias(data, n) { const d = new Date(data + 'T00:00:00Z'); d.setUTCDa
 const SEM_EMPRESA = 'Sem empresa';
 const CATEGORIA_DO_ESTOQUE = { 'Combustível': 'Combustível', EPI: 'Outros', Outros: 'Outros' }; // o resto é peça
 const LINK = { 'operacao:km': '/operacao/#operacao', 'operacao:manutencoes': '/operacao/#manutencao', 'frota:manutencoes': '/frota/#manutencao', 'frota:abastecimentos': '/frota/#abastecer', 'frota:multas': '/frota/#multas', 'frota:sinistros': '/frota/#sinistros', 'estoque:movimentos': '/estoque/' };
+LINK['financeiro:despesas'] = '/financeiro/#despesas';
+// despesas de viagem mandadas pelo app do ponto (o servidor confere o tipo; o nome vai na descrição da conta)
+const TIPOS_DESPESA = { pedagio: 'Pedágio', refeicao: 'Refeição', borracharia: 'Borracharia', hospedagem: 'Hospedagem', outro: 'Outro' };
+const fimDoMes = data => { const [a, m] = data.split('-').map(Number); return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10); };
 
 // situação, data e valor pagos e o prazo (só das abertas): o mesmo para lançadas e automáticas
 function fechar(c, hoje) {
@@ -135,6 +139,14 @@ function calcularFinanceiro(dados, hoje) {
       empresa: SEM_EMPRESA, categoria: CATEGORIA_DO_ESTOQUE[mat.categoria] || 'Peças', pessoa: texto(x.fornecedor), pagoEm: x.data,
     }));
   }
+  // despesa de viagem aprovada: reembolso ao funcionário, aberto até ser pago aqui (o registro "a prazo" com a
+  // origem); vence no fim do mês da despesa, no acerto do mês. O funcionário não tem empresa no RH.
+  for (const d of lista(fin.despesas).filter(valido)) {
+    const valor = positivo(d.valor);
+    if (d.situacao !== 'aprovada' || valor == null) continue;
+    auto('financeiro', 'despesas', d, { tipo: 'pagar', valor, descricao: ['Despesa de viagem', TIPOS_DESPESA[d.tipo] || texto(d.tipo)].filter(Boolean).join(' · '),
+      empresa: SEM_EMPRESA, categoria: 'Despesas de viagem', pessoa: texto(d.funcionario), vencimento: fimDoMes(d.data), situacao: 'aberta' });
+  }
 
   const nomes = new Set([...contas.map(c => c.empresa), ...[...cams, ...semis].map(v => texto(v.empresa)).filter(Boolean)]);
   const empresas = [...nomes].filter(n => n !== SEM_EMPRESA).sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -199,6 +211,6 @@ function operacaoRecebida(reg, corpo, hoje) {
   return { obj };
 }
 
-module.exports = { calcularFinanceiro, fluxoDoMes, avisoPainel, mexeNoFinanceiro, operacaoRecebida };
+module.exports = { calcularFinanceiro, fluxoDoMes, avisoPainel, mexeNoFinanceiro, operacaoRecebida, TIPOS_DESPESA };
 module.exports.PRAZO_RECEBER_DIAS = PRAZO_RECEBER_DIAS; // o Portal do cliente mostra o mesmo vencimento (portal.js)
 module.exports.maisDias = maisDias;

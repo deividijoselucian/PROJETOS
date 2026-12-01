@@ -40,7 +40,8 @@ commit; depois os ramos são juntados. As decisões abaixo são minhas (o dono p
 - Fora: contrato mensal, assinatura do cliente, envio por e-mail.
 
 ## 2. Despesas de viagem pelo app (app do ponto + Financeiro)
-- No app do ponto, quem está com o dia aberto tem o botão **Despesa**: tipo (pedágio, refeição,
+- No app do ponto, qualquer funcionário logado tem o botão **Despesa**, também depois da Saída
+  (um pedágio pode ser pago depois de bater o ponto): tipo (pedágio, refeição,
   borracharia, hospedagem, outro), valor, foto do recibo (obrigatória), observação. Gravada pelo
   servidor com hora e GPS (se houver). Limite por dia, como o checklist.
 - Coleção `despesas` no Financeiro (`soServidor`). Rota própria para o escritório **aprovar** ou

@@ -12,7 +12,7 @@ const path = require('path');
 const crypto = require('crypto');
 const SISTEMAS = require('./sistemas');
 const { criarBanco, criarArquivos, importarCarga, lerJSON, gravarJSON, TIPOS_ARQ, LIMITE_ARQ } = require('./banco');
-const { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, paginaChecklist, MANIFEST_PONTO, SW_PONTO } = require('./paginas');
+const { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, paginaChecklist, paginaDespesa, MANIFEST_PONTO, SW_PONTO } = require('./paginas');
 const backup = require('./backup');
 const checklist = require('./checklist');
 const jornada = require('./jornada');
@@ -340,7 +340,8 @@ async function rotaPonto(req, res, rota, metodo) {
   const ses = sessaoPonto(req);
   if (qual === '' && metodo === 'GET') return html(res, 200, ses ? paginaPonto(Object.assign(estadoPonto(ses.f), { trocar: !!ses.acesso.trocar })) : paginaPontoEntrar());
   if (qual === 'checklist' && metodo === 'GET') return ses && !ses.acesso.trocar && bancos.frota ? html(res, 200, paginaChecklist(checklist.estadoChecklist(dadosChecklist(), ses.f))) : redirecionar(res, '/ponto/');
-  const acao = metodo === 'POST' && ['entrar', 'senha', 'sair', 'registrar', 'checklist', 'marcar', 'epi'].includes(qual) ? qual : null;
+  if (qual === 'despesa' && metodo === 'GET') return ses && !ses.acesso.trocar && bancos.financeiro ? html(res, 200, paginaDespesa({ tipos: TIPOS_DESPESA })) : redirecionar(res, '/ponto/');
+  const acao = metodo === 'POST' && ['entrar', 'senha', 'sair', 'registrar', 'checklist', 'marcar', 'epi', 'despesa'].includes(qual) ? qual : null;
   if (!acao) {
     req.resume();
     // o link pessoal da fase 1 (/ponto/<token>) não vale mais: manda usar o app
@@ -396,6 +397,7 @@ async function rotaPonto(req, res, rota, metodo) {
   if (acao === 'checklist') return enviarChecklist(req, res, ses.f);
   if (acao === 'marcar') return marcarJornada(req, res, ses.f);
   if (acao === 'epi') return confirmarEpi(req, res, ses.f);
+  if (acao === 'despesa') return enviarDespesa(req, res, ses.f);
   const f = ses.f;
   const tipoFoto = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
   const lat = numeroAte(req.headers['x-lat'], 90), lon = numeroAte(req.headers['x-lon'], 180), precisao = numeroAte(req.headers['x-precisao'], 1e7);
@@ -607,6 +609,58 @@ async function acessosClientes(req, res, u, resto, metodo) {
   derrubarClientes(usuario);
   return json(res, 200, { ok: true, usuario, senha, acessos: listaAcessosCliente() });
 }
+/* ---------- Despesa de viagem (app do ponto → Financeiro) ----------
+   Qualquer funcionário logado, também depois da Saída (o pedágio pode ser pago depois do ponto): tipo, valor,
+   foto do recibo (obrigatória, base64 no JSON como no checklist) e observação. O servidor grava em nome dele,
+   com a hora daqui e o local se o celular mandar, na coleção despesas do Financeiro (só o servidor grava).
+   A foto é arquivo do Financeiro. Aprovada vira conta a pagar (financeiro.js). */
+const { TIPOS_DESPESA } = require('./financeiro');
+const LIMITE_DESPESA = 5 * 1024 * 1024; // o corpo inteiro, com a foto (até 3 MB) em base64
+const DESPESAS_POR_DIA = 20; // um dia de estrada tem muitos pedágios; um celular perdido não enche o disco
+const VALOR_MAX_DESPESA = 20000; // pega o "1250" digitado no lugar de "12,50"
+const comprovanteDespesa = d => ({ ok: true, id: d.id, tipo: d.tipo, valor: d.valor, data: d.data, hora: d.hora });
+async function enviarDespesa(req, res, f) {
+  if (!bancos.financeiro) { req.resume(); return json(res, 404, { erro: 'Não encontrado.' }); }
+  const corpo = (await lerJSONCorpo(req, LIMITE_DESPESA).catch(e => { if (e && e.status === 413) return 413; throw e; })) || {};
+  if (corpo === 413) return json(res, 413, { erro: 'A foto do recibo passa de 3 MB. Tire a foto de novo e envie.' });
+  if (!/^dp-[a-z0-9]{10,40}$/.test(String(corpo.id || ''))) return json(res, 400, { erro: 'Envio inválido. Abra a tela de novo.' });
+  const banco = bancos.financeiro, ja = banco.pegar('despesas', corpo.id);
+  // a resposta se perdeu e o celular mandou de novo: o mesmo comprovante, sem gravar outra vez
+  if (ja) return ja.funcionarioId === f.id ? json(res, 200, comprovanteDespesa(ja)) : json(res, 409, { erro: 'Envio inválido. Abra a tela de novo.' });
+  const tipo = String(corpo.tipo || '');
+  if (!Object.hasOwn(TIPOS_DESPESA, tipo)) return json(res, 400, { erro: 'Escolha o tipo da despesa.' });
+  const valor = numeroAte(corpo.valor, VALOR_MAX_DESPESA);
+  if (valor == null || valor < 0.01) return json(res, 400, { erro: `Escreva o valor da despesa (até R$ ${VALOR_MAX_DESPESA.toLocaleString('pt-BR')},00). Mais que isso, fale com o escritório.` });
+  const obs = String(corpo.obs == null ? '' : corpo.obs).trim().slice(0, 500);
+  if (tipo === 'outro' && !obs) return json(res, 400, { erro: 'No tipo "Outro", escreva na observação o que foi a despesa.' });
+  const buf = typeof corpo.foto === 'string' ? Buffer.from(corpo.foto, 'base64') : Buffer.alloc(0);
+  if (!buf.length) return json(res, 400, { erro: 'Tire a foto do recibo: sem ela a despesa não é enviada.' });
+  if (buf.length > LIMITE_FOTO) return json(res, 413, { erro: 'A foto do recibo passa de 3 MB.' });
+  const tipoFoto = Object.keys(FOTO_OK).find(t => FOTO_OK[t](buf));
+  if (!tipoFoto) return json(res, 415, { erro: 'A foto do recibo não é JPG ou PNG.' });
+  // o local é opcional: sem ele (não liberado, sem GPS) a despesa vai do mesmo jeito
+  let lat = numeroAte(corpo.lat, 90), lon = numeroAte(corpo.lon, 180), precisao = numeroAte(corpo.precisao, 1e7);
+  if (lat == null || lon == null) lat = lon = precisao = null;
+  // daqui até aplicar não há await: dois envios iguais ao mesmo tempo não viram dois
+  const agora = new Date(), { data, hora } = noFuso(agora);
+  if (banco.lista('despesas').filter(x => x.funcionarioId === f.id && x.data === data).length >= DESPESAS_POR_DIA) return json(res, 429, { erro: 'Hoje já são muitas despesas pelo celular. Fale com o escritório.' });
+  const foto = arquivosDe.financeiro.guardar(buf, { nome: `despesa-${data}-${tipo}.${tipoFoto === 'image/png' ? 'png' : 'jpg'}`, tipo: tipoFoto });
+  const reg = { id: corpo.id, funcionarioId: f.id, funcionario: f.nome, tipo, valor: Math.round(valor * 100) / 100, obs, foto, data, hora, em: agora.toISOString(),
+    lat, lon, precisao: precisao == null || precisao < 0 ? null : Math.round(precisao), origem: 'celular', situacao: 'pendente' };
+  const op = banco.aplicar({ tipo: 'set', col: 'despesas', obj: reg });
+  if (!op || !(await gravou(banco))) { arquivosDe.financeiro.apagarDeVez(foto.id); return json(res, 500, NAO_GRAVOU); }
+  avisar('financeiro', op);
+  return json(res, 200, comprovanteDespesa(reg));
+}
+/* Aprovar ou recusar (com motivo) no Financeiro: o que o funcionário mandou não muda; vai quem e quando.
+   Decidida, não muda mais. Devolve { obj } ou { status, erro }. */
+function decisaoDespesa(d, acao, corpo, u) {
+  if (!d) return { status: 404, erro: 'Despesa não encontrada.' };
+  const motivo = String((corpo || {}).motivo == null ? '' : corpo.motivo).trim().slice(0, 500);
+  if (acao === 'recusar' && !motivo) return { status: 400, erro: 'Escreva o motivo da recusa.' };
+  if (d.situacao !== 'pendente') return { status: 409, erro: `Essa despesa já foi ${d.situacao}.` };
+  return { obj: Object.assign({}, d, { situacao: acao === 'aprovar' ? 'aprovada' : 'recusada', decididaPor: u.usuario, decididaEm: new Date().toISOString() }, acao === 'recusar' ? { motivo } : {}) };
+}
 
 /* ---------- rotas ---------- */
 async function rotear(req, res) {
@@ -811,6 +865,7 @@ async function rotear(req, res) {
   if (sis.id === 'financeiro' && resto[0] === 'contas' && resto.length === 1 && metodo === 'GET') {
     const r = contasFinanceiro(), mes = url.searchParams.get('mes') || '';
     r.fluxo = fluxoDoMes(r.contas, /^\d{4}-(0[1-9]|1[0-2])$/.test(mes) ? mes : r.hoje.slice(0, 7), url.searchParams.get('empresa') || '');
+    r.despesas = banco.lista('despesas'); // a aba Despesas: a lista e o acerto do mês, junto com as contas (os reembolsos)
     return json(res, 200, r);
   }
   // "Receber" uma operação do Controle: grava pago na própria operação, que avisa o Controle e o Financeiro
@@ -826,6 +881,16 @@ async function rotear(req, res) {
   }
   // Portal do cliente: os acessos, só o admin (Controle de Operação › Cadastro)
   if (sis.id === 'operacao' && resto[0] === 'acessos-clientes') return acessosClientes(req, res, u, resto, metodo);
+  // despesa de viagem: o escritório aprova (vira conta a pagar) ou recusa com o motivo
+  if (sis.id === 'financeiro' && metodo === 'POST' && resto[0] === 'despesas' && (resto[2] === 'aprovar' || resto[2] === 'recusar') && resto.length === 3) {
+    const corpo = await lerJSONCorpo(req, 10000); // antes de ler a despesa: entre ler e gravar não há await
+    const r = decisaoDespesa(banco.pegar('despesas', decodeURIComponent(resto[1])), resto[2], corpo, u);
+    if (r.erro) return json(res, r.status, { erro: r.erro });
+    const op = banco.aplicar({ tipo: 'set', col: 'despesas', obj: r.obj });
+    if (!(await gravou(banco))) return json(res, 500, NAO_GRAVOU);
+    avisar(sis.id, op);
+    return json(res, 200, { ok: true, despesa: r.obj });
+  }
   return json(res, 404, { erro: 'Não encontrado.' });
 }
 

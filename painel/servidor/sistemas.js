@@ -34,7 +34,8 @@ module.exports = [
     descricao: 'Contas a pagar e a receber, com o que já existe nos outros sistemas entrando sozinho, e o fluxo de caixa do mês por empresa.',
     pagina: 'financeiro.html', arquivos: true, extras: [], cor: '#8A5300',
     // as contas automáticas não são guardadas: o servidor calcula (financeiro.js) com o Controle, o DECONTO e o Estoque
-    cols: ['contas'],
+    // despesas: as despesas de viagem mandadas pelo app do ponto; só o servidor grava (aprovar e recusar pela rota própria)
+    cols: ['contas', 'despesas'], soServidor: ['despesas'],
   },
   { id: 'cargas', numero: 5, nome: 'Cargas', pronto: false, descricao: 'Em desenvolvimento.', cor: '#BA2E29', cols: [] },
   { id: 'monitoramento', numero: 6, nome: 'Monitoramento de Frota', pronto: false, descricao: 'Em desenvolvimento.', cor: '#0E7490', cols: [] },
