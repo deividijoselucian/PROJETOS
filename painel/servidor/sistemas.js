@@ -53,4 +53,11 @@ module.exports = [
     // só uma página, só para o admin (mostra faturado e custos); as contas usam os dados do DECONTO e do Controle
     cols: [], soAdmin: true,
   },
+  {
+    id: 'dono', numero: 9, nome: 'Painel do dono', pronto: true,
+    descricao: 'O dia de todos os sistemas numa tela: dinheiro vencido e a vencer, frota, operação e pessoas.',
+    pagina: 'dono.html', arquivos: false, extras: [], cor: '#334155',
+    // só uma página, só para o admin; o resumo é calculado no servidor (dono.js) com os dados dos outros sistemas
+    cols: [], soAdmin: true,
+  },
 ];
