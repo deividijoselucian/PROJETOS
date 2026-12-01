@@ -162,6 +162,7 @@ function mexeNoEstoque(sisId, msg) {
 // Financeiro: as contas automáticas mudam quando o Controle, o DECONTO ou o Estoque gravam (financeiro.js)
 const { calcularFinanceiro, fluxoDoMes, avisoPainel, mexeNoFinanceiro, operacaoRecebida } = require('./financeiro');
 const { diaRecebido } = require('./financeiro'); // receita do DECONTO
+const { donoResumo } = require('./dono'); // Painel do dono
 const contasFinanceiro = () => {
   const de = id => (bancos[id] ? bancos[id].todos() : undefined);
   return calcularFinanceiro({ financeiro: de('financeiro'), frota: de('frota'), operacao: de('operacao'), estoque: de('estoque') }, noFuso(new Date()).data);
@@ -952,6 +953,11 @@ async function rotear(req, res) {
   if (sis.id === 'estoque' && resto[0] === 'saldos' && resto.length === 1 && metodo === 'GET') {
     const de = id => (bancos[id] ? bancos[id].todos() : undefined);
     return json(res, 200, calcularSaldos({ estoque: banco.todos(), frota: de('frota'), operacao: de('operacao') }, new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })));
+  }
+  // Painel do dono (só o admin, pelo soAdmin): o resumo do dia de todos os sistemas, calculado na hora (dono.js)
+  if (sis.id === 'dono' && resto[0] === 'resumo' && resto.length === 1 && metodo === 'GET') {
+    const de = id => (bancos[id] ? bancos[id].todos() : undefined);
+    return json(res, 200, donoResumo({ frota: de('frota'), operacao: de('operacao'), rh: de('rh'), financeiro: de('financeiro'), estoque: de('estoque') }, noFuso(new Date()).data));
   }
   // Financeiro: contas lançadas + automáticas, calculadas na hora, e o fluxo do mês (?mes=AAAA-MM&empresa=)
   if (sis.id === 'financeiro' && resto[0] === 'contas' && resto.length === 1 && metodo === 'GET') {

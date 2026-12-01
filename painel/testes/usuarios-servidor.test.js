@@ -27,6 +27,8 @@ for (const [arq, txt] of [['frota.html', 'DECONTO'], ['operacao.html', 'Controle
   fs.writeFileSync(path.join(DADOS, 'usuarios.json'), JSON.stringify([usuario('admin', 'senhaAdmin1', { admin: true }), usuario('joao', 'senhaJoao1', { admin: false }), usuario('maria', 'senhaMaria1', { admin: false, sistemas: ['frota'] })]));
 }
 const TODOS = ['frota', 'operacao', 'rh', 'financeiro', 'estoque']; // os prontos que não são só do admin
+// os só do admin, na ordem de sistemas.js (relatorios, dono, historico...)
+const SO_ADMIN = require('../servidor/sistemas').filter(s => s.pronto && s.soAdmin).map(s => s.id);
 
 let proc = null;
 const ck = {};
@@ -97,7 +99,7 @@ test('quem não é admin não mexe nos usuários (e sem entrar é 401)', async (
 
 test('quem não tem a lista de sistemas abre todos, como hoje; os só do admin continuam só do admin', async () => {
   const eu = async c => (await (await pedir('GET', '/api/eu', undefined, c)).json()).sistemas;
-  assert.deepStrictEqual(await eu(ck.admin), [...TODOS, 'relatorios']);
+  assert.deepStrictEqual(await eu(ck.admin), [...TODOS, ...SO_ADMIN]);
   assert.deepStrictEqual(await eu(ck.joao), TODOS);
   for (const s of TODOS) {
     assert.strictEqual((await pedir('GET', `/${s}/`, undefined, ck.joao)).status, 200, 'joao abre /' + s + '/');
@@ -253,7 +255,7 @@ test('o último admin não deixa de ser admin nem é desligado', async () => {
   const d = await criar('dani', { admin: true });
   assert.strictEqual(d.usuarios.find(x => x.usuario === 'dani').admin, true);
   let cDani = await logar('dani', d.senha);
-  assert.deepStrictEqual((await (await pedir('GET', '/api/eu', undefined, cDani)).json()).sistemas, [...TODOS, 'relatorios'], 'admin abre todos');
+  assert.deepStrictEqual((await (await pedir('GET', '/api/eu', undefined, cDani)).json()).sistemas, [...TODOS, ...SO_ADMIN], 'admin abre todos');
   assert.strictEqual((await mudar('dani', { ativo: false })).status, 200);
   assert.strictEqual((await mudar('admin', { admin: false })).status, 409, 'o desligado não conta');
   assert.strictEqual((await mudar('dani', { ativo: true })).status, 200);

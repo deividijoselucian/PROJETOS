@@ -1,0 +1,193 @@
+<title>Painel do dono</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+:root {
+  /* Painel do dono: a mesma barra escura e os mesmos cartões dos Relatórios; cinza-azulado do cartão do dono. */
+  --bg: #F1F3F6; --surface: #FFFFFF; --sunk: #E5E9EF; --ink: #151A23; --muted: #535E72; --line: #D3D9E3;
+  --accent: #334155; --accent-hover: #1E293B; --accent-ink: #FFFFFF; --accent-soft: #E2E8F0;
+  --ok: #0B7550; --bad: #BA2E29; --bad-soft: #FBE4E2; --warn: #8A5300;
+  --barra: #171C24; --barra-ink: #F3F5F8; --barra-muted: #A9B2C1; --barra-line: #2C3441; --faixa: #F2C230;
+  --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+  --body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --sombra: 0 1px 2px rgba(21, 26, 35, 0.06), 0 6px 18px rgba(21, 26, 35, 0.05);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1117; --surface: #161B24; --sunk: #1D2430; --ink: #E7EBF2; --muted: #9CA6B8; --line: #2B3443;
+    --accent: #CBD5E1; --accent-hover: #E2E8F0; --accent-ink: #0E1117; --accent-soft: #1E293B;
+    --ok: #4FCB96; --bad: #FF8F87; --bad-soft: #3A1715; --warn: #F1B65C;
+    --barra: #0A0D12; --barra-line: #232A35; --sombra: none; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1117; --surface: #161B24; --sunk: #1D2430; --ink: #E7EBF2; --muted: #9CA6B8; --line: #2B3443;
+  --accent: #CBD5E1; --accent-hover: #E2E8F0; --accent-ink: #0E1117; --accent-soft: #1E293B;
+  --ok: #4FCB96; --bad: #FF8F87; --bad-soft: #3A1715; --warn: #F1B65C;
+  --barra: #0A0D12; --barra-line: #232A35; --sombra: none; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.5; min-height: 100vh; }
+h1, h2, h3, p { margin: 0; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.barra { position: sticky; top: 0; z-index: 5; background: var(--barra); color: var(--barra-ink); border-bottom: 1px solid var(--barra-line); }
+.barra-in, .wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.barra-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-block: 10px; }
+.marca { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.marca svg { width: 34px; height: 34px; flex: none; }
+.marca-nome { font-family: var(--display); font-weight: 700; font-size: 1.35rem; line-height: 1.1; }
+.marca-sub { font-size: 0.8rem; color: var(--barra-muted); line-height: 1.2; }
+.quem { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--barra-muted); margin-left: auto; }
+.quem button, .quem a { font: 600 0.85rem var(--body); color: var(--barra-ink); background: transparent; border: 1px solid var(--barra-line); border-radius: 8px; padding: 5px 10px; min-height: 34px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+.quem button:hover, .quem a:hover { border-color: var(--faixa); }
+@media (max-width: 520px) { .marca-sub, .quem #quem-nome, .quem .longo { display: none; } }
+.wrap { padding-block: 20px 64px; display: flex; flex-direction: column; gap: 24px; }
+.h1 { font-family: var(--display); font-weight: 700; font-size: 1.9rem; line-height: 1.1; }
+.h2 { font-family: var(--display); font-weight: 600; font-size: 1.35rem; line-height: 1.15; }
+.hint { color: var(--muted); font-size: 0.92rem; }
+.bloco { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.bloco-cab { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; justify-content: space-between; }
+.bloco-cab > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; container-type: inline-size; box-shadow: var(--sombra); color: inherit; text-decoration: none; }
+a.kpi:hover { border-color: var(--accent); }
+.kpi-rot { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.kpi-val { font-family: var(--display); font-weight: 700; font-size: 1.8rem; font-size: min(1.8rem, 14cqi); line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kpi-sub { font-size: 0.84rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.kpi.atencao { border-color: var(--bad); background: var(--bad-soft); }
+.kpi.atencao .kpi-val { color: var(--bad); }
+.neg { color: var(--bad); }
+.estado { font-size: 0.84rem; color: var(--muted); }
+.btn { font: 700 0.9rem var(--body); border-radius: 9px; padding: 7px 12px; min-height: 40px; cursor: pointer; border: 1px solid var(--accent); background: transparent; color: var(--accent); display: inline-flex; align-items: center; }
+.btn:hover { background: var(--accent-soft); }
+.btn:disabled { opacity: 0.6; cursor: wait; }
+.erro { background: var(--surface); border: 1px solid var(--bad); color: var(--bad); border-radius: 12px; padding: 14px 16px; font-weight: 600; }
+@media (max-width: 560px) { .h1 { font-size: 1.6rem; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .kpi { padding: 12px; } }
+@media (pointer: coarse) { .btn, .quem button, .quem a { min-height: 44px; } }
+</style>
+
+<header class="barra">
+  <div class="barra-in">
+    <div class="marca">
+      <svg viewBox="0 0 34 34" aria-hidden="true">
+        <rect x="0.5" y="0.5" width="33" height="33" rx="7" fill="#334155"/>
+        <rect x="7" y="8" width="9" height="8" rx="1.5" fill="#FFFFFF"/><rect x="18" y="8" width="9" height="8" rx="1.5" fill="#F2C230"/><rect x="7" y="18" width="9" height="8" rx="1.5" fill="#F2C230"/><rect x="18" y="18" width="9" height="8" rx="1.5" fill="#FFFFFF"/>
+      </svg>
+      <div><div class="marca-nome">Painel do dono</div><div class="marca-sub">O dia de todos os sistemas</div></div>
+    </div>
+    <span class="quem" id="quem" hidden><a href="/" title="Voltar ao Painel Deconto">← Painel<span class="longo">&nbsp;Deconto</span></a><span id="quem-nome"></span><button type="button" data-acao="sair">Sair</button></span>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="bloco" id="sem-painel" hidden>
+    <h1 class="h1">Painel do dono</h1>
+    <p>O Painel do dono funciona dentro do Painel Deconto: os números vêm dos outros sistemas, no servidor.</p>
+  </section>
+  <p class="hint" id="carregando">Carregando os números de todos os sistemas…</p>
+  <p class="erro" id="erro" role="alert" hidden></p>
+
+  <div class="bloco" id="tudo" hidden>
+    <div class="bloco-cab">
+      <div><h1 class="h1">Painel do dono</h1><p class="hint" id="titulo-dia"></p></div>
+      <div class="filtros"><span class="estado" id="estado" role="status"></span><button class="btn" type="button" data-acao="atualizar">Atualizar</button></div>
+    </div>
+    <section class="bloco"><h2 class="h2">Dinheiro</h2><div class="kpis" id="k-dinheiro"></div></section>
+    <section class="bloco"><h2 class="h2">Frota</h2><div class="kpis" id="k-frota"></div></section>
+    <section class="bloco"><h2 class="h2">Operação</h2><div class="kpis" id="k-operacao"></div></section>
+    <section class="bloco"><h2 class="h2">Pessoas</h2><div class="kpis" id="k-pessoas"></div></section>
+  </div>
+</main>
+
+<script>
+'use strict';
+const PAINEL = window.PAINEL || null;
+
+/* ---------- utilidades ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const fR = n => brl.format(n || 0);
+const fN = n => nf0.format(n || 0);
+const plural = (n, um, varios) => fN(n) + ' ' + (n === 1 ? um : varios);
+
+/* ---------- cartões: cada um leva para a aba de onde vem o número ---------- */
+const donoContas = (k, rot) => x => ({ k, rot, href: '/financeiro/#contas', val: fR(x.dinheiro[k].total), sub: plural(x.dinheiro[k].n, 'conta', 'contas'), atencao: k.endsWith('Vencido') && x.dinheiro[k].n > 0 });
+const DONO_CARTOES = {
+  'k-dinheiro': [
+    donoContas('receberVencido', 'A receber vencido'), donoContas('receber7', 'A receber em 7 dias'),
+    donoContas('pagarVencido', 'A pagar vencido'), donoContas('pagar7', 'A pagar em 7 dias'),
+    x => ({ k: 'mes', rot: 'Recebido − pago no mês', href: '/financeiro/#contas', val: fR(x.dinheiro.mes.saldo), neg: x.dinheiro.mes.saldo < 0,
+      sub: `Recebido ${fR(x.dinheiro.mes.recebido)} · pago ${fR(x.dinheiro.mes.pago)}` }),
+  ],
+  'k-frota': [
+    x => ({ k: 'caminhoes', rot: 'Caminhões', href: '/frota/#frota', val: fN(x.frota.rodando) + ' rodando',
+      sub: `${plural(x.frota.parado, 'parado', 'parados')} · ${fN(x.frota.oficina)} na oficina · ${fN(x.frota.fora)} fora da frota` }),
+    x => ({ k: 'osAbertas', rot: 'OS abertas', href: '/frota/#oficina', val: fN(x.frota.osAbertas), sub: 'na oficina, ainda sem fechar' }),
+    x => ({ k: 'docs', rot: 'Documentos vencidos', href: '/frota/#documentos', val: fN(x.frota.docsVencidos), atencao: x.frota.docsVencidos > 0,
+      sub: x.frota.docsVencendo === 1 ? '1 vence em 30 dias' : fN(x.frota.docsVencendo) + ' vencem em 30 dias' }),
+    x => ({ k: 'multasIndicacao', rot: 'Multas para indicar', href: '/frota/#multas', val: fN(x.frota.multasIndicacao), atencao: x.frota.multasIndicacao > 0,
+      sub: 'aguardando indicação do condutor, prazo em até 7 dias ou já passado' }),
+  ],
+  'k-operacao': [
+    x => ({ k: 'agenda', rot: 'Serviços na agenda', href: '/operacao/#agenda', val: fN(x.operacao.agendaHoje) + ' hoje', sub: fN(x.operacao.agendaAmanha) + ' amanhã' }),
+    x => ({ k: 'orcamentosEsperando', rot: 'Orçamentos sem resposta', href: '/operacao/#orcamentos', val: fN(x.operacao.orcamentosEsperando), sub: 'enviados, dentro da validade' }),
+    x => ({ k: 'boletinsSemAssinatura', rot: 'Boletins sem assinatura', href: '/operacao/#boletins', val: fN(x.operacao.boletinsSemAssinatura), sub: 'enviados ao cliente' }),
+  ],
+  'k-pessoas': [
+    x => ({ k: 'entrada', rot: 'Entrada hoje', href: '/rh/#registros', val: `${fN(x.pessoas.entradaHoje)} de ${fN(x.pessoas.ativos)}`, sub: 'funcionários ativos que bateram a Entrada' }),
+    x => ({ k: 'despesasAprovar', rot: 'Despesas para aprovar', href: '/financeiro/#despesas', val: fN(x.pessoas.despesasAprovar), sub: 'mandadas pelo app do ponto' }),
+    x => ({ k: 'feriasVencidas', rot: 'Férias vencidas', href: '/rh/#ferias', val: fN(x.pessoas.feriasVencidas), atencao: x.pessoas.feriasVencidas > 0, sub: 'funcionários com período vencido' }),
+  ],
+};
+function donoRender(x) {
+  const d = new Date(x.hoje + 'T12:00:00');
+  $('#titulo-dia').textContent = 'Hoje, ' + d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '. Toque num cartão para abrir a aba de onde vem o número.';
+  for (const [id, cartoes] of Object.entries(DONO_CARTOES)) {
+    $('#' + id).innerHTML = cartoes.map(f => f(x)).map(c => `<a class="kpi${c.atencao ? ' atencao' : ''}" href="${esc(c.href)}" data-dono="${esc(c.k)}">`
+      + `<span class="kpi-rot">${esc(c.rot)}</span><span class="kpi-val${c.neg ? ' neg' : ''}">${esc(c.val)}</span>${c.sub ? `<span class="kpi-sub">${esc(c.sub)}</span>` : ''}</a>`).join('');
+  }
+}
+
+/* ---------- servidor ---------- */
+async function donoCarregar() {
+  const b = $('[data-acao="atualizar"]');
+  b.disabled = true;
+  $('#estado').textContent = 'Atualizando…';
+  try {
+    const r = await fetch('/dono/api/resumo', { credentials: 'same-origin', cache: 'no-store' });
+    if (r.status === 401) { location.href = '/entrar'; return; }
+    if (r.status === 403) { location.href = '/'; return; }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    donoRender(await r.json());
+    $('#erro').hidden = true;
+    $('#tudo').hidden = false;
+    $('#estado').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  } catch (e) {
+    $('#erro').textContent = 'Não consegui carregar os números. Confira a internet e toque em Atualizar ou recarregue a página.';
+    $('#erro').hidden = false;
+    $('#estado').textContent = '';
+  } finally {
+    $('#carregando').hidden = true;
+    b.disabled = false;
+  }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-acao]');
+  if (!b) return;
+  if (b.dataset.acao === 'sair') fetch('/api/sair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', credentials: 'same-origin' }).catch(() => {}).then(() => { location.href = '/entrar'; });
+  else if (b.dataset.acao === 'atualizar') donoCarregar();
+});
+if (!PAINEL) { $('#carregando').hidden = true; $('#sem-painel').hidden = false; }
+else {
+  $('#quem').hidden = false;
+  $('#quem-nome').textContent = PAINEL.nome || PAINEL.usuario || '';
+  donoCarregar();
+}
+</script>
