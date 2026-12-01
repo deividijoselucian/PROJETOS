@@ -11,6 +11,7 @@ on:
       - "estoque/estoque.html"
       - "relatorios/relatorios.html"
       - "financeiro/financeiro.html"
+      - "historico/historico.html"
   workflow_dispatch:
 
 permissions:
@@ -35,6 +36,7 @@ jobs:
           node --check painel/servidor/checklist.js
           node --check painel/servidor/jornada.js
           node --check painel/servidor/portal.js
+          node --check painel/servidor/historico.js
 
       - name: Testes do servidor
         run: |
@@ -48,6 +50,7 @@ jobs:
           node --test painel/testes/portal-servidor.test.js
           node --test painel/testes/despesas-servidor.test.js
           node --test painel/testes/boletins-servidor.test.js
+          node --test painel/testes/historico-servidor.test.js
 
       - name: Montar o pacote
         run: bash painel/servidor/montar-pacote.sh dist

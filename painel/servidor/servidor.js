@@ -108,6 +108,10 @@ function limparLixeiras() { for (const id in arquivosDe) arquivosDe[id].limparLi
 limparLixeiras();
 setInterval(limparLixeiras, 86400000).unref();
 
+/* ---------- histórico de alterações (historico.js): toda gravação depois da carga inicial ---------- */
+const historico = require('./historico').criarHistorico(DADOS);
+for (const id in bancos) bancos[id].histOuvir(historico.registrar);
+
 if (!usuarios.length) {
   const senha = process.env.PAINEL_SENHA || crypto.randomBytes(9).toString('base64url');
   const admin = { usuario: 'admin', nome: 'Administrador', admin: true, criadoEm: new Date().toISOString() };
@@ -419,7 +423,7 @@ async function rotaPonto(req, res, rota, metodo) {
   if (doCelular.filter(p => p.data === data).length >= PONTOS_POR_DIA) return json(res, 429, { erro: 'Hoje já são muitos registros pelo celular. Fale com o RH.' });
   const foto = arquivosDe.rh.guardar(buf, { nome: `ponto-${data}-${hora.replace(':', 'h')}.${tipoFoto === 'image/png' ? 'png' : 'jpg'}`, tipo: tipoFoto });
   const ponto = { id: idPonto(), funcionarioId: f.id, tipo, data, hora, em: agora.toISOString(), lat, lon, precisao: precisao == null || precisao < 0 ? null : Math.round(precisao), foto, origem: 'celular' };
-  const op = bancos.rh.aplicar({ tipo: 'set', col: 'pontos', obj: ponto });
+  const op = bancos.rh.aplicar({ tipo: 'set', col: 'pontos', obj: ponto }, { quem: 'celular: ' + f.nome, origem: 'ponto' });
   if (!(await gravou(bancos.rh))) { arquivosDe.rh.apagarDeVez(foto.id); return json(res, 500, NAO_GRAVOU); }
   avisar('rh', op);
   return json(res, 200, { ok: true, tipo, data, hora, nome: f.nome, proximo: tipo === 'entrada' ? 'saida' : 'entrada' });
@@ -444,7 +448,7 @@ async function marcarJornada(req, res, f) {
   if (ult && agora - Date.parse(ult.em) < INTERVALO_PONTO) return json(res, 409, { erro: `Você já marcou ${jornada.SITUACOES[ult.situacao]} às ${ult.hora}. Para marcar de novo, espere um minuto.` });
   if (doCelular.filter(m => m.data === data).length >= MARCACOES_POR_DIA) return json(res, 429, { erro: 'Hoje já são muitas marcações pelo celular. Fale com o RH.' });
   const m = { id: idPonto('mc-'), funcionarioId: f.id, situacao, data, hora, em: agora.toISOString(), lat, lon, precisao: precisao == null || precisao < 0 ? null : Math.round(precisao), origem: 'celular' };
-  const op = bancos.rh.aplicar({ tipo: 'set', col: 'marcacoes', obj: m });
+  const op = bancos.rh.aplicar({ tipo: 'set', col: 'marcacoes', obj: m }, { quem: 'celular: ' + f.nome, origem: 'jornada' });
   if (!(await gravou(bancos.rh))) return json(res, 500, NAO_GRAVOU);
   avisar('rh', op);
   return json(res, 200, { ok: true, situacao, data, hora });
@@ -466,7 +470,7 @@ async function confirmarEpi(req, res, f) {
   const agora = new Date(), { data, hora } = noFuso(agora);
   if (minhas.filter(c => agora - Date.parse(c.em) < 86400000).length >= CONFIRMACOES_EPI_POR_DIA) return json(res, 429, { erro: 'Hoje já são muitas confirmações pelo celular. Fale com o RH.' });
   const c = { id: idPonto('ce-'), entregaId: e.id, funcionarioId: f.id, em: agora.toISOString(), lat, lon, precisao: precisao == null || precisao < 0 ? null : Math.round(precisao) };
-  const op = bancos.rh.aplicar({ tipo: 'set', col: 'confirmacoesepi', obj: c });
+  const op = bancos.rh.aplicar({ tipo: 'set', col: 'confirmacoesepi', obj: c }, { quem: 'celular: ' + f.nome, origem: 'epi' });
   if (!(await gravou(bancos.rh))) return json(res, 500, NAO_GRAVOU);
   avisar('rh', op);
   return json(res, 200, { ok: true, entregaId: e.id, data, hora });
@@ -510,7 +514,7 @@ async function enviarChecklist(req, res, f) {
   });
   const reg = Object.assign({ id: lido.id, caminhaoId: cam.id, placa, data, hora, em }, quem, { lat: lido.lat, lon: lido.lon, precisao: lido.precisao, km: lido.km, horimetro: lido.horimetro, modelos: modelos.map(m => m.id), itens, origem: 'celular' });
   const pendencias = itens.filter(x => x.foto).map(x => Object.assign({ id: 'pd-' + crypto.randomBytes(12).toString('hex'), checklistId: reg.id, caminhaoId: cam.id, placa, modelo: x.modelo, itemId: x.id, item: x.texto, comentario: x.comentario, foto: x.foto, data, hora, em }, quem));
-  const ops = bancos.frota.aplicarLote([{ tipo: 'set', col: 'checklists', obj: reg }, ...pendencias.map(p => ({ tipo: 'set', col: 'pendencias', obj: p }))]);
+  const ops = bancos.frota.aplicarLote([{ tipo: 'set', col: 'checklists', obj: reg }, ...pendencias.map(p => ({ tipo: 'set', col: 'pendencias', obj: p }))], { quem: 'celular: ' + f.nome, origem: 'checklist' });
   if (!ops || !(await gravou(bancos.frota))) { fotos.forEach(id => arquivosDe.frota.apagarDeVez(id)); return json(res, 500, NAO_GRAVOU); }
   avisar('frota', { tipo: 'lote', ops });
   return json(res, 200, comprovanteChecklist(reg));
@@ -584,7 +588,8 @@ async function bolAssinar(req, res, id) {
   // daqui até aplicar não há await: duas assinaturas ao mesmo tempo não viram duas
   const r = bolAssinarPortal(bancos.operacao.pegar('boletins', id), a.cliente, corpo || {}, new Date().toISOString(), ipDe(req));
   if (r.erro) return json(res, r.status, { erro: r.erro });
-  const op = bancos.operacao.aplicar({ tipo: 'set', col: 'boletins', obj: r.obj });
+  const usuario = Object.keys(acessosCliente).find(k => acessosCliente[k] === a); // o histórico guarda quem assinou
+  const op = bancos.operacao.aplicar({ tipo: 'set', col: 'boletins', obj: r.obj }, { quem: 'portal: ' + usuario, origem: 'assinatura' });
   if (!op || !(await gravou(bancos.operacao))) return json(res, 500, NAO_GRAVOU);
   avisar('operacao', op);
   return json(res, 200, { ok: true });
@@ -666,7 +671,7 @@ async function enviarDespesa(req, res, f) {
   const foto = arquivosDe.financeiro.guardar(buf, { nome: `despesa-${data}-${tipo}.${tipoFoto === 'image/png' ? 'png' : 'jpg'}`, tipo: tipoFoto });
   const reg = { id: corpo.id, funcionarioId: f.id, funcionario: f.nome, tipo, valor: Math.round(valor * 100) / 100, obs, foto, data, hora, em: agora.toISOString(),
     lat, lon, precisao: precisao == null || precisao < 0 ? null : Math.round(precisao), origem: 'celular', situacao: 'pendente' };
-  const op = banco.aplicar({ tipo: 'set', col: 'despesas', obj: reg });
+  const op = banco.aplicar({ tipo: 'set', col: 'despesas', obj: reg }, { quem: 'celular: ' + f.nome, origem: 'despesa' });
   if (!op || !(await gravou(banco))) { arquivosDe.financeiro.apagarDeVez(foto.id); return json(res, 500, NAO_GRAVOU); }
   avisar('financeiro', op);
   return json(res, 200, comprovanteDespesa(reg));
@@ -780,7 +785,7 @@ async function rotear(req, res) {
   if (sis.id === 'rh' && metodo === 'POST' && (resto[0] === 'pontos' || resto[0] === 'marcacoes') && resto.length === 1) {
     const r = correcaoDoRH(banco, resto[0], await lerJSONCorpo(req, 10000), u);
     if (r.erro) return json(res, r.status, { erro: r.erro });
-    const op = banco.aplicar({ tipo: 'set', col: resto[0], obj: r.registro });
+    const op = banco.aplicar({ tipo: 'set', col: resto[0], obj: r.registro }, { quem: u.usuario, origem: 'correção' });
     if (!(await gravou(banco))) return json(res, 500, NAO_GRAVOU);
     avisar(sis.id, op);
     return json(res, 200, { ok: true, [resto[0] === 'pontos' ? 'ponto' : 'marcacao']: r.registro });
@@ -800,7 +805,7 @@ async function rotear(req, res) {
     if (!obs) return json(res, 400, { erro: 'Escreva o que foi feito (a observação).' });
     if (p.resolvida) return json(res, 409, { erro: 'Essa pendência já foi resolvida.' });
     const novo = Object.assign({}, p, { resolvida: { obs, por: u.usuario, em: new Date().toISOString() } });
-    const op = banco.aplicar({ tipo: 'set', col: 'pendencias', obj: novo });
+    const op = banco.aplicar({ tipo: 'set', col: 'pendencias', obj: novo }, { quem: u.usuario, origem: 'resolver' });
     if (!(await gravou(banco))) return json(res, 500, NAO_GRAVOU);
     avisar(sis.id, op);
     return json(res, 200, { ok: true, pendencia: novo });
@@ -822,7 +827,7 @@ async function rotear(req, res) {
       const obj = await lerJSONCorpo(req, 2e6);
       const travado = bolErro(Object.assign({}, obj, { id }));
       if (travado) return json(res, 409, { erro: travado });
-      const op = banco.aplicar({ tipo: 'set', col, obj: Object.assign({}, obj, { id }) });
+      const op = banco.aplicar({ tipo: 'set', col, obj: Object.assign({}, obj, { id }) }, { quem: u.usuario, origem: 'tela' });
       if (!op) return json(res, 400, { erro: 'Registro inválido.' });
       if (!(await gravou(banco))) return json(res, 500, NAO_GRAVOU);
       avisar(sis.id, op);
@@ -831,7 +836,7 @@ async function rotear(req, res) {
     if (metodo === 'DELETE') {
       const travado = bolErro(null);
       if (travado) return json(res, 409, { erro: travado });
-      const op = banco.aplicar({ tipo: 'del', col, id });
+      const op = banco.aplicar({ tipo: 'del', col, id }, { quem: u.usuario, origem: 'tela' });
       if (!op) return json(res, 400, { erro: 'Registro inválido.' });
       if (!(await gravou(banco))) return json(res, 500, NAO_GRAVOU);
       avisar(sis.id, op);
@@ -843,7 +848,7 @@ async function rotear(req, res) {
     const ops = Array.isArray(corpo.ops) ? corpo.ops : [];
     if (!ops.length || ops.length > 20000) return json(res, 400, { erro: 'Lote inválido.' });
     if (ops.some(o => o && soServidor(o.col))) return json(res, 403, SO_SERVIDOR);
-    const feitas = banco.aplicarLote(ops);
+    const feitas = banco.aplicarLote(ops, { quem: u.usuario, origem: 'lote' });
     if (!feitas) return json(res, 400, { erro: 'Algum registro do lote é inválido. Nada foi gravado.' });
     if (!(await gravou(banco))) return json(res, 500, NAO_GRAVOU);
     avisar(sis.id, { tipo: 'lote', ops: feitas });
@@ -855,6 +860,13 @@ async function rotear(req, res) {
     ouvintes[sis.id].set(res, chaveSessao(s.tok));
     req.on('close', () => ouvintes[sis.id].delete(res));
     return;
+  }
+  // Histórico de alterações (só o admin, pelo soAdmin do sistema): filtros e páginas em historico.js
+  if (sis.id === 'historico' && resto[0] === 'registros' && resto.length === 1 && metodo === 'GET') {
+    const r = await historico.ler(Object.fromEntries(url.searchParams));
+    if (r.erro) return json(res, 400, { erro: r.erro });
+    r.sistemas = prontos.filter(x => x.cols.length).map(x => ({ id: x.id, nome: x.nome, cols: x.cols }));
+    return json(res, 200, r);
   }
   if (resto[0] === 'arquivos') {
     const arquivos = arquivosDe[sis.id];
@@ -899,7 +911,7 @@ async function rotear(req, res) {
     if (!bancos.operacao) return json(res, 404, { erro: 'O Controle de Operação não está neste painel.' });
     const r = operacaoRecebida(bancos.operacao.pegar('km', decodeURIComponent(resto[1])), corpo, noFuso(new Date()).data);
     if (r.erro) return json(res, r.status, { erro: r.erro });
-    const op = bancos.operacao.aplicar({ tipo: 'set', col: 'km', obj: r.obj });
+    const op = bancos.operacao.aplicar({ tipo: 'set', col: 'km', obj: r.obj }, { quem: u.usuario, origem: 'receber' });
     if (!(await gravou(bancos.operacao))) return json(res, 500, NAO_GRAVOU);
     avisar('operacao', op);
     return json(res, 200, { ok: true });
@@ -910,7 +922,7 @@ async function rotear(req, res) {
     if (!bancos.frota) return json(res, 404, { erro: 'O DECONTO não está neste painel.' });
     const r = diaRecebido(bancos.frota.pegar('dias', decodeURIComponent(resto[1])), corpo, noFuso(new Date()).data);
     if (r.erro) return json(res, r.status, { erro: r.erro });
-    const op = bancos.frota.aplicar({ tipo: 'set', col: 'dias', obj: r.obj });
+    const op = bancos.frota.aplicar({ tipo: 'set', col: 'dias', obj: r.obj }, { quem: u.usuario, origem: 'receber' });
     if (!(await gravou(bancos.frota))) return json(res, 500, NAO_GRAVOU);
     avisar('frota', op);
     return json(res, 200, { ok: true });
@@ -922,7 +934,7 @@ async function rotear(req, res) {
     const corpo = await lerJSONCorpo(req, 10000); // antes de ler a despesa: entre ler e gravar não há await
     const r = decisaoDespesa(banco.pegar('despesas', decodeURIComponent(resto[1])), resto[2], corpo, u);
     if (r.erro) return json(res, r.status, { erro: r.erro });
-    const op = banco.aplicar({ tipo: 'set', col: 'despesas', obj: r.obj });
+    const op = banco.aplicar({ tipo: 'set', col: 'despesas', obj: r.obj }, { quem: u.usuario, origem: resto[2] });
     if (!(await gravou(banco))) return json(res, 500, NAO_GRAVOU);
     avisar(sis.id, op);
     return json(res, 200, { ok: true, despesa: r.obj });
@@ -940,6 +952,7 @@ const servidor = http.createServer((req, res) => {
 servidor.listen(PORTA, HOST, () => console.log(`Painel Deconto em http://${HOST}:${PORTA}`));
 function gravarPendentes() {
   for (const id in bancos) if (bancos[id].pendente()) { try { bancos[id].gravarAgora(); } catch (e) { console.error(e.message); } }
+  historico.gravarJa();
 }
 function desligar() {
   gravarPendentes();

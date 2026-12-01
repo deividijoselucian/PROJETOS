@@ -42,6 +42,9 @@ done
 [ -f checklist.js ] || erro "Falta o arquivo checklist.js nesta pasta ($PASTA)."
 [ -f jornada.js ] || erro "Falta o arquivo jornada.js nesta pasta ($PASTA)."
 [ -f portal.js ] || erro "Falta o arquivo portal.js nesta pasta ($PASTA)."
+for f in historico.js publico/historico.html; do
+  [ -f "$f" ] || erro "Falta o arquivo $f nesta pasta ($PASTA)."
+done
 
 # Primeira instalação = ainda não existe o usuário admin.
 PRIMEIRA=0

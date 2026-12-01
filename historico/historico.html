@@ -1,0 +1,219 @@
+<title>Histórico de alterações</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+:root {
+  /* Histórico: a mesma barra escura e as mesmas tabelas dos Relatórios; cinza-azulado do cartão do Histórico. */
+  --bg: #F2F4F7; --surface: #FFFFFF; --sunk: #E6EAF0; --ink: #151A23; --muted: #536070; --line: #D3D9E2;
+  --accent: #475569; --accent-hover: #334155; --accent-ink: #FFFFFF; --accent-soft: #E2E8F0;
+  --ok: #0B7550; --bad: #BA2E29; --warn: #8A5300; --warn-soft: #FBEDD3;
+  --barra: #171C24; --barra-ink: #F3F5F8; --barra-muted: #A9B2C1; --barra-line: #2C3441; --faixa: #F2C230;
+  --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+  --body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F1217; --surface: #171B22; --sunk: #1E232C; --ink: #E8ECF1; --muted: #9AA5B5; --line: #2C333F;
+    --accent: #A9B8CC; --accent-hover: #C7D2E0; --accent-ink: #0F1217; --accent-soft: #263040;
+    --ok: #4FCB96; --bad: #FF8F87; --warn: #F1B65C; --warn-soft: #3A2A0F;
+    --barra: #0A0D12; --barra-line: #232A35; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F1217; --surface: #171B22; --sunk: #1E232C; --ink: #E8ECF1; --muted: #9AA5B5; --line: #2C333F;
+  --accent: #A9B8CC; --accent-hover: #C7D2E0; --accent-ink: #0F1217; --accent-soft: #263040;
+  --ok: #4FCB96; --bad: #FF8F87; --warn: #F1B65C; --warn-soft: #3A2A0F;
+  --barra: #0A0D12; --barra-line: #232A35; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.5; min-height: 100vh; }
+h1, h2, p { margin: 0; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.barra { position: sticky; top: 0; z-index: 5; background: var(--barra); color: var(--barra-ink); border-bottom: 1px solid var(--barra-line); }
+.barra-in, .wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.barra-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-block: 10px; }
+.marca { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.marca svg { width: 34px; height: 34px; flex: none; }
+.marca-nome { font-family: var(--display); font-weight: 700; font-size: 1.35rem; line-height: 1.1; }
+.marca-sub { font-size: 0.8rem; color: var(--barra-muted); line-height: 1.2; }
+.quem { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--barra-muted); margin-left: auto; }
+.quem button, .quem a { font: 600 0.85rem var(--body); color: var(--barra-ink); background: transparent; border: 1px solid var(--barra-line); border-radius: 8px; padding: 5px 10px; min-height: 34px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+.quem button:hover, .quem a:hover { border-color: var(--faixa); }
+@media (max-width: 520px) { .marca-sub, .quem #quem-nome, .quem .longo { display: none; } }
+.wrap { padding-block: 20px 64px; display: flex; flex-direction: column; gap: 20px; }
+.h1 { font-family: var(--display); font-weight: 700; font-size: 1.9rem; line-height: 1.1; }
+.hint { color: var(--muted); font-size: 0.92rem; }
+.bloco { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; min-width: 0; }
+.filtros label { display: flex; flex-direction: column; gap: 2px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; color: var(--muted); min-width: 0; }
+select, input { font: inherit; font-size: 0.92rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-height: 40px; max-width: 100%; }
+select { cursor: pointer; }
+input[type="search"] { width: 12rem; }
+select:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+.tabela-box { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.tabela { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+.tabela th, .tabela td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tabela th { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); background: var(--sunk); white-space: nowrap; }
+.tabela tbody tr:last-child td { border-bottom: 0; }
+.tabela .forte { font-weight: 700; }
+.tabela .fraco { color: var(--muted); font-size: 0.84rem; overflow-wrap: anywhere; }
+.tabela td.quando { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vazio-txt { color: var(--muted); padding: 18px; text-align: center; }
+.acao { display: inline-block; font-size: 0.78rem; font-weight: 700; border-radius: 999px; padding: 1px 9px; border: 1px solid currentColor; white-space: nowrap; }
+.acao.criou { color: var(--ok); }
+.acao.mudou { color: var(--warn); }
+.acao.apagou { color: var(--bad); }
+.campos { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; min-width: 16rem; }
+.campos li { overflow-wrap: anywhere; }
+.campos b { font-weight: 600; color: var(--muted); }
+.campos .antes { color: var(--bad); text-decoration: line-through; }
+.campos .depois { color: var(--ok); }
+.campos li.apagado { color: var(--muted); text-decoration: line-through; }
+.btn { font: 700 0.9rem var(--body); border-radius: 9px; padding: 7px 12px; min-height: 40px; cursor: pointer; border: 1px solid var(--accent); background: transparent; color: var(--accent); display: inline-flex; align-items: center; }
+.btn:hover:not(:disabled) { background: var(--accent-soft); }
+.btn.cheio { background: var(--accent); color: var(--accent-ink); }
+.btn.cheio:hover { background: var(--accent-hover); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.paginas { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: center; }
+.erro { background: var(--surface); border: 1px solid var(--bad); color: var(--bad); border-radius: 12px; padding: 14px 16px; font-weight: 600; }
+@media (max-width: 560px) { .h1 { font-size: 1.6rem; } .tabela th, .tabela td { padding: 8px; } .filtros label { flex: 1 1 40%; } .filtros select, .filtros input { width: 100%; } }
+@media (pointer: coarse) { select, input, .btn, .quem button, .quem a { min-height: 44px; } }
+</style>
+
+<header class="barra">
+  <div class="barra-in">
+    <div class="marca">
+      <svg viewBox="0 0 34 34" aria-hidden="true">
+        <rect x="0.5" y="0.5" width="33" height="33" rx="7" fill="#475569"/>
+        <circle cx="17" cy="17" r="9.5" fill="none" stroke="#FFFFFF" stroke-width="3"/><path d="M17 11.5V17.5L21 20" fill="none" stroke="#F2C230" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div><div class="marca-nome">Histórico</div><div class="marca-sub">Quem mudou o quê nos sistemas</div></div>
+    </div>
+    <span class="quem" id="quem" hidden><a href="/" title="Voltar ao Painel Deconto">← Painel<span class="longo">&nbsp;Deconto</span></a><span id="quem-nome"></span><button type="button" data-acao="sair">Sair</button></span>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="bloco" id="sem-painel" hidden>
+    <h1 class="h1">Histórico de alterações</h1>
+    <p>O Histórico funciona dentro do Painel Deconto: as alterações ficam guardadas no servidor.</p>
+  </section>
+  <p class="erro" id="erro" role="alert" hidden></p>
+
+  <div class="bloco" id="tudo" hidden>
+    <div><h1 class="h1">Histórico de alterações</h1><p class="hint">Tudo o que foi criado, mudado ou apagado nos sistemas: quem fez, quando e o que mudou. Fica guardado 24 meses. Texto muito grande (como foto ou assinatura) aparece cortado.</p></div>
+    <form class="filtros" id="f-filtros">
+      <label>Sistema <select id="f-sistema"><option value="">Todos</option></select></label>
+      <label>Coleção <select id="f-col"><option value="">Todas</option></select></label>
+      <label>Quem <input id="f-quem" type="search" placeholder="usuário ou funcionário"></label>
+      <label>De <input id="f-de" type="date"></label>
+      <label>Até <input id="f-ate" type="date"></label>
+      <label>Registro (id) <input id="f-id" type="search"></label>
+      <button class="btn cheio" type="submit">Buscar</button>
+    </form>
+    <p class="hint" id="resumo" role="status"></p>
+    <div class="tabela-box"><table class="tabela" id="t-hist"><tbody><tr><td class="vazio-txt">Carregando…</td></tr></tbody></table></div>
+    <div class="paginas">
+      <button class="btn" type="button" data-acao="mais-novos" disabled>← Mais novos</button>
+      <span class="hint" id="pag"></span>
+      <button class="btn" type="button" data-acao="mais-antigos" disabled>Mais antigos →</button>
+    </div>
+  </div>
+</main>
+
+<script>
+'use strict';
+const PAINEL = window.PAINEL || null;
+const H = { pagina: 1, paginas: 1, sistemas: [], pedido: 0 };
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const dataBR = d => (d ? d.split('-').reverse().join('/') : '');
+const quando = em => new Date(em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const nomeSistema = id => (H.sistemas.find(s => s.id === id) || {}).nome || id;
+const ACOES = { criou: 'Criou', mudou: 'Mudou', apagou: 'Apagou' };
+function valor(v) {
+  if (v == null || v === '') return '—';
+  if (v === true) return 'sim';
+  if (v === false) return 'não';
+  const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
+  return s.length > 160 ? s.slice(0, 160) + '…' : s;
+}
+const temCampo = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+// só os campos que mudaram: no criou e no apagou, todos (menos o id); no mudou o servidor já mandou só os que mudaram
+function campos(x) {
+  if (x.acao !== 'mudou') {
+    const o = x.acao === 'criou' ? x.depois : x.antes;
+    return Object.keys(o || {}).filter(k => k !== 'id').map(k => `<li data-campo="${esc(k)}"${x.acao === 'apagou' ? ' class="apagado"' : ''}><b>${esc(k)}</b>: ${esc(valor(o[k]))}</li>`).join('');
+  }
+  const ks = [...new Set([...Object.keys(x.antes || {}), ...Object.keys(x.depois || {})])];
+  return ks.map(k => `<li data-campo="${esc(k)}"><b>${esc(k)}</b>: <span class="antes">${esc(temCampo(x.antes, k) ? valor(x.antes[k]) : '—')}</span> → <span class="depois">${esc(temCampo(x.depois, k) ? valor(x.depois[k]) : '—')}</span></li>`).join('');
+}
+function render(r) {
+  H.pagina = r.pagina; H.paginas = r.paginas;
+  $('#resumo').textContent = `${r.total} ${r.total === 1 ? 'alteração' : 'alterações'} de ${dataBR(r.de)} a ${dataBR(r.ate)}.`;
+  $('#pag').textContent = `Página ${r.pagina} de ${r.paginas}`;
+  $('[data-acao="mais-novos"]').disabled = r.pagina <= 1;
+  $('[data-acao="mais-antigos"]').disabled = r.pagina >= r.paginas;
+  const cab = '<thead><tr><th scope="col">Quando</th><th scope="col">Quem</th><th scope="col">Onde</th><th scope="col">O que</th><th scope="col">Campos</th></tr></thead>';
+  if (!r.registros.length) { $('#t-hist').innerHTML = cab + '<tbody><tr><td class="vazio-txt" colspan="5">Nenhuma alteração com esses filtros.</td></tr></tbody>'; return; }
+  $('#t-hist').innerHTML = cab + '<tbody>' + r.registros.map(x => `<tr data-id="${esc(x.id)}" data-tipo="${esc(x.acao)}">`
+    + `<td class="quando">${esc(quando(x.em))}</td>`
+    + `<td data-c="quem"><span class="forte">${esc(x.quem)}</span>${x.origem ? `<div class="fraco">${esc(x.origem)}</div>` : ''}</td>`
+    + `<td>${esc(nomeSistema(x.sistema))}<div class="fraco">${esc(x.col)} · ${esc(x.id)}</div></td>`
+    + `<td><span class="acao ${esc(x.acao)}">${esc(ACOES[x.acao] || x.acao)}</span></td>`
+    + `<td><ul class="campos">${campos(x)}</ul></td></tr>`).join('') + '</tbody>';
+}
+function opcoesColecao() {
+  const s = H.sistemas.find(x => x.id === $('#f-sistema').value), atual = $('#f-col').value;
+  const cols = s ? s.cols : [...new Set(H.sistemas.flatMap(x => x.cols))].sort();
+  $('#f-col').innerHTML = '<option value="">Todas</option>' + cols.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  if (cols.includes(atual)) $('#f-col').value = atual;
+}
+async function buscar(pagina) {
+  const n = ++H.pedido;
+  const q = new URLSearchParams({ sistema: $('#f-sistema').value, col: $('#f-col').value, quem: $('#f-quem').value, id: $('#f-id').value, de: $('#f-de').value, ate: $('#f-ate').value, pagina: String(pagina) });
+  let r;
+  try {
+    r = await fetch('/historico/api/registros?' + q, { credentials: 'same-origin' });
+    if (r.status === 401) { location.href = '/entrar'; return; }
+    const d = await r.json();
+    if (n !== H.pedido) return; // chegou depois de outra busca
+    if (!r.ok) throw new Error(d.erro || '');
+    $('#erro').hidden = true;
+    if (!H.sistemas.length) {
+      H.sistemas = d.sistemas || [];
+      $('#f-sistema').innerHTML = '<option value="">Todos</option>' + H.sistemas.map(s => `<option value="${esc(s.id)}">${esc(s.nome)}</option>`).join('');
+      opcoesColecao();
+    }
+    if (!$('#f-de').value) $('#f-de').value = d.de;
+    if (!$('#f-ate').value) $('#f-ate').value = d.ate;
+    render(d);
+  } catch (e) {
+    if (n !== H.pedido) return;
+    $('#erro').textContent = e.message || 'Não consegui carregar o histórico. Confira a internet e tente de novo.';
+    $('#erro').hidden = false;
+  }
+}
+function iniciar() {
+  if (!PAINEL) { $('#sem-painel').hidden = false; return; }
+  $('#quem').hidden = false;
+  $('#quem-nome').textContent = PAINEL.nome || PAINEL.usuario || '';
+  $('#tudo').hidden = false;
+  $('#f-sistema').addEventListener('change', opcoesColecao);
+  $('#f-filtros').addEventListener('submit', e => { e.preventDefault(); buscar(1); });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-acao]');
+    if (!b) return;
+    if (b.dataset.acao === 'sair') fetch('/api/sair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', credentials: 'same-origin' }).catch(() => {}).then(() => { location.href = '/entrar'; });
+    else if (b.dataset.acao === 'mais-novos') buscar(H.pagina - 1);
+    else if (b.dataset.acao === 'mais-antigos') buscar(H.pagina + 1);
+  });
+  buscar(1);
+}
+iniciar();
+</script>

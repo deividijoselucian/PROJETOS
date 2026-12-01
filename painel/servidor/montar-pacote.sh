@@ -33,6 +33,9 @@ cp "$RAIZ/munck/munck.html" "$DEST/publico/operacao.html"
 cp "$RAIZ/rh/rh.html" "$DEST/publico/rh.html"
 # Relatórios por empresa: só a página (as contas são feitas nela)
 cp "$RAIZ/relatorios/relatorios.html" "$DEST/publico/relatorios.html"
+# Histórico de alterações: a gravação e a leitura dos arquivos do mês, e a página
+cp "$AQUI/historico.js" "$DEST/"
+cp "$RAIZ/historico/historico.html" "$DEST/publico/historico.html"
 chmod +x "$DEST/instalar-no-servidor.sh"
 # dono root no pacote: extraído como root em /opt, nenhum outro usuário da VM fica dono do programa
 tar --owner=0 --group=0 --numeric-owner -czf "$SAIDA/painel-deconto-servidor.tar.gz" -C "$TMP" painel-deconto
