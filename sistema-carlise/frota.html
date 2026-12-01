@@ -418,6 +418,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     <a class="aba" role="tab" href="#checklist" data-aba="checklist" hidden>Checklist</a>
     <a class="aba" role="tab" href="#acessorios" data-aba="acessorios">Acessórios</a>
     <a class="aba" role="tab" href="#sinistros" data-aba="sinistros">Sinistros</a>
+    <a class="aba" role="tab" href="#pneus" data-aba="pneus">Pneus</a>
   </nav>
 </header>
 
@@ -955,11 +956,12 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     </section>
 
     <section class="bloco" id="sec-config">
-      <div class="bloco-cab"><div><h2 class="h2">Configurações</h2><p class="hint">Quando um item da preventiva passa a “vence em breve” e quando o consumo e os pontos em multas viram aviso no Painel.</p></div></div>
+      <div class="bloco-cab"><div><h2 class="h2">Configurações</h2><p class="hint">Quando um item da preventiva passa a “vence em breve” e quando o consumo, os pontos em multas e o sulco dos pneus viram aviso no Painel.</p></div></div>
       <form class="metas barra-rel" id="f-config" novalidate>
         <label for="cfg-breve">Preventiva: “em breve” com</label><input type="text" id="cfg-breve" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="90"><span>% do intervalo</span>
         <label for="cfg-desvio">Consumo: avisar com o último tanque</label><input type="text" id="cfg-desvio" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="20"><span>% pior que a média</span>
         <label for="cfg-pontos">Multas: avisar com</label><input type="text" id="cfg-pontos" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="30"><span>pontos do motorista em 12 meses</span>
+        <label for="cfg-sulco">Pneus: avisar com sulco de</label><input type="text" id="cfg-sulco" inputmode="decimal" autocomplete="off" maxlength="4" placeholder="3"><span>mm ou menos</span>
         <button class="btn small ghost" type="submit">Salvar</button>
       </form>
     </section>
@@ -1127,6 +1129,83 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
       <div class="tabela-box"><table class="tabela" id="t-sinistros"></table></div>
     </section>
   </section>
+
+  <!-- PNEUS -->
+  <section class="vista" id="v-pneus" data-vista="pneus" hidden>
+    <div class="cab"><div class="bloco" style="gap:4px"><h1 class="h1">Pneus</h1><p class="hint">Cada pneu pelo número de fogo: onde está, o km rodado, o custo por km e o sulco. Montar, desmontar, rodízio, recapagem e sucata se lançam nos movimentos do pneu.</p></div></div>
+    <form class="ficha" id="f-pneu" novalidate data-col="pneus">
+      <div class="ficha-cab">
+        <h2 class="h2" data-novo="Cadastrar pneu" data-editar="Corrigir pneu">Cadastrar pneu</h2>
+        <button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a correção</button>
+      </div>
+      <div class="campos">
+        <div class="campo"><label for="pn-fogo">Nº de fogo</label><input type="text" id="pn-fogo" name="fogo" autocomplete="off"></div>
+        <div class="campo"><label for="pn-marca">Marca</label><input type="text" id="pn-marca" name="marca" autocomplete="off"></div>
+        <div class="campo"><label for="pn-modelo">Modelo</label><input type="text" id="pn-modelo" name="modelo" autocomplete="off"></div>
+        <div class="campo"><label for="pn-medida">Medida</label><input type="text" id="pn-medida" name="medida" autocomplete="off" placeholder="295/80 R22,5"></div>
+        <div class="campo"><label for="pn-dot">DOT</label><input type="text" id="pn-dot" name="dot" autocomplete="off" placeholder="Semana e ano, como 2524"></div>
+        <div class="campo"><label for="pn-tipo">Novo ou recapado</label><select id="pn-tipo" name="tipo"></select></div>
+        <div class="campo"><label for="pn-cdata">Data da compra</label><input type="date" id="pn-cdata" name="compraData"></div>
+        <div class="campo"><label for="pn-cvalor">Valor da compra (R$)</label><input type="text" id="pn-cvalor" name="compraValor" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+        <div class="campo"><label for="pn-forn">Fornecedor</label><input type="text" id="pn-forn" name="fornecedor" autocomplete="off"></div>
+        <div class="campo"><label for="pn-sulco">Sulco inicial (mm)</label><input type="text" id="pn-sulco" name="sulcoInicial" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+      </div>
+      <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar pneu" data-editar="Salvar a correção">Salvar pneu</button><p class="f-msg" role="status"></p></div>
+    </form>
+
+    <section class="bloco">
+      <div class="bloco-cab">
+        <div><h2 class="h2">Mapa do veículo</h2><p class="hint">As posições do veículo e o pneu de cada uma.</p></div>
+        <div class="filtros"><label class="sr" for="pn-mapa-veic">Veículo do mapa</label><select id="pn-mapa-veic" data-lista="veiculos"></select></div>
+      </div>
+      <div class="tabela-box"><table class="tabela" id="t-pneu-mapa"></table></div>
+    </section>
+
+    <section class="bloco">
+      <div class="bloco-cab">
+        <div><h2 class="h2">Pneus cadastrados</h2><p class="hint" id="pn-resumo"></p></div>
+        <div class="filtros">
+          <label class="sr" for="fpn-sit">Situação</label><select id="fpn-sit"></select>
+          <label class="sr" for="fpn-veic">Veículo</label><select id="fpn-veic" data-lista="filtro-veiculos" data-vazio="Todos os veículos"></select>
+          <button class="btn small" type="button" data-acao="pneu-excel">Baixar no Excel (.xlsx)</button>
+        </div>
+      </div>
+      <div class="tabela-box"><table class="tabela" id="t-pneus"></table></div>
+    </section>
+
+    <section class="bloco" id="pn-mov-box" hidden>
+      <div class="bloco-cab">
+        <div><h2 class="h2" id="pn-mov-tit">Movimentos</h2><p class="hint" id="pn-mov-hint"></p></div>
+        <button class="btn ghost small" type="button" data-acao="pneu-fechar">Fechar</button>
+      </div>
+      <div class="tabela-box"><table class="tabela" id="t-pneu-movs"></table></div>
+      <form class="ficha" id="f-pneu-mov" novalidate>
+        <div class="ficha-cab"><h3 class="h2">Lançar movimento</h3></div>
+        <div class="campos">
+          <div class="campo"><label for="pm-tipo">Movimento</label><select id="pm-tipo" name="tipo"></select></div>
+          <div class="campo"><label for="pm-data" id="pm-data-rot">Data</label><input type="date" id="pm-data" name="data"></div>
+          <div class="campo" data-pm="montar"><label for="pm-veic">Veículo</label><select id="pm-veic" name="veiculo" data-lista="veiculos"></select></div>
+          <div class="campo" data-pm="montar rodizio"><label for="pm-pos">Posição</label><select id="pm-pos" name="posicao"></select></div>
+          <div class="campo" data-pm="montar desmontar rodizio"><label for="pm-km">Km do caminhão</label><input type="text" id="pm-km" name="km" data-tipo="int" inputmode="numeric" autocomplete="off"><span class="dica">Em branco: o km atual.</span></div>
+          <div class="campo largo" data-pm="desmontar sucata"><label for="pm-motivo">Motivo</label><input type="text" id="pm-motivo" name="motivo" autocomplete="off"></div>
+          <div class="campo" data-pm="recapagem"><label for="pm-voltou">Voltou em</label><input type="date" id="pm-voltou" name="voltouEm"><span class="dica">Em branco: ainda está na recapagem.</span></div>
+          <div class="campo" data-pm="recapagem volta"><label for="pm-custo">Custo da recapagem (R$)</label><input type="text" id="pm-custo" name="custo" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+          <div class="campo" data-pm="recapagem volta"><label for="pm-recap">Recapadora</label><input type="text" id="pm-recap" name="recapadora" autocomplete="off"></div>
+        </div>
+        <div class="acoes-linha"><button class="btn" type="submit">Salvar movimento</button><p class="f-msg" role="status"></p></div>
+      </form>
+      <div class="tabela-box"><table class="tabela" id="t-pneu-sulcos"></table></div>
+      <form class="ficha" id="f-pneu-sulco" novalidate>
+        <div class="ficha-cab"><h3 class="h2">Lançar medição de sulco</h3></div>
+        <div class="campos">
+          <div class="campo"><label for="ps-data">Data</label><input type="date" id="ps-data" name="data"></div>
+          <div class="campo"><label for="ps-mm">Sulco (mm)</label><input type="text" id="ps-mm" name="mm" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+          <div class="campo"><label for="ps-km">Km do veículo</label><input type="text" id="ps-km" name="km" data-tipo="int" inputmode="numeric" autocomplete="off"></div>
+        </div>
+        <div class="acoes-linha"><button class="btn" type="submit">Salvar medição</button><p class="f-msg" role="status"></p></div>
+      </form>
+    </section>
+  </section>
 </main>
 
 <datalist id="lista-lugares"></datalist>
@@ -1150,7 +1229,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
    no próprio navegador (localStorage), com cópia em .json.
    ==================================================================== */
 
-const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'multas', 'acessorios', 'sinistros'];
+const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'multas', 'acessorios', 'sinistros', 'pneus'];
 // só no Painel Deconto, gravadas só pelo servidor (o checklist do app do ponto): ficam fora das cópias e dos exemplos
 const COLS_SERVIDOR = ['checklists', 'pendencias'];
 const D = {};
@@ -1188,8 +1267,8 @@ const SIT_MOT = { ativo: 'Ativo', afastado: 'De férias ou afastado', desligado:
 const PILL_SIT = { rodando: 'ok', parado: '', oficina: 'warn', fora: '', ativo: 'ok', afastado: 'warn', desligado: '' };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const FORM_DA_COL = { dias: 'f-dia', abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', multas: 'f-multa', acessorios: 'f-aces', sinistros: 'f-sinistro' };
-const VISTA_DO_FORM = { 'f-dia': 'dia', 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-multa': 'multas', 'f-aces': 'acessorios', 'f-sinistro': 'sinistros' };
+const FORM_DA_COL = { dias: 'f-dia', abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', multas: 'f-multa', acessorios: 'f-aces', sinistros: 'f-sinistro', pneus: 'f-pneu' };
+const VISTA_DO_FORM = { 'f-dia': 'dia', 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-multa': 'multas', 'f-aces': 'acessorios', 'f-sinistro': 'sinistros', 'f-pneu': 'pneus' };
 
 /* ---------- utilidades ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1824,6 +1903,7 @@ function render() {
   else if (UI.aba === 'multas') renderMultas();
   else if (UI.aba === 'acessorios') renderAcessorios();
   else if (UI.aba === 'sinistros') renderSinistros();
+  else if (UI.aba === 'pneus') pneuRender();
   renderMelhorias(); // aba Preventiva e os blocos de vencimentos, consumo e configurações
 }
 
@@ -1978,6 +2058,7 @@ function calcAlertas() {
   out.push(...alertasMultas()); // indicação do condutor, boleto e pontos
   out.push(...alertasAcessorios()); // inspeção e validade dos acessórios de içamento
   out.push(...alertasSinistros()); // franquia a pagar e valor a receber
+  out.push(...pneuAlertas()); // sulco no limite e pneu montado sem medição
   const atuais = docsAtuais();
   for (const d of D.documentos.values()) {
     if (!atuais.has(d.id) || !d.vencimento) continue;
@@ -3306,6 +3387,7 @@ function planilhaTudo() {
       [12, 11, 13, 22, 40, 22, 11, 13, 12, 13], mans),
     aba('Trocas', 'Trocas de motorista e de semirreboque', ['Data', 'Placa', 'Apelido', 'O que mudou'], [12, 11, 16, 70], trocas),
     abaAcessorios(todos('acessorios')),
+    pneuAbaExcel(todos('pneus')),
   ]);
 }
 async function baixarTudoExcel() {
@@ -4045,6 +4127,7 @@ const PADROES = {
   'f-multa': () => ({ quemPaga: 'empresa', situacao: 'aguardando' }),
   'f-aces': () => ({ tipo: TIPOS_ACES[0], periodicidade: 90, situacao: 'uso' }),
   'f-sinistro': () => ({ situacao: 'aberto' }),
+  'f-pneu': () => ({ tipo: 'novo' }),
 };
 function limparForm(f, manter) {
   const base = PADROES[f.id]();
@@ -4226,13 +4309,19 @@ async function salvarForm(f) {
     [o.veiculoTipo, o.veiculoId] = o.veiculo.split(':');
     delete o.veiculo;
     aviso = `Sinistro salvo: ${nomeVeic(o.veiculoTipo, o.veiculoId)}, ${fmtData(o.data)}.`;
+  } else if (col === 'pneus') {
+    o.fogo = o.fogo.toUpperCase();
+    const erro = pneuValidar(o, editando);
+    if (erro) return marcarErro(f, erro[0], erro[1]);
+    if (!antigo) { o.movs = []; o.sulcos = []; }
+    aviso = `Pneu salvo: nº de fogo ${o.fogo}.`;
   }
   // foto ou PDF do formulário (documento ou multa)
   const campoArq = $('input[type="file"]', f), arq = campoArq && campoArq.files && campoArq.files[0];
   if (arq && !tipoDoArquivo(arq)) { msgForm(f, msgArquivo({ code: 'unsupported_type' }), 'erro'); return; }
   if (arq && arq.size > LIMITE_ARQ) { msgForm(f, msgArquivo({ code: 'too_large' }), 'erro'); return; }
 
-  const id = editando || novoId({ dias: 'dia', abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', multas: 'mul', acessorios: 'ace', sinistros: 'sin' }[col]);
+  const id = editando || novoId({ dias: 'dia', abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', multas: 'mul', acessorios: 'ace', sinistros: 'sin', pneus: 'pneu' }[col]);
   const reg = Object.assign({}, antigo || {}, o, { id });
   if (!antigo) reg.criadoEm = new Date().toISOString();
   delete reg.exemplo;
@@ -4651,23 +4740,26 @@ function alertasMelhorias() {
 
 /* ---------- Configurações (aba Frota) ---------- */
 function preencherConfig() {
-  const c = Object.assign({ pontos: limitePontos() }, percentuais()), f = $('#f-config'), sig = JSON.stringify(c);
+  const c = Object.assign({ pontos: limitePontos(), sulco: pneuLimiteSulco() }, percentuais()), f = $('#f-config'), sig = JSON.stringify(c);
   if (f.dataset.sig === sig || f.contains(document.activeElement)) return;
   f.dataset.sig = sig;
   $('#cfg-breve').value = c.breve;
   $('#cfg-desvio').value = c.desvio;
   $('#cfg-pontos').value = c.pontos;
+  $('#cfg-sulco').value = String(c.sulco).replace('.', ',');
 }
 async function salvarConfig() {
   const breve = lerNumero($('#cfg-breve').value, true), desvio = lerNumero($('#cfg-desvio').value, true), pontos = lerNumero($('#cfg-pontos').value, true);
   if (!(breve >= 1 && breve <= 99)) { toast('Escreva de 1 a 99 % para o “em breve” da preventiva.', true); $('#cfg-breve').focus(); return; }
   if (!(desvio >= 1 && desvio <= 90)) { toast('Escreva de 1 a 90 % para o aviso de consumo.', true); $('#cfg-desvio').focus(); return; }
   if (!(pontos >= 1 && pontos <= 99)) { toast('Escreva de 1 a 99 pontos para o aviso de multas.', true); $('#cfg-pontos').focus(); return; }
+  const sulco = lerNumero($('#cfg-sulco').value, false);
+  if (!(sulco >= 1.6 && sulco <= 20)) { toast('Escreva de 1,6 a 20 mm para o aviso de sulco dos pneus (o mínimo legal é 1,6 mm).', true); $('#cfg-sulco').focus(); return; }
   try {
-    await gravarVarios([['set', 'config', { id: 'percentuais', breve, desvio }], ['set', 'config', { id: 'multas', limitePontos: pontos }]]);
+    await gravarVarios([['set', 'config', { id: 'percentuais', breve, desvio }], ['set', 'config', { id: 'multas', limitePontos: pontos }], ['set', 'config', { id: 'pneus', limiteSulco: sulco }]]);
     $('#f-config').dataset.sig = '';
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    toast(`Configurações salvas: em breve com ${breve}% do intervalo; consumo avisa com ${desvio}% pior; multas avisam com ${pontos} pontos.`);
+    toast(`Configurações salvas: em breve com ${breve}% do intervalo; consumo avisa com ${desvio}% pior; multas avisam com ${pontos} pontos; pneus avisam com ${pneuMm(sulco)}.`);
   } catch (e) { toast(msgErro(e), true); }
 }
 
@@ -4997,7 +5089,7 @@ function mostrarAba(aba) {
 }
 function rotear() {
   const h = (location.hash || '').replace('#', '');
-  mostrarAba(['painel', 'dia', 'abastecer', 'manutencao', 'preventiva', 'documentos', 'multas', 'relatorio', 'frota', 'checklist', 'acessorios', 'sinistros'].includes(h) ? h : 'painel');
+  mostrarAba(['painel', 'dia', 'abastecer', 'manutencao', 'preventiva', 'documentos', 'multas', 'relatorio', 'frota', 'checklist', 'acessorios', 'sinistros', 'pneus'].includes(h) ? h : 'painel');
 }
 
 function ligarEventos() {
@@ -5745,6 +5837,295 @@ document.addEventListener('change', e => {
   else if (['fsi-sit', 'fsi-mot', 'fsi-veic', 'fsi-ini', 'fsi-fim'].includes(id)) { UI.confirmar = null; render(); }
 });
 
+/* ====================================================================
+   PNEUS
+   Cada pneu pelo número de fogo, com os movimentos dentro dele (movs: montar, desmontar, rodízio,
+   recapagem, sucata) e as medições de sulco (sulcos). A situação, o lugar, o km rodado e o custo por
+   km saem dos movimentos. Posição: eixo, lado (E/D) e, no rodado duplo, externo/interno (E/I):
+   1E, 1D, 2EE, 2EI, 2DI, 2DE…, e o estepe (EST). Um lugar tem um pneu só.
+   ==================================================================== */
+const PNEU_TIPOS = { novo: 'Novo', recapado: 'Recapado' };
+const PNEU_SIT = { estoque: 'Em estoque', montado: 'Montado', recapagem: 'Na recapagem', sucata: 'Sucata' };
+const PNEU_MOVS = { montar: 'Montar', desmontar: 'Desmontar', rodizio: 'Rodízio', recapagem: 'Recapagem', volta: 'Voltou da recapagem', sucata: 'Sucata' };
+const PNEU_MOVS_DA_SIT = { estoque: ['montar', 'recapagem', 'sucata'], montado: ['desmontar', 'rodizio'], recapagem: ['volta'], sucata: [] };
+// eixos de cada tipo de caminhão: S simples, D rodado duplo (tipo que não está aqui: 1 simples e 2 duplos)
+const PNEU_EIXOS = { 'Cavalo mecânico 4x2': 'SD', 'Cavalo mecânico 6x2': 'SDD', 'Cavalo mecânico 6x4': 'SDD', Toco: 'SD', Truck: 'SDD', Bitruck: 'SSDD', '3/4': 'SD', VUC: 'SD', Caminhonete: 'SS', 'Automóvel': 'SS' };
+const PNEU_SULCO_LEGAL = 1.6; // mm: abaixo disso o pneu não pode rodar
+const PNEU_DIAS_MEDIR = 90;
+const PNEU = { aberto: '' }; // aberto: o pneu com os movimentos abertos
+const pneuLimiteSulco = () => { const c = D.config.get('pneus') || {}; return c.limiteSulco > 0 ? c.limiteSulco : 3; };
+const pneuMm = n => (n == null ? '—' : n.toLocaleString('pt-BR') + ' mm');
+// custo do pneu por km costuma ser de centavos: abaixo de R$ 1 mostra 3 casas
+const pneuFRkm = n => (n == null || !isFinite(n) ? '—' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: n < 1 ? 3 : 2 }) + '/km');
+function pneuPosicoes(vt, v) {
+  const eixos = vt === 'semirreboque' ? 'D'.repeat(Number(v.eixos) || 3) : PNEU_EIXOS[v.tipo] || 'SDD';
+  return [...eixos].flatMap((t, i) => (t === 'S' ? ['E', 'D'] : ['EE', 'EI', 'DI', 'DE']).map(l => i + 1 + l)).concat('EST');
+}
+function pneuNomePos(c) {
+  const m = /^(\d)([ED])([EI]?)$/.exec(c || '');
+  if (!m) return c === 'EST' ? 'Estepe' : c || '';
+  return `${m[1]}º eixo ${m[2] === 'E' ? 'esquerdo' : 'direito'}${m[3] ? (m[3] === 'E' ? ' externo' : ' interno') : ''}`;
+}
+/* onde o pneu está, pelos movimentos: estoque, montado (veículo, posição, desde, km), na recapagem ou sucata */
+function pneuEstado(p) {
+  let e = { sit: 'estoque' };
+  for (const m of p.movs || []) {
+    if (m.tipo === 'montar' || m.tipo === 'rodizio') e = { sit: 'montado', veiculoTipo: m.veiculoTipo, veiculoId: m.veiculoId, posicao: m.posicao, desde: m.data, km: m.km };
+    else if (m.tipo === 'recapagem' && !m.voltouEm) e = { sit: 'recapagem', desde: m.data };
+    else if (m.tipo === 'sucata') e = { sit: 'sucata', desde: m.data };
+    else e = { sit: 'estoque' };
+  }
+  return e;
+}
+const pneuNaCat = e => { const v = e.sit === 'montado' && (e.veiculoTipo === 'caminhao' ? cam(e.veiculoId) : semi(e.veiculoId)); return !v || naCat(e.veiculoTipo, v); };
+const pneuNome = (p, e) => `Pneu ${p.fogo}` + (e.sit === 'montado' ? ` no ${nomeVeic(e.veiculoTipo, e.veiculoId)} (${pneuNomePos(e.posicao)})` : ` (${PNEU_SIT[e.sit].toLowerCase()})`);
+function pneuNoLugar(vt, vid, pos, exceto) {
+  return todos('pneus').find(p => { if (p.id === exceto) return false; const e = pneuEstado(p); return e.sit === 'montado' && e.veiculoTipo === vt && e.veiculoId === vid && e.posicao === pos; });
+}
+/* km de um período montado: caminhão pelo km da montagem e da desmontagem (montado agora: o km atual);
+   semirreboque pelos dias em que estava engatado (entra o dia da montagem, não entra o da desmontagem) */
+function pneuKmPeriodo(ini, fim) {
+  if (ini.veiculoTipo === 'semirreboque') return soma(todos('dias').filter(r => r.semirreboqueId === ini.veiculoId && r.data >= ini.data && (!fim || r.data < fim.data)), kmDia);
+  return Math.max(0, (fim ? fim.km : kmAtual(ini.veiculoId)) - (ini.km || 0));
+}
+function pneuKmRodado(p) {
+  let km = 0, ini = null;
+  for (const m of p.movs || []) {
+    if (ini && (m.tipo === 'desmontar' || m.tipo === 'rodizio')) { km += pneuKmPeriodo(ini, m); ini = null; }
+    if (m.tipo === 'montar' || m.tipo === 'rodizio') ini = m;
+  }
+  return ini ? km + pneuKmPeriodo(ini) : km;
+}
+const pneuRecaps = p => (p.movs || []).filter(m => m.tipo === 'recapagem');
+/* custo por km = (compra + recapagens) ÷ km rodado */
+function pneuCustoKm(p) { const km = pneuKmRodado(p); return km ? ((p.compraValor || 0) + soma(pneuRecaps(p), m => m.custo)) / km : null; }
+/* a medição que vale: a mais nova desde a última volta da recapagem (a de antes é de outra banda) */
+function pneuUltimoSulco(p) {
+  const volta = pneuRecaps(p).reduce((u, m) => (m.voltouEm > u ? m.voltouEm : u), '');
+  return (p.sulcos || []).filter(s => s.data >= volta).reduce((u, s) => (!u || s.data >= u.data ? s : u), null);
+}
+function pneuAlertas() {
+  const out = [], h = hojeISO(), lim = pneuLimiteSulco();
+  for (const p of D.pneus.values()) {
+    const e = pneuEstado(p);
+    if ((e.sit !== 'montado' && e.sit !== 'estoque') || !pneuNaCat(e)) continue;
+    const u = pneuUltimoSulco(p), nome = pneuNome(p, e);
+    if (u && u.mm <= lim) out.push({ nivel: u.mm < PNEU_SULCO_LEGAL ? 'vencido' : 'breve', ordem: u.mm, txt: `${nome}: sulco de ${pneuMm(u.mm)} em ${fmtData(u.data)}, no limite de ${pneuMm(lim)} ou abaixo.` });
+    // montado: conta da última medição ou da montagem, o que for mais novo
+    const d = e.sit === 'montado' ? difDias(u && u.data > e.desde ? u.data : e.desde, h) : 0;
+    if (d > PNEU_DIAS_MEDIR) out.push({ nivel: 'aviso', ordem: -d, txt: `${nome}: sem medição de sulco há ${d} dias.` });
+  }
+  return out;
+}
+/* cadastro: nº de fogo único */
+function pneuValidar(o, editando) {
+  if (!o.fogo) return ['fogo', 'Escreva o número de fogo do pneu.'];
+  if (todos('pneus').some(p => p.id !== editando && p.fogo === o.fogo)) return ['fogo', `Já existe um pneu com o nº de fogo ${o.fogo}.`];
+  if (o.compraValor != null && (isNaN(o.compraValor) || o.compraValor < 0)) return ['compraValor', 'O valor da compra tem que ser só números, como 2.150,00.'];
+  if (o.sulcoInicial != null && (isNaN(o.sulcoInicial) || o.sulcoInicial <= 0 || o.sulcoInicial > 40)) return ['sulcoInicial', 'Escreva o sulco em milímetros, como 18 ou 16,5.'];
+  return null;
+}
+function pneusDaTela() {
+  const fs = $('#fpn-sit').value, fv = $('#fpn-veic').value;
+  return todos('pneus').map(p => ({ p, e: pneuEstado(p) }))
+    .filter(({ e }) => pneuNaCat(e) && (!fs || e.sit === fs) && (!fv || (e.sit === 'montado' && e.veiculoTipo + ':' + e.veiculoId === fv)))
+    .sort((a, b) => a.p.fogo.localeCompare(b.p.fogo, 'pt-BR', { numeric: true }));
+}
+function pneuDescMov(m) {
+  if (m.tipo === 'montar') return `${nomeVeic(m.veiculoTipo, m.veiculoId)} · ${pneuNomePos(m.posicao)}`;
+  if (m.tipo === 'rodizio') return `${nomeVeic(m.veiculoTipo, m.veiculoId)} · ${pneuNomePos(m.posicaoAnt)} → ${pneuNomePos(m.posicao)}`;
+  if (m.tipo === 'recapagem') return [m.recapadora, m.voltouEm ? 'voltou em ' + fmtData(m.voltouEm) : 'ainda na recapagem', m.custo != null ? fR(m.custo) : ''].filter(Boolean).join(' · ');
+  return m.motivo || '';
+}
+const pneuApagarHTML = (pre, id, acao) => (UI.confirmar === pre + ':' + id
+  ? `<span class="conf">Apagar? <button class="lnk perigo" type="button" data-acao="${acao}" data-item="${esc(id)}">Sim, apagar</button><button class="lnk" type="button" data-acao="apagar-nao">Não</button></span>`
+  : `<button class="lnk" type="button" data-acao="apagar" data-alvo="${pre}:${esc(id)}">Apagar</button>`);
+const pneuSulcoHTML = u => (u ? `<span class="pill ${u.mm < PNEU_SULCO_LEGAL ? 'bad' : u.mm <= pneuLimiteSulco() ? 'warn' : ''}">${esc(pneuMm(u.mm))}</span><div class="fraco">${esc(fmtData(u.data))}</div>` : '<span class="sem">—</span>');
+function pneuRender() {
+  const lista = pneusDaTela();
+  $('#pn-resumo').textContent = lista.length ? plural(lista.length, 'pneu', 'pneus') + '.' : '';
+  tabela('#t-pneus', [['Nº de fogo'], ['Pneu'], ['Onde está'], ['Km rodado', 'n'], ['Custo por km', 'n'], ['Último sulco'], ['', 'n']], lista.map(({ p, e }) => `<tr${e.sit === 'sucata' ? ' class="antigo"' : ''}><td class="forte">${esc(p.fogo)}</td>
+      <td>${esc([p.marca, p.modelo].filter(Boolean).join(' ')) || '<span class="sem">—</span>'}<div class="fraco">${esc([p.medida, p.dot ? 'DOT ' + p.dot : '', PNEU_TIPOS[p.tipo]].filter(Boolean).join(' · '))}</div></td>
+      <td><span class="pill ${{ montado: 'ok', recapagem: 'warn', sucata: 'bad' }[e.sit] || ''}">${esc(PNEU_SIT[e.sit])}</span>${e.sit === 'montado' ? `<div class="fraco">${esc(nomeVeic(e.veiculoTipo, e.veiculoId) + ' · ' + pneuNomePos(e.posicao))}</div>` : ''}</td>
+      <td class="n">${fKm(pneuKmRodado(p))}</td><td class="n">${pneuFRkm(pneuCustoKm(p))}</td><td>${pneuSulcoHTML(pneuUltimoSulco(p))}</td>
+      <td class="acoes"><button class="lnk" type="button" data-acao="pneu-movs" data-alvo="pneus:${esc(p.id)}">Movimentos</button>${acoesHTML('pneus', p.id)}</td></tr>`),
+  null, D.pneus.size ? 'Nenhum pneu com este filtro.' : 'Nenhum pneu cadastrado.');
+  pneuRenderMapa();
+  pneuRenderMovs();
+}
+function pneuRenderMapa() {
+  const [vt, vid] = ($('#pn-mapa-veic').value || ':').split(':'), v = vt === 'caminhao' ? cam(vid) : vt === 'semirreboque' ? semi(vid) : null;
+  if (!v) { tabela('#t-pneu-mapa', [], [], null, 'Escolha o veículo para ver as posições.'); return; }
+  const noVeic = new Map();
+  for (const p of D.pneus.values()) { const e = pneuEstado(p); if (e.sit === 'montado' && e.veiculoTipo === vt && e.veiculoId === vid) noVeic.set(e.posicao, { p, e }); }
+  const pos = pneuPosicoes(vt, v);
+  noVeic.forEach((x, c) => { if (!pos.includes(c)) pos.push(c); }); // montado antes de o tipo do veículo mudar
+  tabela('#t-pneu-mapa', [['Posição'], ['Pneu'], ['Montado em'], ['Km rodado', 'n'], ['Último sulco']], pos.map(c => {
+    const x = noVeic.get(c);
+    if (!x) return `<tr><td>${esc(pneuNomePos(c))}</td><td><span class="sem">Vazia</span></td><td></td><td></td><td></td></tr>`;
+    return `<tr><td>${esc(pneuNomePos(c))}</td><td><span class="forte">${esc(x.p.fogo)}</span><div class="fraco">${esc([x.p.marca, x.p.medida].filter(Boolean).join(' · '))}</div></td>
+      <td class="d">${esc(fmtData(x.e.desde))}${x.e.km != null ? `<div class="fraco">${fKm(x.e.km)}</div>` : ''}</td><td class="n">${fKm(pneuKmRodado(x.p))}</td><td>${pneuSulcoHTML(pneuUltimoSulco(x.p))}</td></tr>`;
+  }), null, '');
+}
+function pneuRenderMovs() {
+  const p = D.pneus.get(PNEU.aberto);
+  $('#pn-mov-box').hidden = !p;
+  if (!p) return;
+  const e = pneuEstado(p), movs = p.movs || [], ult = movs[movs.length - 1], tipos = PNEU_MOVS_DA_SIT[e.sit];
+  $('#pn-mov-tit').textContent = `Pneu ${p.fogo}: movimentos e sulco`;
+  $('#pn-mov-hint').textContent = `${e.sit === 'montado' ? `Montado no ${nomeVeic(e.veiculoTipo, e.veiculoId)}, ${pneuNomePos(e.posicao)}` : PNEU_SIT[e.sit]}${e.desde ? ' desde ' + fmtData(e.desde) : ''}. `
+    + `Km rodado: ${fKm(pneuKmRodado(p))}. Custo por km: ${pneuFRkm(pneuCustoKm(p))}.${tipos.length ? '' : ' Pneu na sucata não tem mais movimento.'} Só o último movimento pode ser apagado.`;
+  tabela('#t-pneu-movs', [['Data'], ['Movimento'], ['Onde e por quê'], ['Km', 'n'], ['', 'n']], [...movs].reverse().map(m => `<tr><td class="d">${esc(fmtData(m.data))}</td><td>${esc(PNEU_MOVS[m.tipo] || m.tipo)}</td>
+    <td>${esc(pneuDescMov(m))}</td><td class="n">${m.km != null ? fKm(m.km) : '<span class="sem">—</span>'}</td><td class="acoes">${m === ult ? pneuApagarHTML('pmov', m.id, 'pneu-apagar-mov') : ''}</td></tr>`), null, 'Nenhum movimento: o pneu está em estoque.');
+  const sel = $('#pm-tipo'), html = opcoes(tipos.map(t => [t, PNEU_MOVS[t]]));
+  $('#f-pneu-mov').hidden = !tipos.length;
+  if (sel.dataset.sig !== html) { sel.innerHTML = html; sel.dataset.sig = html; }
+  pneuAjustarMov();
+  tabela('#t-pneu-sulcos', [['Medição de sulco'], ['Sulco', 'n'], ['Km', 'n'], ['', 'n']], [...(p.sulcos || [])].sort((a, b) => b.data.localeCompare(a.data)).map(s => `<tr><td class="d">${esc(fmtData(s.data))}</td>
+    <td class="n">${esc(pneuMm(s.mm))}</td><td class="n">${s.km != null ? fKm(s.km) : '<span class="sem">—</span>'}</td><td class="acoes">${pneuApagarHTML('psulco', s.id, 'pneu-apagar-sulco')}</td></tr>`),
+  null, `Nenhuma medição de sulco. Sulco inicial: ${pneuMm(p.sulcoInicial)}.`);
+}
+/* campos do movimento escolhido; a posição é do veículo escolhido (montar) ou do atual (rodízio) */
+function pneuAjustarMov() {
+  const p = D.pneus.get(PNEU.aberto);
+  if (!p) return;
+  const e = pneuEstado(p), tipo = $('#pm-tipo').value;
+  const [vt, vid] = tipo === 'montar' ? ($('#pm-veic').value || ':').split(':') : [e.veiculoTipo, e.veiculoId];
+  const v = vt === 'caminhao' ? cam(vid) : vt === 'semirreboque' ? semi(vid) : null;
+  // semirreboque não tem hodômetro: o km vem dos dias engatado
+  $$('#f-pneu-mov [data-pm]').forEach(el => { el.hidden = !el.dataset.pm.split(' ').includes(tipo) || (el.contains($('#pm-km')) && vt !== 'caminhao'); });
+  $('#pm-data-rot').textContent = { recapagem: 'Enviado em', volta: 'Voltou em' }[tipo] || 'Data';
+  $('#pm-km').placeholder = vt === 'caminhao' ? nf0.format(kmAtual(vid)) : '';
+  const sel = $('#pm-pos'), antes = sel.value;
+  const html = '<option value="">Escolha a posição</option>' + (v ? opcoes(pneuPosicoes(vt, v).filter(c => tipo !== 'rodizio' || c !== e.posicao)
+    .map(c => { const o = pneuNoLugar(vt, vid, c, p.id); return [c, pneuNomePos(c) + (o ? ` (está o ${o.fogo})` : '')]; })) : '');
+  if (sel.dataset.sig !== html) { sel.innerHTML = html; sel.dataset.sig = html; sel.value = antes; if (sel.selectedIndex < 0) sel.value = ''; }
+}
+function pneuLimparForm(f) {
+  preencherForm(f, { data: hojeISO() });
+  msgForm(f, '', '');
+  if (f.id === 'f-pneu-mov') $('#pm-tipo').dataset.sig = ''; // o próximo desenho põe o primeiro movimento que serve
+}
+async function pneuGravar(f, novo, aviso) {
+  const botao = $('button[type="submit"]', f);
+  botao.disabled = true;
+  f.dataset.salvando = '1';
+  try { await gravar('pneus', novo); pneuLimparForm(f); render(); toast(aviso); }
+  catch (e) { msgForm(f, msgErro(e), 'erro'); }
+  finally { delete f.dataset.salvando; botao.disabled = UI.somenteLeitura; }
+}
+async function pneuSalvarMov() {
+  const f = $('#f-pneu-mov'), p = D.pneus.get(PNEU.aberto);
+  if (f.dataset.salvando || !p) return;
+  if (UI.somenteLeitura) { msgForm(f, msgErro({ code: 'invalid_argument' }), 'erro'); return; }
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const o = lerForm(f), e = pneuEstado(p), movs = [...(p.movs || [])], ult = movs[movs.length - 1], antes = ult ? ult.voltouEm || ult.data : '';
+  if (!PNEU_MOVS_DA_SIT[e.sit].includes(o.tipo)) return marcarErro(f, 'tipo', 'Esse movimento não serve para um pneu ' + PNEU_SIT[e.sit].toLowerCase() + '.');
+  if (!o.data) return marcarErro(f, 'data', 'Escolha a data.');
+  if (o.data > hojeISO()) return marcarErro(f, 'data', 'A data não pode ser depois de hoje.');
+  if (o.data < antes) return marcarErro(f, 'data', `O último movimento é de ${fmtData(antes)}: este não pode ser antes.`);
+  if (o.km != null && (isNaN(o.km) || o.km < 0)) return marcarErro(f, 'km', 'O km tem que ser só números.');
+  if (o.custo != null && (isNaN(o.custo) || o.custo < 0)) return marcarErro(f, 'custo', 'O custo tem que ser só números, como 650,00.');
+  const m = { id: novoId('pmov'), tipo: o.tipo, data: o.data, criadoEm: new Date().toISOString() };
+  if (o.tipo === 'montar' || o.tipo === 'rodizio') {
+    const [vt, vid] = o.tipo === 'montar' ? (o.veiculo || ':').split(':') : [e.veiculoTipo, e.veiculoId];
+    if (!vid) return marcarErro(f, 'veiculo', 'Escolha o veículo.');
+    if (!o.posicao || o.posicao === e.posicao) return marcarErro(f, 'posicao', 'Escolha a posição.');
+    const outro = pneuNoLugar(vt, vid, o.posicao, p.id);
+    if (outro) return marcarErro(f, 'posicao', `Nessa posição já está o pneu ${outro.fogo}. Desmonte ou faça o rodízio dele antes.`);
+    Object.assign(m, { veiculoTipo: vt, veiculoId: vid, posicao: o.posicao, km: vt === 'caminhao' ? (o.km != null ? o.km : kmAtual(vid)) : null });
+    if (o.tipo === 'rodizio') m.posicaoAnt = e.posicao;
+  } else if (o.tipo === 'desmontar') Object.assign(m, { km: e.veiculoTipo === 'caminhao' ? (o.km != null ? o.km : kmAtual(e.veiculoId)) : null, motivo: o.motivo });
+  else if (o.tipo === 'recapagem') {
+    if (o.voltouEm && (o.voltouEm < o.data || o.voltouEm > hojeISO())) return marcarErro(f, 'voltouEm', 'A volta tem que ser entre o envio e hoje.');
+    Object.assign(m, { voltouEm: o.voltouEm, custo: o.custo, recapadora: o.recapadora });
+  } else if (o.tipo === 'sucata') m.motivo = o.motivo;
+  if (o.tipo === 'rodizio' || o.tipo === 'desmontar') {
+    if (m.km != null && e.km != null && m.km < e.km) return marcarErro(f, 'km', `No último lugar o caminhão estava com ${fKm(e.km)}: o km não pode ser menor.`);
+  }
+  // a volta fecha a recapagem aberta, que é o último movimento
+  if (o.tipo === 'volta') movs[movs.length - 1] = Object.assign({}, ult, { voltouEm: o.data, custo: o.custo != null ? o.custo : ult.custo, recapadora: o.recapadora || ult.recapadora });
+  else movs.push(m);
+  const novo = Object.assign({}, D.pneus.get(p.id) || p, { movs });
+  await pneuGravar(f, novo, `Movimento salvo. ${pneuNome(novo, pneuEstado(novo))}.`);
+}
+async function pneuSalvarSulco() {
+  const f = $('#f-pneu-sulco'), p = D.pneus.get(PNEU.aberto);
+  if (f.dataset.salvando || !p) return;
+  if (UI.somenteLeitura) { msgForm(f, msgErro({ code: 'invalid_argument' }), 'erro'); return; }
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const o = lerForm(f);
+  if (!o.data) return marcarErro(f, 'data', 'Escolha a data da medição.');
+  if (o.data > hojeISO()) return marcarErro(f, 'data', 'A data da medição não pode ser depois de hoje.');
+  if (o.mm == null || isNaN(o.mm) || o.mm < 0 || o.mm > 40) return marcarErro(f, 'mm', 'Escreva o sulco em milímetros, como 8 ou 2,5.');
+  if (o.km != null && (isNaN(o.km) || o.km < 0)) return marcarErro(f, 'km', 'O km tem que ser só números.');
+  const novo = Object.assign({}, p, { sulcos: [...(p.sulcos || []), { id: novoId('psulco'), data: o.data, mm: o.mm, km: o.km, criadoEm: new Date().toISOString() }] });
+  await pneuGravar(f, novo, `Medição salva: pneu ${p.fogo} com ${pneuMm(o.mm)}.`);
+}
+async function pneuApagarItem(lista, id) {
+  const p = D.pneus.get(PNEU.aberto);
+  UI.confirmar = null;
+  if (!p || (lista === 'movs' && ((p.movs || []).slice(-1)[0] || {}).id !== id)) { render(); return; } // só o último movimento
+  const novo = Object.assign({}, p, { [lista]: (p[lista] || []).filter(x => x.id !== id) });
+  const e = pneuEstado(novo), outro = e.sit === 'montado' && pneuNoLugar(e.veiculoTipo, e.veiculoId, e.posicao, p.id);
+  if (outro) { toast(`Não dá para apagar: o pneu voltaria para o ${pneuNomePos(e.posicao)}, onde agora está o ${outro.fogo}.`, true); render(); return; }
+  try { await gravar('pneus', novo); toast(lista === 'movs' ? 'Movimento apagado.' : 'Medição apagada.'); } catch (er) { toast(msgErro(er), true); }
+}
+/* planilha: os pneus (também no "Baixar tudo"); a da tela leva os movimentos e as medições */
+function pneuAba(nome, titulo, colunas, larguras, linhas, um, varios) {
+  return { nome, cabecalho: 3, ultimaLinhaFiltro: linhas.length + 4, larguras,
+    linhas: [[{ v: titulo, s: XS.titulo }], [{ v: 'DECONTO · ' + emitido().toLowerCase() + ' · ' + plural(linhas.length, um, varios), s: XS.fraco }], [], colunas.map(v => ({ v, s: XS.cab })), ...linhas] };
+}
+function pneuAbaExcel(lista) {
+  const t = v => ({ v: v == null ? '' : v, s: XS.txt }), dt = v => ({ d: v || '', s: XS.data }), r = v => ({ v: v == null ? '' : v, s: XS.moeda }), n = v => ({ v: v == null ? '' : v, s: XS.inteiro });
+  const linhas = lista.map(p => {
+    const e = pneuEstado(p), u = pneuUltimoSulco(p), rec = pneuRecaps(p), ck = pneuCustoKm(p), montado = e.sit === 'montado';
+    return [{ v: p.fogo, s: XS.forte }, t(p.marca), t(p.modelo), t(p.medida), t(p.dot), t(PNEU_TIPOS[p.tipo] || ''), dt(p.compraData), r(p.compraValor), t(p.fornecedor), t(p.sulcoInicial),
+      t(PNEU_SIT[e.sit]), t(montado ? nomeVeic(e.veiculoTipo, e.veiculoId) : ''), t(montado ? pneuNomePos(e.posicao) : ''), n(pneuKmRodado(p)), n(rec.length), r(soma(rec, m => m.custo)),
+      t(ck == null ? '' : Math.round(ck * 1000) / 1000), t(u && u.mm), dt(u && u.data)];
+  });
+  return pneuAba('Pneus', 'Pneus', ['Nº de fogo', 'Marca', 'Modelo', 'Medida', 'DOT', 'Novo ou recapado', 'Data da compra', 'Valor da compra', 'Fornecedor', 'Sulco inicial (mm)', 'Situação', 'Veículo', 'Posição',
+    'Km rodado', 'Recapagens', 'Custo das recapagens', 'Custo por km (R$)', 'Último sulco (mm)', 'Medido em'], [12, 16, 16, 14, 8, 11, 12, 13, 20, 9, 13, 11, 24, 11, 10, 13, 11, 10, 12], linhas, 'pneu', 'pneus');
+}
+function pneuPlanilha() {
+  const lista = pneusDaTela().map(x => x.p), t = v => ({ v: v == null ? '' : v, s: XS.txt }), dt = v => ({ d: v || '', s: XS.data }), n = v => ({ v: v == null ? '' : v, s: XS.inteiro });
+  const movs = lista.flatMap(p => (p.movs || []).map(m => [{ v: p.fogo, s: XS.forte }, dt(m.data), t(PNEU_MOVS[m.tipo] || m.tipo), t(pneuDescMov(m)), n(m.km)]));
+  const sulcos = lista.flatMap(p => [...(p.sulcos || [])].sort((a, b) => a.data.localeCompare(b.data)).map(s => [{ v: p.fogo, s: XS.forte }, dt(s.data), t(s.mm), n(s.km)]));
+  return montarXlsx([pneuAbaExcel(lista),
+    pneuAba('Movimentos', 'Movimentos dos pneus', ['Nº de fogo', 'Data', 'Movimento', 'Onde e por quê', 'Km'], [12, 12, 20, 50, 11], movs, 'movimento', 'movimentos'),
+    pneuAba('Sulco', 'Medições de sulco', ['Nº de fogo', 'Data', 'Sulco (mm)', 'Km'], [12, 12, 11, 11], sulcos, 'medição', 'medições')]);
+}
+async function pneuBaixarExcel() {
+  let arq;
+  try { arq = pneuPlanilha(); } catch (e) { toast('Não consegui montar a planilha.', true); return; }
+  if (await baixar('pneus-' + hojeISO() + '.xlsx', arq, XLSX_TIPO)) toast('Planilha dos pneus salva.');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-acao^="pneu-"]');
+  if (!b) return;
+  const acao = b.dataset.acao;
+  if (acao === 'pneu-movs') {
+    const id = b.dataset.alvo.split(':')[1];
+    if (PNEU.aberto !== id) { pneuLimparForm($('#f-pneu-mov')); pneuLimparForm($('#f-pneu-sulco')); }
+    PNEU.aberto = id;
+    render();
+    $('#pn-mov-box').scrollIntoView({ block: 'start' });
+  }
+  else if (acao === 'pneu-fechar') { PNEU.aberto = ''; render(); }
+  else if (acao === 'pneu-apagar-mov') pneuApagarItem('movs', b.dataset.item);
+  else if (acao === 'pneu-apagar-sulco') pneuApagarItem('sulcos', b.dataset.item);
+  else if (acao === 'pneu-excel') pneuBaixarExcel();
+});
+document.addEventListener('submit', e => {
+  if (e.target.id === 'f-pneu-mov') { e.preventDefault(); pneuSalvarMov(); }
+  else if (e.target.id === 'f-pneu-sulco') { e.preventDefault(); pneuSalvarSulco(); }
+});
+document.addEventListener('change', e => {
+  const id = e.target.id;
+  if (id === 'pm-tipo' || id === 'pm-veic') pneuAjustarMov();
+  else if (['fpn-sit', 'fpn-veic', 'pn-mapa-veic'].includes(id)) { UI.confirmar = null; render(); }
+});
+
 
 function montarListasFixas() {
   const preencher = (sel, itens) => { $(sel).innerHTML = itens.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(''); };
@@ -5770,7 +6151,9 @@ function montarListasFixas() {
   preencher('#si-tipo', [['', 'Escolha o tipo'], ...Object.entries(TIPO_SINISTRO)]);
   preencher('#si-sit', Object.entries(SIT_SINISTRO));
   preencher('#fsi-sit', [['', 'Todas as situações'], ...Object.entries(SIT_SINISTRO)]);
-  ['f-dia', 'f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-multa', 'f-aces', 'f-sinistro'].forEach(id => limparForm(document.getElementById(id)));
+  preencher('#pn-tipo', Object.entries(PNEU_TIPOS));
+  preencher('#fpn-sit', [['', 'Todas as situações'], ...Object.entries(PNEU_SIT)]);
+  ['f-dia', 'f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-multa', 'f-aces', 'f-sinistro', 'f-pneu'].forEach(id => limparForm(document.getElementById(id)));
 }
 
 async function iniciar() {
