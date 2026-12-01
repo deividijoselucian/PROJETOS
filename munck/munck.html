@@ -1117,7 +1117,7 @@ async function lerEstoque() {
   if (!NO_PAINEL) return;
   let r, d = null;
   try { r = await fetch('/estoque/api/saldos', { credentials: 'same-origin' }); } catch (e) { return; } // sem internet: fica o que já tinha
-  if (r.status === 404) ESTOQUE.ok = false;
+  if (r.status === 404 || r.status === 403) ESTOQUE.ok = false; // 403: o usuário não tem o Estoque
   else if (!r.ok || !(d = await r.json().catch(() => null))) return;
   else Object.assign(ESTOQUE, { ok: true, materiais: d.materiais || [], movimentos: d.movimentos || [], porId: new Map((d.materiais || []).map(m => [m.id, m])) });
   calcPecas();

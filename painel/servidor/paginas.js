@@ -115,6 +115,7 @@ function paginaInicial(u, sistemas, avisos = {}) {
     <p class="hint">Um .zip com os dados e os arquivos (PDFs e fotos) de todos os sistemas, para guardar fora do servidor. Senhas não vão junto.</p>
     <div><a class="btn" id="baixar-backup-geral" href="/api/backup-geral" download>Baixar backup geral</a></div>
   </section>` : ''}
+  ${u.admin ? usuBloco(sistemas) : ''}
   <form class="bloco" id="f-senha" novalidate>
     <h2>Trocar a minha senha</h2>
     <div class="campos">
@@ -148,6 +149,117 @@ document.getElementById('f-senha').addEventListener('submit', async e => {
 </body>
 </html>
 `;
+}
+
+/* Usuários (só o admin, na página inicial, depois do backup): a lista com os sistemas de cada um (marcar ou
+   desmarcar grava na hora), desligar e religar, admin, senha nova e o usuário novo. A senha vem do servidor
+   (/api/usuarios) e aparece aqui uma vez só. */
+function usuBloco(sistemas) {
+  const escolhiveis = sistemas.filter(s => s.pronto && !s.soAdmin).map(s => [s.id, s.nome]);
+  const cks = escolhiveis.map(([id, nome]) => `<label class="usu-ck"><input type="checkbox" data-usu-sis="${esc(id)}" checked> ${esc(nome)}</label>`).join('');
+  return `<section class="bloco" id="bloco-usuarios">
+    <style>
+      .usu-ck { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; }
+      .usu-ck input { width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; accent-color: var(--accent); }
+      .usu-sis { display: flex; flex-wrap: wrap; gap: 6px 16px; border: 0; padding: 0; margin: 0; min-width: 0; }
+      .usu-sis legend { font-weight: 600; font-size: 0.92rem; padding: 0; margin-bottom: 6px; }
+      .usu-item { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+      .usu-item.usu-off { opacity: 0.75; }
+      .usu-tag { font-size: 0.8rem; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+      .usu-tag.usu-tag-off { color: var(--bad); border-color: var(--bad); }
+      .usu-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+      .usu-lnk { font: 600 0.88rem var(--body); color: var(--accent); background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; min-height: 36px; cursor: pointer; }
+      .usu-lnk:hover { border-color: var(--accent); }
+      #f-usu { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+      #f-usu h3 { margin: 0; font: 600 1.1rem var(--display); }
+    </style>
+    <h2>Usuários</h2>
+    <p class="hint">Quem entra no painel e quais sistemas abre. A senha o painel gera e mostra uma vez só: anote e passe para a pessoa. Desligar ou gerar senha nova tira a pessoa do painel na hora.</p>
+    <div id="usu-lista"><p class="hint">Carregando…</p></div>
+    <p class="msg" id="usu-aviso" role="status"></p>
+    <p class="msg ok" id="usu-senha" role="status" hidden></p>
+    <form id="f-usu" novalidate>
+      <h3>Novo usuário</h3>
+      <div class="campos">
+        <label>Nome <input id="usu-nome" autocomplete="off"></label>
+        <label>Usuário <input id="usu-usuario" autocomplete="off" autocapitalize="none" placeholder="Ex.: maria.teste"></label>
+      </div>
+      <fieldset class="usu-sis"><legend>Sistemas que abre</legend>${cks}</fieldset>
+      <label class="usu-ck"><input type="checkbox" id="usu-admin"> Admin: abre todos os sistemas e mexe nos usuários</label>
+      <div><button class="btn" type="submit">Criar usuário</button></div>
+      <p class="msg" id="usu-msg" role="status"></p>
+    </form>
+  </section>
+  <script>
+  (() => {
+    const USU_SIS = ${JSON.stringify(escolhiveis).replace(/</g, '\\u003c')};
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    let lista = [];
+    async function chamar(metodo, rota, corpo) {
+      const r = await fetch(rota, { method: metodo, headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+      if (r.status === 401) { location.href = '/entrar'; throw new Error('Entre de novo.'); }
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.erro || 'Não consegui. Tente de novo.');
+      return d;
+    }
+    function item(x) {
+      const nome = esc(x.nome || x.usuario);
+      const sis = x.admin ? '<span class="hint">Admin abre todos os sistemas.</span>'
+        : USU_SIS.map(s => '<label class="usu-ck"><input type="checkbox" data-usu-sis="' + esc(s[0]) + '"' + (!x.sistemas || x.sistemas.indexOf(s[0]) >= 0 ? ' checked' : '') + '> ' + esc(s[1]) + '</label>').join('');
+      return '<div class="usu-item' + (x.ativo ? '' : ' usu-off') + '" data-usuario="' + esc(x.usuario) + '">'
+        + '<div><strong>' + nome + '</strong> <span class="usu-tag">' + esc(x.usuario) + '</span>'
+        + (x.admin ? ' <span class="usu-tag">Admin</span>' : '') + (x.ativo ? '' : ' <span class="usu-tag usu-tag-off">Desligado</span>') + '</div>'
+        + '<div class="usu-sis" role="group" aria-label="Sistemas de ' + nome + '">' + sis + '</div>'
+        + '<div class="usu-acoes"><button type="button" class="usu-lnk" data-usu-acao="senha">Gerar senha nova</button>'
+        + '<button type="button" class="usu-lnk" data-usu-acao="ativo">' + (x.ativo ? 'Desligar' : 'Religar') + '</button>'
+        + '<button type="button" class="usu-lnk" data-usu-acao="admin">' + (x.admin ? 'Tirar o admin' : 'Tornar admin') + '</button></div></div>';
+    }
+    const mostrar = () => { $('usu-lista').innerHTML = lista.map(item).join(''); };
+    function aviso(t, erro) { $('usu-aviso').className = 'msg ' + (erro ? 'erro' : 'ok'); $('usu-aviso').textContent = t; }
+    function senha(d) {
+      $('usu-senha').innerHTML = 'Senha de <b>' + esc(d.usuario) + '</b>: <strong>' + esc(d.senha) + '</strong>. Anote e passe para a pessoa: ela não aparece de novo.';
+      $('usu-senha').hidden = false;
+    }
+    chamar('GET', '/api/usuarios').then(l => { lista = l; mostrar(); }).catch(e => { $('usu-lista').innerHTML = ''; aviso(e.message, true); });
+    $('f-usu').addEventListener('submit', async e => {
+      e.preventDefault();
+      $('usu-senha').hidden = true; aviso('');
+      const sistemas = Array.from(document.querySelectorAll('#f-usu [data-usu-sis]:checked'), c => c.dataset.usuSis);
+      try {
+        const d = await chamar('POST', '/api/usuarios', { nome: $('usu-nome').value, usuario: $('usu-usuario').value, sistemas, admin: $('usu-admin').checked });
+        lista = d.usuarios; mostrar(); senha(d);
+        $('f-usu').reset(); $('usu-msg').textContent = '';
+      } catch (er) { $('usu-msg').className = 'msg erro'; $('usu-msg').textContent = er.message; }
+    });
+    $('usu-lista').addEventListener('click', async e => {
+      const b = e.target.closest('[data-usu-acao]');
+      if (!b) return;
+      const x = lista.find(y => y.usuario === b.closest('[data-usuario]').dataset.usuario), acao = b.dataset.usuAcao;
+      if (!x) return;
+      $('usu-senha').hidden = true; aviso('');
+      try {
+        const rota = '/api/usuarios/' + encodeURIComponent(x.usuario);
+        const d = acao === 'senha' ? await chamar('POST', rota + '/senha', {}) : await chamar('POST', rota, acao === 'ativo' ? { ativo: !x.ativo } : { admin: !x.admin });
+        lista = d.usuarios; mostrar();
+        if (d.senha) senha(d);
+        else aviso(x.nome + (acao === 'ativo' ? (x.ativo ? ' foi desligado e saiu do painel.' : ' foi religado.') : (x.admin ? ' deixou de ser admin.' : ' agora é admin.')));
+      } catch (er) { aviso(er.message, true); }
+    });
+    $('usu-lista').addEventListener('change', async e => {
+      const c = e.target.closest('[data-usu-sis]');
+      if (!c) return;
+      const caixa = c.closest('[data-usuario]'), x = lista.find(y => y.usuario === caixa.dataset.usuario);
+      const sistemas = Array.from(caixa.querySelectorAll('[data-usu-sis]:checked'), k => k.dataset.usuSis);
+      $('usu-senha').hidden = true; aviso('');
+      try {
+        lista = (await chamar('POST', '/api/usuarios/' + encodeURIComponent(x.usuario), { sistemas })).usuarios;
+        aviso('Sistemas de ' + x.nome + ' gravados.');
+      } catch (er) { aviso(er.message, true); }
+      mostrar();
+    });
+  })();
+  </script>`;
 }
 
 /* A página do sistema (feita para o claude.ai, sem <head>) ganha o <head> com título, fontes

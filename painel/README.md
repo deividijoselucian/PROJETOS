@@ -6,8 +6,8 @@ que alguém lança aparece na hora para quem está com o mesmo sistema aberto. R
 Linux (a VM da Locaweb) com Node.js, sem nenhum pacote do npm.
 
 Fase 1 (agora): um login só, o `admin`, com a senha criada na instalação (trocável na tela
-inicial); todos os sistemas aparecem para quem entra. Usuários e acessos de cada pessoa ficam
-para a fase 2.
+inicial); todos os sistemas aparecem para quem entra. Agora o admin cria outros usuários na tela
+inicial (Usuários) e marca os sistemas que cada um abre; o servidor confere em toda rota.
 
 ## Sistemas
 

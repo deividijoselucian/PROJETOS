@@ -132,7 +132,7 @@ function sessaoDe(req) {
   const s = sessoes[chaveSessao(tok)];
   if (!s || s.ate < Date.now()) return null;
   const u = usuarios.find(x => x.usuario === s.usuario);
-  return u ? { tok, u } : null;
+  return u && usuAtivo(u) ? { tok, u } : null;
 }
 const viaHttps = req => String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
 const cookieSessao = (req, tok, maxAge) => `painel=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${viaHttps(req) ? '; Secure' : ''}`;
@@ -628,6 +628,69 @@ async function acessosClientes(req, res, u, resto, metodo) {
   derrubarClientes(usuario);
   return json(res, 200, { ok: true, usuario, senha, acessos: listaAcessosCliente() });
 }
+/* ---------- Usuários e permissões (só o admin, na página inicial) ----------
+   Cada um abre os sistemas da sua lista (sistemas: ids); quem não tem a lista abre todos, como antes, e o
+   admin abre todos. Desligado (ativo: false) não entra. A senha o servidor gera e mostra uma vez só, como no
+   Portal do cliente. Desligar ou gerar senha nova derruba as sessões; mudar os sistemas ou o admin fecha os
+   avisos ao vivo (a página abre de novo só os que ainda pode). O último admin ligado fica admin e ligado. */
+const usuAtivo = x => x.ativo !== false;
+const usuPode = (u, s) => !!s && (s.soAdmin ? !!u.admin : !!u.admin || !Array.isArray(u.sistemas) || u.sistemas.includes(s.id));
+const usuEscolhiveis = () => prontos.filter(s => !s.soAdmin).map(s => s.id);
+// sem a lista: todos os que não são só do admin; lista: só os que existem; outra coisa: null (erro)
+const usuSistemas = v => (v === undefined ? usuEscolhiveis() : Array.isArray(v) ? usuEscolhiveis().filter(id => v.includes(id)) : null);
+const usuLista = () => usuarios.map(x => ({ usuario: x.usuario, nome: x.nome || '', admin: !!x.admin, ativo: usuAtivo(x), sistemas: Array.isArray(x.sistemas) ? x.sistemas : null, criadoEm: x.criadoEm || '' }));
+// fecha os avisos ao vivo da pessoa (menos os desta entrada) e, com derrubar, apaga as sessões dela
+function usuFechar(usuario, derrubar, menos) {
+  const chaves = new Set();
+  for (const [k, x] of Object.entries(sessoes)) if (x && x.usuario === usuario && k !== menos) { chaves.add(k); if (derrubar) delete sessoes[k]; }
+  if (derrubar) gravarJSON(ARQ_SES, sessoes);
+  fecharOuvintes(chaves);
+}
+/* /api/usuarios (só o admin): GET lista; POST { usuario, nome, sistemas?, admin? } cria; POST /<usuario>
+   { ativo?, admin?, sistemas? } muda; POST /<usuario>/senha gera outra. */
+async function usuRota(req, res, s, resto, metodo) {
+  const u = s.u;
+  if (!u.admin) { req.resume(); return json(res, 403, { erro: 'Só o administrador mexe nos usuários.' }); }
+  if (!resto.length && metodo === 'GET') return json(res, 200, usuLista());
+  if (metodo !== 'POST' || resto.length > 2 || (resto.length === 2 && resto[1] !== 'senha')) { req.resume(); return json(res, 404, { erro: 'Não encontrado.' }); }
+  const corpo = (await lerJSONCorpo(req, 10000)) || {};
+  if (!resto.length) {
+    const usuario = String(corpo.usuario || '').trim().toLowerCase(), nome = String(corpo.nome || '').replace(/\s+/g, ' ').trim().slice(0, 80), sistemas = usuSistemas(corpo.sistemas);
+    // começa com letra ou número: "__proto__" e parecidos não passam
+    if (!/^[a-z0-9][a-z0-9._-]{1,29}$/.test(usuario)) return json(res, 400, { erro: 'O usuário tem de 2 a 30 letras sem acento, números, ponto ou traço, começando com letra ou número.' });
+    if (!nome) return json(res, 400, { erro: 'Escreva o nome da pessoa.' });
+    if (!sistemas) return json(res, 400, { erro: 'Marque os sistemas que a pessoa abre.' });
+    if (usuarios.some(x => x.usuario === usuario)) return json(res, 409, { erro: 'Esse usuário já existe. Escolha outro.' });
+    const senha = senhaInicial(), novo = { usuario, nome, admin: corpo.admin === true, ativo: true, sistemas, criadoEm: new Date().toISOString(), por: u.usuario };
+    await novaSenha(novo, senha);
+    if (usuarios.some(x => x.usuario === usuario)) return json(res, 409, { erro: 'Esse usuário já existe. Escolha outro.' }); // criado enquanto o scrypt rodava
+    usuarios.push(novo);
+    gravarJSON(ARQ_USU, usuarios);
+    return json(res, 200, { ok: true, usuario, senha, usuarios: usuLista() });
+  }
+  const alvo = usuarios.find(x => x.usuario === resto[0]);
+  if (!alvo) return json(res, 404, { erro: 'Usuário não encontrado.' });
+  if (resto.length === 2) {
+    const senha = senhaInicial(), hash = {};
+    await novaSenha(hash, senha);
+    Object.assign(alvo, hash);
+    gravarJSON(ARQ_USU, usuarios);
+    usuFechar(alvo.usuario, true, alvo === u ? chaveSessao(s.tok) : ''); // a própria senha: esta entrada fica
+    return json(res, 200, { ok: true, usuario: alvo.usuario, senha, usuarios: usuLista() });
+  }
+  const mud = {};
+  for (const k of ['ativo', 'admin']) if (corpo[k] !== undefined) { if (typeof corpo[k] !== 'boolean') return json(res, 400, { erro: 'Pedido inválido.' }); mud[k] = corpo[k]; }
+  if (corpo.sistemas !== undefined && !(mud.sistemas = usuSistemas(corpo.sistemas))) return json(res, 400, { erro: 'Marque os sistemas que a pessoa abre.' });
+  if (!Object.keys(mud).length) return json(res, 400, { erro: 'Nada para mudar.' });
+  const depois = Object.assign({}, alvo, mud);
+  if (alvo.admin && usuAtivo(alvo) && !(depois.admin && usuAtivo(depois)) && !usuarios.some(x => x !== alvo && x.admin && usuAtivo(x))) {
+    return json(res, 409, { erro: 'Este é o último admin: não deixa de ser admin nem é desligado. Torne outra pessoa admin antes.' });
+  }
+  Object.assign(alvo, mud);
+  gravarJSON(ARQ_USU, usuarios);
+  usuFechar(alvo.usuario, mud.ativo === false);
+  return json(res, 200, { ok: true, usuarios: usuLista() });
+}
 /* ---------- Despesa de viagem (app do ponto → Financeiro) ----------
    Qualquer funcionário logado, também depois da Saída (o pedágio pode ser pago depois do ponto): tipo, valor,
    foto do recibo (obrigatória, base64 no JSON como no checklist) e observação. O servidor grava em nome dele,
@@ -701,6 +764,7 @@ async function rotear(req, res) {
     const corpo = await lerJSONCorpo(req, 10000);
     const u = usuarios.find(x => x.usuario === String(corpo.usuario || '').trim().toLowerCase());
     if (!u || !(await senhaConfere(u, corpo.senha || ''))) return json(res, 401, { erro: 'Usuário ou senha errados.' });
+    if (!usuAtivo(u)) return json(res, 403, { erro: 'Este usuário foi desligado. Fale com o administrador.' });
     tentativas.delete(ip);
     const tok = crypto.randomBytes(32).toString('base64url');
     for (const [k, x] of Object.entries(sessoes)) if (!x || x.ate < agora) delete sessoes[k];
@@ -723,7 +787,7 @@ async function rotear(req, res) {
   if (ehApi && (metodo === 'POST' || metodo === 'PUT') && !ehJSON && !(partes[2] === 'arquivos' && metodo === 'POST')) return json(res, 415, { erro: 'Formato inválido.' });
 
   // ----- painel -----
-  if (rota === '/' && metodo === 'GET') return html(res, 200, paginaInicial(u, SISTEMAS, bancos.financeiro ? { financeiro: avisoPainel(contasFinanceiro().contas) } : {}));
+  if (rota === '/' && metodo === 'GET') return html(res, 200, paginaInicial(u, SISTEMAS.filter(x => !x.pronto || usuPode(u, x)), bancos.financeiro ? { financeiro: avisoPainel(contasFinanceiro().contas) } : {}));
   if (rota === '/api/sair' && metodo === 'POST') {
     const chave = chaveSessao(s.tok);
     delete sessoes[chave];
@@ -732,7 +796,7 @@ async function rotear(req, res) {
     return json(res, 200, { ok: true }, { 'Set-Cookie': cookieSessao(req, '', 0) });
   }
   if (rota === '/api/backup-geral' && metodo === 'GET') return u.admin ? backup.mandarGeral(res, SEGURANCA, prontos.map(fonteBackup)) : json(res, 403, { erro: 'Só o administrador baixa o backup geral.' });
-  if (rota === '/api/eu' && metodo === 'GET') return json(res, 200, { usuario: u.usuario, nome: u.nome, admin: !!u.admin, sistemas: prontos.map(x => x.id) });
+  if (rota === '/api/eu' && metodo === 'GET') return json(res, 200, { usuario: u.usuario, nome: u.nome, admin: !!u.admin, sistemas: prontos.filter(x => usuPode(u, x)).map(x => x.id) });
   if (rota === '/api/minha-senha' && metodo === 'POST') {
     const corpo = await lerJSONCorpo(req, 10000);
     if (!(await senhaConfere(u, corpo.atual || ''))) return json(res, 400, { erro: 'A senha atual não confere.' });
@@ -745,11 +809,14 @@ async function rotear(req, res) {
     fecharOuvintes(derrubadas);
     return json(res, 200, { ok: true });
   }
+  if (partes[0] === 'api' && partes[1] === 'usuarios') return usuRota(req, res, s, partes.slice(2), metodo);
 
   // ----- cada sistema -----
   const sis = sistemaPorId(partes[0]);
   if (!sis) return ehApi ? json(res, 404, { erro: 'Não encontrado.' }) : html(res, 404, PAGINA_404);
   if (sis.soAdmin && !u.admin) { req.resume(); return ehApi ? json(res, 403, { erro: 'Só o administrador abre esta página.' }) : redirecionar(res, '/'); }
+  // a lista de sistemas do usuário vale para tudo do sistema: página, API, arquivos, backup e avisos ao vivo
+  if (!usuPode(u, sis)) { req.resume(); return ehApi ? json(res, 403, { erro: 'Você não tem acesso a este sistema. Fale com o administrador.' }) : redirecionar(res, '/'); }
   if (partes.length === 1 && !rota.endsWith('/')) return redirecionar(res, '/' + sis.id + '/', 301);
   if (partes.length === 1 && metodo === 'GET') {
     return html(res, 200, paginaSistema(fs.readFileSync(path.join(PUBLICO, sis.pagina), 'utf8'), u, sis));
