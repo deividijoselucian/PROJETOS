@@ -424,7 +424,6 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     <a class="aba" role="tab" href="#dia" data-aba="dia">Km do dia</a>
     <a class="aba" role="tab" href="#abastecer" data-aba="abastecer">Abastecer</a>
     <a class="aba" role="tab" href="#manutencao" data-aba="manutencao">Manutenção</a>
-    <a class="aba" role="tab" href="#preventiva" data-aba="preventiva">Preventiva</a>
     <a class="aba" role="tab" href="#documentos" data-aba="documentos">Documentos <span class="cont" id="cont-docs" hidden></span></a>
     <a class="aba" role="tab" href="#multas" data-aba="multas">Multas</a>
     <a class="aba" role="tab" href="#relatorio" data-aba="relatorio">Relatório</a>
@@ -646,9 +645,6 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
         <div class="campo"><label for="man-valor">Mão de obra / serviço (R$)</label><input type="text" id="man-valor" name="servico" data-tipo="dec" inputmode="decimal" autocomplete="off"><span class="dica">Sem as peças: elas somam abaixo. Garantia: 0.</span></div>
         <div class="campo"><label for="man-oficina">Oficina</label><input type="text" id="man-oficina" name="oficina" list="lista-oficinas" autocomplete="off"></div>
         <div class="campo largo"><label for="man-desc">O que foi feito</label><input type="text" id="man-desc" name="descricao" autocomplete="off" placeholder="Peças trocadas, defeito, nota…"></div>
-        <div class="campo" data-so-caminhao><label for="man-pkm">Próxima com quantos km</label><input type="text" id="man-pkm" name="proximaKm" data-tipo="int" inputmode="numeric" autocomplete="off"><span class="dica">Ex.: troca de óleo: km de hoje + 30.000</span></div>
-        <div class="campo"><label for="man-pdata">Próxima na data</label><input type="date" id="man-pdata" name="proximaData"><span class="dica">Deixe em branco se não tiver.</span></div>
-        <div class="campo largo" id="man-plano-box" hidden><span class="rot">Itens do plano feitos nesta manutenção</span><div class="filtros" id="man-plano"></div><span class="dica">Marcar zera o ciclo do item na aba Preventiva.</span></div>
         <div class="campo"><label for="man-sinistro">Sinistro</label><select id="man-sinistro" name="sinistroId" data-lista="sinistros"></select><span class="dica">Se é o conserto de um sinistro: o custo aparece na aba Sinistros.</span></div>
       </div>
       <div class="pecas-box">
@@ -660,11 +656,6 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
       <input type="hidden" name="pendenciaId"><!-- a pendência do checklist que esta manutenção fecha (no fim: "Editar" foca o primeiro campo) -->
     </form>
 
-    <section class="bloco" id="bloco-proximas">
-      <div class="bloco-cab"><div><h2 class="h2">Próximas manutenções</h2><p class="hint">A última de cada serviço, em cada veículo, com a próxima marcada.</p></div></div>
-      <div class="tabela-box"><table class="tabela" id="t-proximas"></table></div>
-    </section>
-
     <section class="bloco">
       <div class="bloco-cab">
         <div><h2 class="h2">Manutenções feitas</h2><p class="hint" id="man-resumo"></p></div>
@@ -675,47 +666,6 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
         </div>
       </div>
       <div class="tabela-box"><table class="tabela" id="t-man"></table></div>
-    </section>
-  </section>
-
-  <!-- PREVENTIVA -->
-  <section class="vista" id="v-preventiva" data-vista="preventiva" hidden>
-    <div class="cab"><div class="bloco" style="gap:4px"><h1 class="h1">Preventiva</h1><p class="hint">O plano de cada caminhão: a cada tantos km, dias ou meses e horas de munck. Vale o que chegar primeiro.</p><p class="hint" id="prev-horas"></p></div></div>
-
-    <section class="bloco">
-      <div class="bloco-cab">
-        <div><h2 class="h2">Situação</h2><p class="hint" id="prev-resumo"></p></div>
-        <div class="filtros">
-          <label class="sr" for="fp-cam">Caminhão</label><select id="fp-cam" data-lista="filtro-caminhoes" data-vazio="Todos os caminhões"></select>
-          <label class="sr" for="fp-sit">Situação</label><select id="fp-sit"><option value="">Todas as situações</option><option value="vencida">Vencidas</option><option value="breve">Vencem em breve</option><option value="sem">Sem a última vez</option><option value="ok">Em dia</option></select>
-        </div>
-      </div>
-      <div class="tabela-box"><table class="tabela" id="t-prev"></table></div>
-    </section>
-
-    <section class="bloco">
-      <div class="bloco-cab">
-        <div><h2 class="h2">Plano do caminhão</h2><p class="hint">A manutenção lançada com o item marcado zera o ciclo.</p></div>
-        <div class="filtros"><label class="sr" for="pv-cam">Caminhão do plano</label><select id="pv-cam" data-lista="caminhoes"></select></div>
-      </div>
-      <div class="tabela-box"><table class="tabela" id="t-pv-itens"></table></div>
-      <div class="acoes-linha" id="pv-copiar-box"></div>
-      <form class="ficha" id="f-pv" novalidate>
-        <div class="ficha-cab">
-          <h3 class="h2" data-novo="Novo item do plano" data-editar="Editar item do plano">Novo item do plano</h3>
-          <button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a edição</button>
-        </div>
-        <div class="campos">
-          <div class="campo largo"><label for="pv-nome">Item</label><input type="text" id="pv-nome" name="nome" list="lista-itens-plano" autocomplete="off" placeholder="Troca de óleo do motor, Filtros, Revisão do munck…"></div>
-          <div class="campo"><label for="pv-km">A cada quantos km</label><input type="text" id="pv-km" name="km" data-tipo="int" inputmode="numeric" autocomplete="off"></div>
-          <div class="campo"><label for="pv-prazo">A cada quanto tempo</label><input type="text" id="pv-prazo" name="prazo" data-tipo="int" inputmode="numeric" autocomplete="off" maxlength="4"></div>
-          <div class="campo"><label for="pv-unidade">Tempo em</label><select id="pv-unidade" name="unidade"><option value="meses">meses</option><option value="dias">dias</option></select></div>
-          <div class="campo"><label for="pv-horas">A cada quantas horas de munck</label><input type="text" id="pv-horas" name="horas" data-tipo="dec" inputmode="decimal" autocomplete="off"><span class="dica">Pelo horímetro das operações do Controle.</span></div>
-          <div class="campo"><label for="pv-ultima">Última feita em</label><input type="date" id="pv-ultima" name="ultimaData"></div>
-          <div class="campo"><label for="pv-ultima-km">Com quantos km</label><input type="text" id="pv-ultima-km" name="ultimaKm" data-tipo="int" inputmode="numeric" autocomplete="off"><span class="dica">Em branco: o km do caminhão naquela data.</span></div>
-        </div>
-        <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar item" data-editar="Salvar alterações">Salvar item</button><p class="f-msg" role="status"></p></div>
-      </form>
     </section>
   </section>
 
@@ -975,9 +925,8 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     </section>
 
     <section class="bloco" id="sec-config">
-      <div class="bloco-cab"><div><h2 class="h2">Configurações</h2><p class="hint">Quando um item da preventiva passa a “vence em breve” e quando o consumo, os pontos em multas e o sulco dos pneus viram aviso no Painel.</p></div></div>
+      <div class="bloco-cab"><div><h2 class="h2">Configurações</h2><p class="hint">Quando o consumo, os pontos em multas e o sulco dos pneus viram aviso no Painel.</p></div></div>
       <form class="metas barra-rel" id="f-config" novalidate>
-        <label for="cfg-breve">Preventiva: “em breve” com</label><input type="text" id="cfg-breve" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="90"><span>% do intervalo</span>
         <label for="cfg-desvio">Consumo: avisar com o último tanque</label><input type="text" id="cfg-desvio" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="20"><span>% pior que a média</span>
         <label for="cfg-pontos">Multas: avisar com</label><input type="text" id="cfg-pontos" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="30"><span>pontos do motorista em 12 meses</span>
         <label for="cfg-sulco">Pneus: avisar com sulco de</label><input type="text" id="cfg-sulco" inputmode="decimal" autocomplete="off" maxlength="4" placeholder="3"><span>mm ou menos</span>
@@ -1289,7 +1238,6 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
 <datalist id="lista-pecas"></datalist>
 <datalist id="lista-oficinas"></datalist>
 <datalist id="lista-empresas"></datalist>
-<datalist id="lista-itens-plano"><option value="Troca de óleo do motor"><option value="Filtros de óleo, ar e diesel"><option value="Revisão do munck"><option value="Óleo hidráulico do munck"><option value="Cabo de aço do munck"><option value="Lubrificação e graxa"><option value="Óleo do câmbio e diferencial"><option value="Freios"><option value="Correias"></datalist>
 <datalist id="lista-seguradoras"><option value="Porto Seguro"><option value="Tokio Marine"><option value="Allianz"><option value="HDI"><option value="Mapfre"><option value="Bradesco Seguros"><option value="Sompo"><option value="Zurich"><option value="Yelum (Liberty)"><option value="Suhai"><option value="Azul Seguros"><option value="Itaú Seguros"><option value="SulAmérica"></datalist>
 <datalist id="lista-marcas"><option value="Volvo"><option value="Scania"><option value="Mercedes-Benz"><option value="DAF"><option value="Volkswagen"><option value="Iveco"><option value="Ford"></datalist>
 <datalist id="lista-fabricantes"><option value="Randon"><option value="Librelato"><option value="Facchini"><option value="Noma"><option value="Guerra"><option value="Rodofort"><option value="Pastre"><option value="Schiffer"></datalist>
@@ -1981,7 +1929,7 @@ function render() {
   else if (UI.aba === 'sinistros') renderSinistros();
   else if (UI.aba === 'oficina') osRender();
   else if (UI.aba === 'pneus') pneuRender();
-  renderMelhorias(); // aba Preventiva e os blocos de vencimentos, consumo e configurações
+  renderMelhorias(); // blocos de vencimentos, consumo e configurações
 }
 
 function renderEstado() {
@@ -2121,17 +2069,7 @@ function calcAlertas() {
       else if (d <= avisosCfg().dias) out.push({ nivel: 'breve', ordem: d, txt: `${nome} de ${m.nome} vence ${d === 0 ? 'hoje' : d === 1 ? 'amanhã' : 'em ' + d + ' dias'} (${fmtData(m[campo])}).` });
     }
   }
-  for (const p of proximasManutencoes()) {
-    if (p.faltaKm != null) {
-      if (p.faltaKm <= 0) out.push({ nivel: 'vencido', ordem: -100000 + p.faltaKm, txt: `${p.tipo} do ${p.placa}: passou ${fKm(-p.faltaKm)} do previsto (${fKm(p.proximaKm)}).` });
-      else if (p.faltaKm <= 2000) out.push({ nivel: 'breve', ordem: p.faltaKm / 100, txt: `${p.tipo} do ${p.placa}: faltam ${fKm(p.faltaKm)} (previsto aos ${fKm(p.proximaKm)}).` });
-    }
-    if (p.faltaDias != null) {
-      if (p.faltaDias < 0) out.push({ nivel: 'vencido', ordem: p.faltaDias, txt: `${p.tipo} do ${p.placa}: estava marcada para ${fmtData(p.proximaData)}.` });
-      else if (p.faltaDias <= 15) out.push({ nivel: 'breve', ordem: p.faltaDias, txt: `${p.tipo} do ${p.placa}: marcada para ${fmtData(p.proximaData)} (${p.faltaDias === 0 ? 'hoje' : 'em ' + p.faltaDias + ' dias'}).` });
-    }
-  }
-  out.push(...alertasMelhorias()); // preventiva, cursos dos motoristas e consumo
+  out.push(...alertasMelhorias()); // cursos dos motoristas e consumo
   out.push(...alertasMultas()); // indicação do condutor, boleto e pontos
   out.push(...alertasAcessorios()); // inspeção e validade dos acessórios de içamento
   out.push(...alertasSinistros()); // franquia a pagar e valor a receber
@@ -2166,28 +2104,6 @@ function calcAlertas() {
   const peso = { vencido: 0, checklist: 0.5, breve: 1, estoque: 1.5, aviso: 2 };
   return out.sort((a, b) => peso[a.nivel] - peso[b.nivel] || a.ordem - b.ordem);
 }
-function proximasManutencoes() {
-  const ult = new Map();
-  for (const m of D.manutencoes.values()) {
-    const k = m.veiculoTipo + ':' + m.veiculoId + ':' + m.tipo;
-    const u = ult.get(k);
-    if (!u || m.data > u.data || (m.data === u.data && (m.km || 0) > (u.km || 0))) ult.set(k, m);
-  }
-  const h = hojeISO();
-  const out = [];
-  for (const m of ult.values()) {
-    if (!m.proximaKm && !m.proximaData) continue;
-    const v = m.veiculoTipo === 'caminhao' ? cam(m.veiculoId) : semi(m.veiculoId);
-    if (!v || v.situacao === 'fora' || !naCat(m.veiculoTipo, v)) continue;
-    const r = { m, tipo: m.tipo, placa: mostraPlaca(v.placa), veiculo: v, veiculoTipo: m.veiculoTipo, proximaKm: null, proximaData: null, faltaKm: null, faltaDias: null };
-    if (m.proximaKm && m.veiculoTipo === 'caminhao') { r.proximaKm = m.proximaKm; r.faltaKm = m.proximaKm - kmAtual(m.veiculoId); }
-    if (m.proximaData) { r.proximaData = m.proximaData; r.faltaDias = difDias(h, m.proximaData); }
-    if (r.proximaKm == null && r.proximaData == null) continue;
-    out.push(r);
-  }
-  return out;
-}
-
 const manutNaCat = m => naCat(m.veiculoTipo, m.veiculoTipo === 'caminhao' ? cam(m.veiculoId) : semi(m.veiculoId));
 function resumoPeriodo() {
   const dias = todos('dias').filter(r => noPeriodo(r.data) && camNaCat(r.caminhaoId));
@@ -2724,33 +2640,10 @@ function ajustarCamposManut() {
   const c = ehCam && v ? cam(v.split(':')[1]) : null;
   $('#man-km-dica').textContent = c ? 'Hodômetro atual: ' + nf0.format(kmAtual(c.id)) : '';
   if (c && !$('#f-man').dataset.editando && !$('#man-km').value && kmAtual(c.id)) $('#man-km').placeholder = nf0.format(kmAtual(c.id));
-  ajustarItensPlano();
 }
 function nomeVeic(tipo, id) { const v = tipo === 'caminhao' ? cam(id) : semi(id); return v ? mostraPlaca(v.placa) : '(apagado)'; }
 function renderManut() {
   ajustarCamposManut();
-  const prox = proximasManutencoes().sort((a, b) => {
-    const fa = Math.min(a.faltaKm != null ? a.faltaKm / 100 : 1e9, a.faltaDias != null ? a.faltaDias : 1e9);
-    const fb = Math.min(b.faltaKm != null ? b.faltaKm / 100 : 1e9, b.faltaDias != null ? b.faltaDias : 1e9);
-    return fa - fb;
-  });
-  $('#bloco-proximas').hidden = !prox.length;
-  tabela('#t-proximas', [['Veículo'], ['Serviço'], ['Feita em'], ['Próxima'], ['Situação']],
-    prox.map(p => {
-      const partes = [];
-      let nivel = 'ok', txt = 'Em dia';
-      if (p.proximaKm != null) { partes.push('aos ' + fKm(p.proximaKm)); if (p.faltaKm <= 0) { nivel = 'bad vencido'; txt = 'Passou ' + fKm(-p.faltaKm); } else { if (p.faltaKm <= 2000) { nivel = 'warn'; } txt = 'Faltam ' + fKm(p.faltaKm); } }
-      if (p.proximaData != null) {
-        partes.push('em ' + fmtData(p.proximaData));
-        const t2 = p.faltaDias < 0 ? 'Venceu há ' + plural(-p.faltaDias, 'dia', 'dias') : 'Faltam ' + plural(p.faltaDias, 'dia', 'dias');
-        if (p.faltaDias < 0) { nivel = 'bad vencido'; txt = p.proximaKm != null && p.faltaKm > 0 ? t2 : (p.proximaKm != null ? txt + ' · ' + t2 : t2); }
-        else if (p.proximaKm == null) { nivel = p.faltaDias <= 15 ? 'warn' : 'ok'; txt = t2; }
-        else { if (p.faltaDias <= 15 && nivel === 'ok') nivel = 'warn'; txt += ' · ' + t2; }
-      }
-      return `<tr><td>${p.veiculoTipo === 'caminhao' ? celVeiculoCam(p.veiculo, '') : celSemi(p.veiculo)}</td><td>${esc(p.tipo)}</td>
-        <td class="d">${esc(fmtData(p.m.data))}${p.m.km ? `<div class="fraco">${fKm(p.m.km)}</div>` : ''}</td><td>${esc(partes.join(' ou '))}</td><td><span class="pill ${nivel}">${esc(txt)}</span></td></tr>`;
-    }), null, '');
-
   const fv = $('#fm-veic').value;
   const lista = todos('manutencoes').filter(m => (fv ? m.veiculoTipo + ':' + m.veiculoId === fv : manutNaCat(m)) && filtroMes('#fm-mes', m.data))
     .sort((a, b) => (b.data > a.data ? 1 : b.data < a.data ? -1 : 0));
@@ -4216,7 +4109,7 @@ function limparForm(f, manter) {
   if (msg) { msg.textContent = ''; msg.className = 'f-msg'; }
   if (f.id === 'f-dia') { $('#dia-calc').innerHTML = ''; $('#dia-conj-box').hidden = true; $('#dia-conj').checked = true; }
   if (f.id === 'f-ab') { $('#ab-calc').innerHTML = ''; delete $('#ab-valor').dataset.auto; ajustarTanque(''); $('#ab-onde-dica').textContent = ''; }
-  if (f.id === 'f-man') { $('#man-km').placeholder = ''; ajustarCamposManut(); mostrarPecas([]); ajustarItensPlano([]); }
+  if (f.id === 'f-man') { $('#man-km').placeholder = ''; ajustarCamposManut(); mostrarPecas([]); }
   if (f.id === 'f-doc') { delete f.dataset.substitui; $('#doc-arquivo').value = ''; $('#doc-arquivo-limpar').hidden = true; mostrarArquivoAtual(null); ajustarDoc(); }
   if (f.id === 'f-multa') { $('#mu-arquivo').value = ''; mostrarArquivoAtual(null, f); delete $('#mu-mot').dataset.sugerido; $('#mu-mot-dica').textContent = ''; ajustarMulta(); }
   if (f.id === 'f-aces') { $('#ac-arquivo').value = ''; mostrarArquivoAtual(null, f); }
@@ -4298,15 +4191,12 @@ async function salvarForm(f) {
     o.veiculoTipo = vt; o.veiculoId = vid; delete o.veiculo;
     if (vt !== 'caminhao') { o.km = null; o.proximaKm = null; }
     if (o.km != null && isNaN(o.km)) return marcarErro(f, 'km', 'O km tem que ser só números.');
-    if (o.proximaKm != null && isNaN(o.proximaKm)) return marcarErro(f, 'proximaKm', 'O km da próxima tem que ser só números.');
     const pecas = pecasDoForm(f);
     if (!pecas) return;
     if (o.servico != null && (isNaN(o.servico) || o.servico < 0)) return marcarErro(f, 'servico', 'O serviço tem que ser só números, como 250,00 (0 se foi na garantia).');
     if (o.servico == null && !pecas.length) return marcarErro(f, 'servico', 'Escreva o valor da mão de obra ou do serviço (0 se foi na garantia), ou lance as peças.');
-    if (o.proximaKm && o.km && o.proximaKm <= o.km) return marcarErro(f, 'proximaKm', 'A próxima precisa ser com mais km do que agora.');
     o.servico = o.servico || 0;
     o.pecas = pecas;
-    o.planoItens = vt === 'caminhao' ? itensPlanoMarcados() : []; // itens da Preventiva que esta manutenção zera
     o.valor = centavos(o.servico + pecas.reduce((t, p) => t + custoPeca(p), 0)); // o total: é o que os relatórios usam
     const sin = o.sinistroId && D.sinistros.get(o.sinistroId);
     if (sin && sin.veiculoId !== vid) return marcarErro(f, 'sinistroId', 'Esse sinistro é de outro veículo.');
@@ -4457,7 +4347,7 @@ function editar(col, id) {
   modoForm(f, id);
   if (col === 'dias') calcDia();
   if (col === 'abastecimentos') { ajustarTanque(reg.tanqueId || ''); calcAb(); }
-  if (col === 'manutencoes') { ajustarCamposManut(); mostrarPecas(Array.isArray(reg.pecas) ? reg.pecas : []); ajustarItensPlano(reg.planoItens || []); }
+  if (col === 'manutencoes') { ajustarCamposManut(); mostrarPecas(Array.isArray(reg.pecas) ? reg.pecas : []); }
   if (col === 'documentos') { ajustarDoc(); mostrarArquivoAtual(reg); }
   if (col === 'multas') { ajustarMulta(); mostrarArquivoAtual(reg, f); }
   if (col === 'acessorios') mostrarArquivoAtual(reg, f);
@@ -4515,9 +4405,9 @@ async function salvarTroca(camId) {
 }
 
 /* ====================================================================
-   PREVENTIVA, VENCIMENTOS E CONSUMO
-   O plano de preventiva fica no próprio caminhão (caminhoes[].preventiva) e a manutenção marca
-   os itens feitos (planoItens). Horas de munck: operações do Controle (mesmo id do caminhão).
+   VENCIMENTOS E CONSUMO
+   Horas de munck: operações do Controle (mesmo id do caminhão).
+   A aba Preventiva saiu; o plano antigo (caminhoes[].preventiva, manutencoes[].planoItens) fica guardado.
    ==================================================================== */
 /* percentuais das Configurações: "em breve" com X% do intervalo e consumo X% pior que a média */
 function percentuais() {
@@ -4543,24 +4433,6 @@ function horasMunck(camId, depoisDe, ate) {
   if (!OPER.ok) return null;
   return OPER.km.reduce((t, r) => t + (r && r.caminhaoId === camId && r.data > (depoisDe || '') && (!ate || r.data <= ate) ? horasOp(r) : 0), 0);
 }
-/* km do caminhão naquela data: o maior km lançado até ela, ou o km do cadastro */
-function kmNaData(camId, data) {
-  const c = cam(camId);
-  let km = (c && c.kmInicial) || 0;
-  for (const r of D.dias.values()) if (r.caminhaoId === camId && r.data <= data && r.kmFinal > km) km = r.kmFinal;
-  for (const a of D.abastecimentos.values()) if (a.caminhaoId === camId && a.data <= data && a.km > km) km = a.km;
-  for (const m of D.manutencoes.values()) if (m.veiculoTipo === 'caminhao' && m.veiculoId === camId && m.data <= data && m.km > km) km = m.km;
-  return km || null;
-}
-/* a última vez do item: "última feita em" do plano ou a manutenção com o item marcado, a mais nova */
-function ultimaFeita(c, item) {
-  let u = item.ultimaData ? { data: item.ultimaData, km: item.ultimaKm > 0 ? item.ultimaKm : null } : null;
-  for (const m of D.manutencoes.values()) {
-    if (m.veiculoTipo !== 'caminhao' || m.veiculoId !== c.id || !m.data || !Array.isArray(m.planoItens) || !m.planoItens.includes(item.id)) continue;
-    if (!u || m.data > u.data || (m.data === u.data && (m.km || 0) >= (u.km || 0))) u = { data: m.data, km: m.km > 0 ? m.km : null, manutencaoId: m.id };
-  }
-  return u;
-}
 function somaPrazo(data, n, unidade) {
   if (unidade !== 'meses') return somaDias(data, n);
   const d = dataDe(data), dia = d.getDate();
@@ -4570,156 +4442,8 @@ function somaPrazo(data, n, unidade) {
   return iso(d);
 }
 const fH = n => nf1.format(n).replace(/,0$/, '') + ' h';
-/* situação de um item do plano: vale o que chegar primeiro (a parte com mais do intervalo usado) */
-function situacaoItem(c, item) {
-  const ultima = ultimaFeita(c, item);
-  if (!ultima) return { ultima, partes: [], frac: null, nivel: 'sem', txt: 'Informe a última vez' };
-  const h = hojeISO(), partes = [];
-  const base = ultima.km || kmNaData(c.id, ultima.data);
-  if (item.km > 0 && base) {
-    const usado = kmAtual(c.id) - base, falta = item.km - usado;
-    partes.push({ tipo: 'km', falta, frac: usado / item.km, txt: falta > 0 ? 'faltam ' + fKm(falta) : 'passou ' + fKm(-falta) });
-  }
-  if (item.prazo > 0) {
-    const vence = somaPrazo(ultima.data, item.prazo, item.unidade), falta = difDias(h, vence);
-    partes.push({ tipo: 'data', falta, vence, frac: difDias(ultima.data, h) / Math.max(1, difDias(ultima.data, vence)),
-      txt: falta > 1 ? `faltam ${nf0.format(falta)} dias` : falta === 1 ? 'falta 1 dia' : falta === 0 ? 'vence hoje' : 'venceu há ' + plural(-falta, 'dia', 'dias') });
-  }
-  const horas = item.horas > 0 ? horasMunck(c.id, ultima.data) : null;
-  if (horas != null) {
-    const falta = item.horas - horas;
-    partes.push({ tipo: 'horas', falta, frac: horas / item.horas, txt: falta > 0 ? 'faltam ' + fH(falta) : 'passou ' + fH(-falta) });
-  }
-  if (!partes.length) return { ultima, partes, frac: null, nivel: 'sem', txt: 'Sem como medir' };
-  partes.sort((a, b) => b.frac - a.frac);
-  const frac = partes[0].frac;
-  const nivel = frac >= 1 ? 'vencida' : frac >= percentuais().breve / 100 ? 'breve' : 'ok';
-  return { ultima, partes, frac, nivel, txt: { vencida: 'Vencida', breve: 'Em breve', ok: 'Em dia' }[nivel] };
-}
-
-/* ---------- aba Preventiva ---------- */
-PADROES['f-pv'] = () => ({ unidade: 'meses' });
-const ORDEM_PREV = { vencida: 0, breve: 1, sem: 2, ok: 3 };
-const PILL_PREV = { vencida: 'bad vencido', breve: 'warn', sem: 'info', ok: 'ok' };
-/* "a cada" do item: 10.000 km ou 6 meses ou 250 h */
-function intervaloTxt(i) {
-  const dias = i.unidade === 'dias';
-  return [i.km > 0 ? fKm(i.km) : '', i.prazo > 0 ? plural(i.prazo, dias ? 'dia' : 'mês', dias ? 'dias' : 'meses') : '', i.horas > 0 ? fH(i.horas) : ''].filter(Boolean).join(' ou ');
-}
-function ultimaHTML(s) {
-  if (!s.ultima) return '<span class="sem">—</span>';
-  return esc(fmtData(s.ultima.data)) + (s.ultima.km ? `<div class="fraco">${fKm(s.ultima.km)}</div>` : '') + (s.ultima.manutencaoId ? '<div class="fraco">pela manutenção</div>' : '');
-}
-function situacaoHTML(s) { return `<span class="pill ${PILL_PREV[s.nivel]}">${esc(s.txt)}</span>${s.partes.length ? `<div class="fraco">${esc(s.partes.map(x => x.txt).join(' · '))}</div>` : ''}`; }
-const outrosDoTipo = c => (c.tipo ? todos('caminhoes').filter(x => x.id !== c.id && x.situacao !== 'fora' && x.tipo === c.tipo) : []);
 /* "Apagar? Sim/Não" com a chave própria de cada lista (a mesma chave em duas listas pergunta nas duas) */
 const simNao = (acao, id) => `<span class="conf">Apagar? <button class="lnk perigo" type="button" data-acao="${acao}" data-item="${esc(id)}">Sim, apagar</button><button class="lnk" type="button" data-acao="apagar-nao">Não</button></span>`;
-function acoesItem(id) {
-  if (UI.confirmar === 'pv:' + id) return simNao('pv-apagar-sim', id);
-  return `<button class="lnk" type="button" data-acao="pv-editar" data-item="${esc(id)}">Editar</button><button class="lnk" type="button" data-acao="pv-apagar" data-item="${esc(id)}">Apagar</button>`;
-}
-function renderPreventiva() {
-  $('#prev-horas').textContent = OPER.ok ? 'As horas de munck vêm das operações do Controle de Operação.' : 'Horas de munck só pelo Painel Deconto, com o Controle de Operação. Sem ele, valem o km e a data.';
-  // situação: todos os itens dos caminhões ativos, o mais urgente primeiro
-  const fc = $('#fp-cam').value, fs = $('#fp-sit').value;
-  const linhas = camAtivos().filter(c => !fc || c.id === fc).flatMap(c => (c.preventiva || []).map(item => ({ c, item, s: situacaoItem(c, item) })));
-  const n = { vencida: 0, breve: 0, sem: 0, ok: 0 };
-  linhas.forEach(x => { n[x.s.nivel]++; });
-  $('#prev-resumo').textContent = [n.vencida ? plural(n.vencida, 'vencida', 'vencidas') : '', n.breve ? plural(n.breve, 'vence em breve', 'vencem em breve') : '', n.sem ? nf0.format(n.sem) + ' sem a última vez' : '', n.ok ? nf0.format(n.ok) + ' em dia' : ''].filter(Boolean).join(' · ');
-  tabela('#t-prev', [['Caminhão'], ['Item'], ['A cada'], ['Última'], ['Situação']],
-    linhas.filter(x => !fs || x.s.nivel === fs).sort((a, b) => ORDEM_PREV[a.s.nivel] - ORDEM_PREV[b.s.nivel] || (b.s.frac || 0) - (a.s.frac || 0))
-      .map(({ c, item, s }) => `<tr><td>${celVeiculoCam(c, '')}</td><td class="forte">${esc(item.nome)}</td><td>${esc(intervaloTxt(item))}</td><td class="d">${ultimaHTML(s)}</td><td>${situacaoHTML(s)}</td></tr>`),
-    null, linhas.length ? 'Nenhum item com este filtro.' : 'Nenhum plano cadastrado ainda. Escolha o caminhão abaixo e cadastre os itens.');
-  // plano do caminhão escolhido
-  const sel = $('#pv-cam');
-  if (!sel.value && camAtivos().length) sel.value = camAtivos()[0].id;
-  const c = cam(sel.value), itens = c ? c.preventiva || [] : [];
-  $('#f-pv').hidden = !c;
-  tabela('#t-pv-itens', [['Item'], ['A cada'], ['Última'], ['Situação'], ['', 'n']],
-    itens.map(item => { const s = situacaoItem(c, item); return `<tr><td class="forte">${esc(item.nome)}</td><td>${esc(intervaloTxt(item))}</td><td class="d">${ultimaHTML(s)}</td><td>${situacaoHTML(s)}</td><td class="acoes">${acoesItem(item.id)}</td></tr>`; }),
-    null, c ? 'Este caminhão ainda não tem plano. Cadastre o primeiro item abaixo.' : 'Cadastre um caminhão na aba Frota.');
-  const iguais = itens.length ? outrosDoTipo(c) : [];
-  $('#pv-copiar-box').innerHTML = iguais.length ? `<button class="btn ghost small" type="button" data-acao="pv-copiar">Copiar este plano para ${iguais.length === 1 ? 'o outro caminhão' : 'os outros ' + iguais.length + ' caminhões'} do tipo ${esc(c.tipo)}</button>` : '';
-}
-async function salvarItemPlano() {
-  const f = $('#f-pv'), c = cam($('#pv-cam').value);
-  if (f.dataset.salvando) return;
-  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
-  if (!c) { msgForm(f, 'Escolha o caminhão.', 'erro'); return; }
-  const o = lerForm(f);
-  if (!o.nome) return marcarErro(f, 'nome', 'Escreva o item do plano, como Troca de óleo do motor.');
-  for (const [k, txt] of [['km', 'O km'], ['prazo', 'O tempo'], ['horas', 'As horas'], ['ultimaKm', 'O km da última vez']]) if (o[k] != null && (isNaN(o[k]) || o[k] < 0)) return marcarErro(f, k, txt + ' tem que ser só números.');
-  if (!(o.km > 0 || o.prazo > 0 || o.horas > 0)) return marcarErro(f, 'km', 'Escreva a cada quantos km, quanto tempo ou quantas horas de munck.');
-  if (o.ultimaData && o.ultimaData > hojeISO()) return marcarErro(f, 'ultimaData', 'A última vez não pode ser depois de hoje.');
-  const id = f.dataset.editando || novoId('pv'), antes = c.preventiva || [];
-  const item = { id, nome: o.nome, km: o.km || null, prazo: o.prazo || null, unidade: o.unidade === 'dias' ? 'dias' : 'meses', horas: o.horas || null, ultimaData: o.ultimaData || '', ultimaKm: o.ultimaKm || null };
-  const lista = antes.some(i => i.id === id) ? antes.map(i => (i.id === id ? item : i)) : [...antes, item];
-  f.dataset.salvando = '1';
-  try {
-    await gravar('caminhoes', Object.assign({}, c, { preventiva: lista }));
-    limparForm(f);
-    toast(`${item.nome} salvo no plano do ${mostraPlaca(c.placa)}.`);
-  } catch (e) { msgForm(f, msgErro(e), 'erro'); }
-  finally { delete f.dataset.salvando; }
-}
-function editarItemPlano(id) {
-  const c = cam($('#pv-cam').value), item = c && (c.preventiva || []).find(i => i.id === id);
-  if (!item) return;
-  const f = $('#f-pv');
-  limparForm(f);
-  preencherForm(f, item);
-  modoForm(f, id);
-  f.scrollIntoView({ block: 'start' });
-  $('#pv-nome').focus({ preventScroll: true });
-}
-async function apagarItemPlano(id) {
-  const c = cam($('#pv-cam').value);
-  UI.confirmar = null;
-  if (!c) { agendarRender(); return; }
-  try {
-    await gravar('caminhoes', Object.assign({}, c, { preventiva: (c.preventiva || []).filter(i => i.id !== id) }));
-    if ($('#f-pv').dataset.editando === id) limparForm($('#f-pv'));
-    toast('Apagado.');
-  } catch (e) { toast(msgErro(e), true); agendarRender(); }
-}
-/* copia os intervalos para os outros caminhões do mesmo tipo: item de mesmo nome muda o intervalo e
-   fica com a última vez dele; item que falta entra sem a última vez (cada caminhão tem a sua) */
-async function copiarPlano(camId) {
-  const c = cam(camId);
-  if (!c || !(c.preventiva || []).length) return 0;
-  const mesmoNome = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-  const ops = outrosDoTipo(c).map(o => {
-    const lista = (o.preventiva || []).map(i => Object.assign({}, i));
-    for (const item of c.preventiva) {
-      const intervalo = { km: item.km || null, prazo: item.prazo || null, unidade: item.unidade === 'dias' ? 'dias' : 'meses', horas: item.horas || null };
-      const igual = lista.find(i => mesmoNome(i.nome, item.nome));
-      if (igual) Object.assign(igual, intervalo);
-      else lista.push(Object.assign({ id: novoId('pv'), nome: item.nome, ultimaData: '', ultimaKm: null }, intervalo));
-    }
-    return ['set', 'caminhoes', Object.assign({}, o, { preventiva: lista })];
-  });
-  if (!ops.length) return 0;
-  try { await gravarVarios(ops); toast(`Plano copiado para ${plural(ops.length, 'caminhão', 'caminhões')} do tipo ${c.tipo}.`); }
-  catch (e) { toast(msgErro(e), true); }
-  return ops.length;
-}
-
-/* ---------- itens do plano na Manutenção ---------- */
-const itensPlanoMarcados = () => $$('#man-plano input:checked').map(i => i.value);
-/* caixas dos itens do plano do caminhão escolhido; refaz quando muda o caminhão ou o plano,
-   mantendo as marcadas (ou marcando as que vierem) */
-function ajustarItensPlano(marcados) {
-  const v = $('#man-veic').value, c = v.startsWith('caminhao:') ? cam(v.split(':')[1]) : null;
-  const itens = (c && c.preventiva) || [], box = $('#man-plano');
-  const sig = JSON.stringify([v, itens.map(i => [i.id, i.nome])]);
-  if (marcados || box.dataset.sig !== sig) {
-    const marcar = new Set(marcados || itensPlanoMarcados());
-    box.innerHTML = itens.map(i => `<label class="check"><input type="checkbox" value="${esc(i.id)}"${marcar.has(i.id) ? ' checked' : ''}><span>${esc(i.nome)}</span></label>`).join('');
-    box.dataset.sig = sig;
-  }
-  $('#man-plano-box').hidden = !itens.length;
-}
-
 /* ---------- vencimentos: cursos dos motoristas e laudos dos veículos ---------- */
 ROTULOS_DOC['Laudo do munck/guindauto (ART)'] = { numero: 'Número da ART', emissao: 'Data do laudo', vencimento: 'Validade do laudo' };
 TIPOS_CURSO.forEach(t => { ROTULOS_DOC[t] = { numero: 'Número do certificado', emissao: 'Data do curso', vencimento: 'Validade' }; });
@@ -4807,10 +4531,6 @@ function alertasMelhorias() {
     if (dd < 0) out.push({ nivel: 'vencido', ordem: dd, txt: `${nome} venceu em ${fmtData(d.vencimento)}.` });
     else if (dd <= avisosCfg().dias) out.push({ nivel: 'breve', ordem: dd, txt: `${nome} vence ${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : 'em ' + dd + ' dias'} (${fmtData(d.vencimento)}).` });
   }
-  for (const c of camAtivos()) for (const item of c.preventiva || []) {
-    const s = situacaoItem(c, item);
-    if (s.nivel === 'vencida' || s.nivel === 'breve') out.push({ nivel: s.nivel === 'vencida' ? 'vencido' : 'breve', ordem: s.nivel === 'vencida' ? -100 * s.frac : 100 * (1 - s.frac), txt: `${item.nome} do ${mostraPlaca(c.placa)}: ${s.partes.map(x => x.txt).join(', ')}.` });
-  }
   for (const c of camAtivos()) {
     const r = consumoCam(c.id);
     if (r.alerta) out.push({ nivel: 'aviso', ordem: -100 * r.pior, txt: `Consumo do ${mostraPlaca(c.placa)} no último tanque (${fmtData(r.ultimo.data)}): ${fKml(r.ultimo.kml)}, ${pct(r.pior)} pior que a média (${fKml(r.media)}).` });
@@ -4823,14 +4543,12 @@ function preencherConfig() {
   const c = Object.assign({ pontos: limitePontos(), sulco: pneuLimiteSulco() }, percentuais()), f = $('#f-config'), sig = JSON.stringify(c);
   if (f.dataset.sig === sig || f.contains(document.activeElement)) return;
   f.dataset.sig = sig;
-  $('#cfg-breve').value = c.breve;
   $('#cfg-desvio').value = c.desvio;
   $('#cfg-pontos').value = c.pontos;
   $('#cfg-sulco').value = String(c.sulco).replace('.', ',');
 }
 async function salvarConfig() {
-  const breve = lerNumero($('#cfg-breve').value, true), desvio = lerNumero($('#cfg-desvio').value, true), pontos = lerNumero($('#cfg-pontos').value, true);
-  if (!(breve >= 1 && breve <= 99)) { toast('Escreva de 1 a 99 % para o “em breve” da preventiva.', true); $('#cfg-breve').focus(); return; }
+  const breve = percentuais().breve, desvio = lerNumero($('#cfg-desvio').value, true), pontos = lerNumero($('#cfg-pontos').value, true); // breve: o da Preventiva antiga, fica guardado
   if (!(desvio >= 1 && desvio <= 90)) { toast('Escreva de 1 a 90 % para o aviso de consumo.', true); $('#cfg-desvio').focus(); return; }
   if (!(pontos >= 1 && pontos <= 99)) { toast('Escreva de 1 a 99 pontos para o aviso de multas.', true); $('#cfg-pontos').focus(); return; }
   const sulco = lerNumero($('#cfg-sulco').value, false);
@@ -4839,13 +4557,12 @@ async function salvarConfig() {
     await gravarVarios([['set', 'config', { id: 'percentuais', breve, desvio }], ['set', 'config', { id: 'multas', limitePontos: pontos }], ['set', 'config', { id: 'pneus', limiteSulco: sulco }]]);
     $('#f-config').dataset.sig = '';
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    toast(`Configurações salvas: em breve com ${breve}% do intervalo; consumo avisa com ${desvio}% pior; multas avisam com ${pontos} pontos; pneus avisam com ${pneuMm(sulco)}.`);
+    toast(`Configurações salvas: consumo avisa com ${desvio}% pior; multas avisam com ${pontos} pontos; pneus avisam com ${pneuMm(sulco)}.`);
   } catch (e) { toast(msgErro(e), true); }
 }
 
 function renderMelhorias() {
-  if (UI.aba === 'preventiva') renderPreventiva();
-  else if (UI.aba === 'documentos') renderVencimentos();
+  if (UI.aba === 'documentos') renderVencimentos();
   else if (UI.aba === 'abastecer') renderConsumo();
   else if (UI.aba === 'frota') preencherConfig();
 }
@@ -4854,23 +4571,17 @@ function ligarMelhorias() {
     const b = e.target.closest('[data-acao]');
     if (!b) return;
     const acao = b.dataset.acao, id = b.dataset.item;
-    if (acao === 'pv-editar') editarItemPlano(id);
-    else if (acao === 'pv-apagar') { UI.confirmar = 'pv:' + id; render(); }
-    else if (acao === 'pv-apagar-sim') apagarItemPlano(id);
-    else if (acao === 'pv-copiar') copiarPlano($('#pv-cam').value);
-    else if (acao === 'venc-apagar') { UI.confirmar = 'venc:' + id; render(); const s = $('#t-venc [data-acao="apagar-nao"]'); if (s) s.focus(); }
+    if (acao === 'venc-apagar') { UI.confirmar = 'venc:' + id; render(); const s = $('#t-venc [data-acao="apagar-nao"]'); if (s) s.focus(); }
     else if (acao === 'venc-apagar-sim') apagarRegistro('documentos', id);
     else if (acao === 'novo-curso') { const f = novoDocPara('', { tipo: TIPOS_CURSO[0] }); msgForm(f, 'Curso: escolha o motorista, o curso e a validade, e anexe o certificado.', ''); $('#doc-veic').focus({ preventScroll: true }); }
   });
   document.addEventListener('change', e => {
     const id = e.target.id;
-    if (id === 'pv-cam') { limparForm($('#f-pv')); UI.confirmar = null; render(); }
-    else if (['fp-cam', 'fp-sit', 'fv-quem', 'fv-sit', 'cons-cam'].includes(id)) render();
+    if (['fv-quem', 'fv-sit', 'cons-cam'].includes(id)) render();
     else if (id === 'doc-veic') ajustarDoc();
   });
   document.addEventListener('submit', e => {
-    if (e.target.id === 'f-pv') { e.preventDefault(); salvarItemPlano(); }
-    else if (e.target.id === 'f-config') { e.preventDefault(); salvarConfig(); }
+    if (e.target.id === 'f-config') { e.preventDefault(); salvarConfig(); }
   });
 }
 
@@ -5169,7 +4880,7 @@ function mostrarAba(aba) {
 }
 function rotear() {
   const h = (location.hash || '').replace('#', '');
-  mostrarAba(['painel', 'dia', 'abastecer', 'manutencao', 'preventiva', 'documentos', 'multas', 'relatorio', 'frota', 'checklist', 'acessorios', 'sinistros', 'oficina', 'pneus'].includes(h) ? h : 'painel');
+  mostrarAba(['painel', 'dia', 'abastecer', 'manutencao', 'documentos', 'multas', 'relatorio', 'frota', 'checklist', 'acessorios', 'sinistros', 'oficina', 'pneus'].includes(h) ? h : 'painel');
 }
 
 function ligarEventos() {

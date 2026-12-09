@@ -24,17 +24,11 @@ com gráficos e o extrato de cada caminhão.
    diferença e o L/h do munck nos últimos 90 dias (litros de diesel ÷ horas das operações do Controle,
    quando houver horas), com um gráfico do km/l de cada tanque. Quando o último tanque fica 20% pior que
    a média (com pelo menos 3 tanques antes), avisa no Painel.
-4. **Manutenção**: serviço, mão de obra / serviço, peças, oficina, km, e a próxima por km ou por data.
+4. **Manutenção**: serviço, mão de obra / serviço, peças, oficina e km.
    Cada peça vem "do estoque" (no Painel Deconto; sai do saldo do Estoque) ou é "comprada para esta
-   manutenção"; o total (serviço + peças) é o que os relatórios usam. A lista de próximas manutenções
-   avisa quando está perto ou vencida. O Painel também avisa tanque abaixo do mínimo e material no mínimo.
-   A manutenção também marca os **itens do plano** (aba Preventiva) que ela fez: marcar zera o ciclo do item.
-5. **Preventiva**: o plano de cada caminhão, item por item (troca de óleo, filtros, revisão do munck…),
-   a cada tantos km, dias ou meses e/ou horas de munck; vale o que chegar primeiro. A última vez é a
-   manutenção com o item marcado ou a "última feita em" do plano. Cada item fica em dia, vence em breve
-   (90% do intervalo) ou vencida, com "faltam X km / N dias / H h", e aparece no Painel. As horas de munck
-   são a soma das operações do Controle de Operação do mesmo caminhão (só no Painel Deconto; sem o
-   Controle valem o km e a data). "Copiar este plano" leva os itens para os outros caminhões do mesmo tipo.
+   manutenção"; o total (serviço + peças) é o que os relatórios usam. O Painel também avisa tanque
+   abaixo do mínimo e material no mínimo. (A aba Preventiva e a "próxima por km ou data" saíram da tela;
+   o que já estava lançado continua guardado.)
 6. **Documentos**: os documentos de cada caminhão e de cada semirreboque, separados por
    veículo: CRLV, IPVA, seguro, RNTRC, aferição do tacógrafo, AET, CIV, CIPP, licença
    ambiental, rastreador, extintor, laudo de opacidade, laudo do munck/guindauto (ART) ou outro. Cada um tem número,
@@ -62,8 +56,7 @@ com gráficos e o extrato de cada caminhão.
    documentos; os tipos incluem caminhonete e automóvel para os carros de apoio), motoristas (CNH e exame
    toxicológico com validade), "Conjuntos agora" para trocar motorista e semirreboque de
    cada caminhão (a troca fica registrada), cópia de segurança e dados de exemplo.
-   Em **Configurações**: com quantos % do intervalo um item da preventiva fica "vence em breve" (padrão
-   90%) e com quantos % pior o consumo avisa (padrão 20%).
+   Em **Configurações**: com quantos % pior o consumo avisa (padrão 20%).
 
 **Categorias**: cada caminhão e semirreboque pode ser de Transporte, Rede, Rede Viva ou
 Particular (o semirreboque sem categoria segue o caminhão em que está engatado). O seletor
@@ -91,8 +84,8 @@ categoria escolhida no alto da tela (a coluna Categoria permite filtrar no Excel
 (A4 deitado) com a situação de cada veículo, o próximo vencimento, o que falta cadastrar e
 todos os documentos separados por veículo. O PDF é montado no próprio sistema.
 
-**Avisos**: CNH, exame toxicológico, curso de motorista ou documento de veículo vencendo ou vencido, manutenção
-perto (2.000 km ou 15 dias) ou passada, item da preventiva vencendo ou vencido, consumo do último tanque
+**Avisos**: CNH, exame toxicológico, curso de motorista ou documento de veículo vencendo ou vencido,
+consumo do último tanque
 pior que a média, caminhão rodando sem km lançado há 3 dias. A
 antecedência é ajustável na aba Documentos: seguro (padrão 45 dias, para dar tempo de cotar
 a renovação) e os outros documentos, CNH e exame (padrão 30 dias). O que estiver vencendo
