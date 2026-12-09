@@ -459,7 +459,6 @@ ${BARRA_PONTO}
       <p class="hint">Confira o que o RH entregou e toque em Recebi. Vale como a sua assinatura na ficha de EPI: vai a hora do servidor e o local deste celular, sem foto.</p>
     </section>
     <p class="hint">Ao tocar no botão, a câmera da frente abre para a foto e o celular pega o local na hora.</p>
-    <div><a class="btn sec" href="/ponto/checklist" id="ir-checklist">Checklist do caminhão</a></div>
     <div><a class="btn sec" href="/ponto/despesa" id="ir-despesa">Despesa de viagem</a></div>
   </div>
   <div><button class="btn sec" type="button" id="sair">Sair deste celular</button></div>
@@ -679,6 +678,7 @@ setInterval(tic, 1000);
 }
 
 /* Checklist antes da operação (/ponto/checklist): o motorista escolhe o caminhão e responde cada item.
+   O app do ponto não tem mais o botão (a aba Checklist saiu do DECONTO); a página e as rotas ficam.
    Não OK pede comentário e a foto da câmera de trás, ao vivo; o km (e o horímetro, se munck) e o local
    vão juntos. O id do envio é sorteado aqui: mandar de novo (resposta perdida) não repete o checklist. */
 function paginaChecklist(estado) {
