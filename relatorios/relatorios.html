@@ -758,7 +758,7 @@ async function iniciar() {
 /* ---------- Nota do motorista: os 3 meses até o mês escolhido, todas as empresas ----------
    Começa em 100: −5 por ponto de multa (sem as canceladas), −5 por item reprovado no checklist, −3 por
    alerta de jornada do RH (só com a caixa marcada; ligado pelo nome) e −10 pelo consumo. Mínimo 0. */
-const PONTOS_GRAVIDADE = { leve: 3, media: 4, grave: 5, gravissima: 7 }; // os mesmos das Multas do DECONTO
+const PONTOS_GRAVIDADE = { leve: 3, media: 4, grave: 5, gravissima: 7 }; // os mesmos das Multas do RH
 const chaveNome = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const NM = { rh: null, jornada: new Map(), ultimo: null }; // o RH e a jornada de cada mês (lidos uma vez) e a última conta (para o Excel)
 async function lerJornada(mes) {
@@ -777,7 +777,9 @@ function calcularNotas(F, R, jornadas, ini, fim, hoje) {
     if (!porNome.has(chaveNome(m.nome))) porNome.set(chaveNome(m.nome), m.id);
   }
   const de = id => linhas.get(id), peloNome = nome => linhas.get(porNome.get(chaveNome(nome)));
-  for (const m of lista(F, 'multas')) {
+  // as multas são do RH; as antigas que ficaram no DECONTO também contam (com o mesmo id, vale a do RH)
+  const mulIds = new Set(lista(R, 'multas').map(m => m.id));
+  for (const m of [...lista(R, 'multas'), ...lista(F, 'multas').filter(m => !mulIds.has(m.id))]) {
     const x = de(m.motoristaId);
     if (!x || m.situacao === 'cancelada' || !noPeriodo(m)) continue;
     x.pontos += PONTOS_GRAVIDADE[m.gravidade] || 0;

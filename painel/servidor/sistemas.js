@@ -5,11 +5,13 @@
 module.exports = [
   {
     id: 'frota', numero: 1, nome: 'DECONTO', pronto: true,
-    descricao: 'Frota: km do dia, abastecimento, manutenção, documentos com vencimento, multas, acessórios de içamento e relatório.',
+    descricao: 'Frota: km do dia, abastecimento, manutenção, documentos com vencimento, acessórios de içamento e relatório.',
     pagina: 'frota.html', arquivos: true, extras: [], cor: '#1C47B5',
-    cols: ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'checklists', 'pendencias', 'multas', 'acessorios', 'sinistros', 'os', 'pneus'],
+    cols: ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'checklists', 'pendencias', 'acessorios', 'sinistros', 'os', 'pneus'],
     // checklist antes da operação: só o servidor grava (o motorista manda pelo app do ponto; "resolvido" pela rota própria)
     soServidor: ['checklists', 'pendencias'],
+    // antigas: saíram daqui (as multas foram para o RH); o que ficou gravado ainda é lido (dados, backup, contas), mas ninguém grava
+    antigas: ['multas'],
   },
   {
     id: 'operacao', numero: 2, nome: 'Controle de Operação', pronto: true,
@@ -29,7 +31,8 @@ module.exports = [
     // bancohoras: os lançamentos do banco de horas (folga, horas pagas, ajuste), gravados pela página
     // exames: ASO e exames (o PDF fica nos arquivos do RH), gravados pela página
     // feriados e atestados: a aba Feriados e atestados (o arquivo do atestado fica nos arquivos do RH)
-    cols: ['funcionarios', 'pontos', 'marcacoes', 'config', 'ferias', 'epis', 'entregas', 'confirmacoesepi', 'bancohoras', 'exames', 'feriados', 'atestados'], soServidor: ['pontos', 'marcacoes', 'confirmacoesepi'],
+    // multas: a aba Multas, que veio do DECONTO (a foto ou o PDF fica nos arquivos do RH; config/multas: o limite de pontos)
+    cols: ['funcionarios', 'pontos', 'marcacoes', 'config', 'ferias', 'epis', 'entregas', 'confirmacoesepi', 'bancohoras', 'exames', 'feriados', 'atestados', 'multas'], soServidor: ['pontos', 'marcacoes', 'confirmacoesepi'],
   },
   {
     id: 'financeiro', numero: 4, nome: 'Financeiro', pronto: true,

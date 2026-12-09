@@ -43,9 +43,9 @@ const col = lista => Object.fromEntries(lista.map(x => [x.id, x]));
   fs.writeFileSync(path.join(DADOS, 'frota.json'), JSON.stringify({
     caminhoes: col([{ id: 'cam-1', placa: 'NMA1A11', situacao: 'rodando' }, { id: 'cam-2', placa: 'NMB2B22', situacao: 'rodando' }]),
     motoristas: col([mot('mot-a', 'Ana Teste'), mot('mot-b', 'José Exemplo'), mot('mot-c', 'Caio Sem Par'), mot('mot-d', 'Davi Caixa Desmarcada'), mot('mot-e', 'Edu Desligado', 'desligado'), mot('mot-f', 'Fábio Muitas Multas')]),
+    // as multas antigas, que ficaram no DECONTO: contam junto com as do RH (a mu2 está cancelada no RH, e lá vale a do RH)
     multas: col([
-      multa('mu1', 'mot-a', '2026-09-10', 'gravissima', 'aguardando'), multa('mu2', 'mot-a', '2026-09-11', 'grave', 'cancelada'), multa('mu3', 'mot-a', '2026-07-20', 'media', 'paga'),
-      multa('mu4', 'mot-b', '2026-10-01', 'leve', 'paga'),
+      multa('mu2', 'mot-a', '2026-09-11', 'grave', 'aguardando'),
       multa('mu5', 'mot-f', '2026-08-05', 'gravissima', 'paga'), multa('mu6', 'mot-f', '2026-08-06', 'gravissima', 'paga'), multa('mu7', 'mot-f', '2026-08-07', 'gravissima', 'recurso'),
     ]),
     checklists: col([
@@ -74,6 +74,10 @@ const col = lista => Object.fromEntries(lista.map(x => [x.id, x]));
     pontos: col([...dia8a12('f-b', '2026-07-10'), ...dia8a12('f-b', '2026-09-02'), ...dia8a12('f-b', '2026-10-05'), ...dia8a12('f-x', '2026-10-07'),
       ponto('f-d', '2026-10-06', 'entrada', '08:00'), ponto('f-d', '2026-10-06', 'saida', '15:00')]),
     marcacoes: col([{ id: 'mc-d1', funcionarioId: 'f-d', situacao: 'direcao', data: '2026-10-06', hora: '08:00', em, origem: 'celular' }]),
+    multas: col([
+      multa('mu1', 'mot-a', '2026-09-10', 'gravissima', 'aguardando'), multa('mu2', 'mot-a', '2026-09-11', 'grave', 'cancelada'), multa('mu3', 'mot-a', '2026-07-20', 'media', 'paga'),
+      multa('mu4', 'mot-b', '2026-10-01', 'leve', 'paga'),
+    ]),
   }));
 }
 

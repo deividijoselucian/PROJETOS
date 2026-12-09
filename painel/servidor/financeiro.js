@@ -6,7 +6,7 @@
    - a pagar, já pagas na data: manutenções do DECONTO e do Controle (sem as peças do estoque, cujo
      dinheiro saiu na compra), abastecimentos no posto do DECONTO (o do tanque foi pago na compra)
      e compras do Estoque;
-   - a pagar, aberta até ser paga: multas do DECONTO que a empresa paga.
+   - a pagar, aberta até ser paga: multas do RH que a empresa paga (e as antigas que ficaram no DECONTO).
    - sinistros do DECONTO: a franquia (a pagar) e o valor a receber, abertos até a data no sinistro.
    Despesa automática marcada "a prazo": registro em financeiro.contas com o mesmo id
    (auto:<sistema>:<col>:<id>) e "origem"; o valor continua vindo da origem. */
@@ -25,7 +25,7 @@ function maisDias(data, n) { const d = new Date(data + 'T00:00:00Z'); d.setUTCDa
 
 const SEM_EMPRESA = 'Sem empresa';
 const CATEGORIA_DO_ESTOQUE = { 'Combustível': 'Combustível', EPI: 'Outros', Outros: 'Outros' }; // o resto é peça
-const LINK = { 'operacao:km': '/operacao/#operacao', 'operacao:manutencoes': '/operacao/#manutencao', 'frota:manutencoes': '/frota/#manutencao', 'frota:abastecimentos': '/frota/#abastecer', 'frota:multas': '/frota/#multas', 'frota:sinistros': '/frota/#sinistros', 'estoque:movimentos': '/estoque/' };
+const LINK = { 'operacao:km': '/operacao/#operacao', 'operacao:manutencoes': '/operacao/#manutencao', 'frota:manutencoes': '/frota/#manutencao', 'frota:abastecimentos': '/frota/#abastecer', 'rh:multas': '/rh/#multas', 'frota:sinistros': '/frota/#sinistros', 'estoque:movimentos': '/estoque/' };
 LINK['financeiro:despesas'] = '/financeiro/#despesas';
 LINK['frota:dias'] = '/frota/#dia'; // receita do DECONTO: o valor faturado do dia
 LINK['operacao:contratos'] = '/operacao/#contratos'; // contrato mensal de locação: o mês fechado
@@ -52,6 +52,12 @@ function fechar(c, hoje) {
 LINK['financeiro:recorrentes'] = '/financeiro/#recorrentes';
 const recorMesOk = s => typeof s === 'string' && /^20\d{2}-(0[1-9]|1[0-2])$/.test(s);
 const recorMes = (mes, n) => { const [a, m] = mes.split('-').map(Number); return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7); };
+
+// as multas do RH e as antigas que ficaram gravadas no DECONTO (com o mesmo id, vale a do RH); o Painel do dono usa também
+function mulTodas(dados) {
+  const rh = lista(((dados || {}).rh || {}).multas).filter(temId), ids = new Set(rh.map(m => m.id));
+  return rh.concat(lista(((dados || {}).frota || {}).multas).filter(m => temId(m) && !ids.has(m.id)));
+}
 
 function calcularFinanceiro(dados, hoje) {
   const fin = dados.financeiro || {}, fr = dados.frota || {}, op = dados.operacao || {}, est = dados.estoque || {};
@@ -135,11 +141,11 @@ function calcularFinanceiro(dados, hoje) {
     if (a.tanqueId || valor == null) continue;
     auto('frota', 'abastecimentos', a, paga(valor, { descricao: ['Abastecimento', placa(cam), texto(a.combustivel)].filter(Boolean).join(' · '), empresa: empresaDe(cam), categoria: 'Combustível', pessoa: texto(a.posto), pagoEm: a.data }));
   }
-  // multa que a empresa paga: aberta até ser marcada paga na própria multa (data e valor pagos vêm de lá)
-  for (const m of lista(fr.multas).filter(temId)) {
+  // multa que a empresa paga: aberta até ser marcada paga na própria multa, no RH (data e valor pagos vêm de lá)
+  for (const m of mulTodas(dados)) {
     const valor = positivo(m.valor), v = m.veiculoTipo === 'semirreboque' ? semiPorId.get(m.veiculoId) : camPorId.get(m.veiculoId);
     if (m.quemPaga !== 'empresa' || m.situacao === 'cancelada' || valor == null || !dataOk(m.vencimento)) continue;
-    auto('frota', 'multas', m, { tipo: 'pagar', valor, descricao: ['Multa', texto(m.infracao), placa(v)].filter(Boolean).join(' · '), empresa: empresaDe(v), categoria: 'Multas', pessoa: texto(m.orgao),
+    auto('rh', 'multas', m, { tipo: 'pagar', valor, descricao: ['Multa', texto(m.infracao), placa(v)].filter(Boolean).join(' · '), empresa: empresaDe(v), categoria: 'Multas', pessoa: texto(m.orgao),
       vencimento: m.vencimento, situacao: m.situacao === 'paga' ? 'paga' : 'aberta', pagoEm: m.pagoEm, valorPago: m.valorPago });
   }
   // sinistro: a franquia (a pagar) e o que o terceiro ou a seguradora paga (a receber), abertas até ter a data no próprio sinistro.
@@ -274,9 +280,10 @@ function avisoPainel(contas) {
 }
 
 // gravações dos outros sistemas que mudam as contas (as do próprio Financeiro já chegam a quem ouve)
-const MEXE_NO_FINANCEIRO = { frota: ['abastecimentos', 'manutencoes', 'multas', 'sinistros', 'caminhoes', 'semirreboques'], operacao: ['km', 'manutencoes', 'caminhoes', 'obras'], estoque: ['movimentos', 'materiais'] };
+const MEXE_NO_FINANCEIRO = { frota: ['abastecimentos', 'manutencoes', 'sinistros', 'caminhoes', 'semirreboques'], operacao: ['km', 'manutencoes', 'caminhoes', 'obras'], estoque: ['movimentos', 'materiais'] };
 MEXE_NO_FINANCEIRO.frota.push('dias'); // receita do DECONTO
 MEXE_NO_FINANCEIRO.operacao.push('contratos'); // contrato mensal de locação
+MEXE_NO_FINANCEIRO.rh = ['multas']; // as multas foram do DECONTO para o RH
 function mexeNoFinanceiro(sisId, msg) {
   const cols = MEXE_NO_FINANCEIRO[sisId];
   return !!cols && !!msg && (msg.tipo === 'lote' ? lista(msg.ops) : [msg]).some(o => cols.includes(o.col));
@@ -310,3 +317,4 @@ module.exports = { calcularFinanceiro, fluxoDoMes, avisoPainel, mexeNoFinanceiro
 module.exports.PRAZO_RECEBER_DIAS = PRAZO_RECEBER_DIAS; // o Portal do cliente mostra o mesmo vencimento (portal.js)
 module.exports.maisDias = maisDias;
 module.exports.diaRecebido = diaRecebido;
+module.exports.mulTodas = mulTodas;

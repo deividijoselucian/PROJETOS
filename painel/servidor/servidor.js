@@ -169,7 +169,7 @@ const { diaRecebido } = require('./financeiro'); // receita do DECONTO
 const { donoResumo } = require('./dono'); // Painel do dono
 const contasFinanceiro = () => {
   const de = id => (bancos[id] ? bancos[id].todos() : undefined);
-  return calcularFinanceiro({ financeiro: de('financeiro'), frota: de('frota'), operacao: de('operacao'), estoque: de('estoque') }, noFuso(new Date()).data);
+  return calcularFinanceiro({ financeiro: de('financeiro'), frota: de('frota'), operacao: de('operacao'), estoque: de('estoque'), rh: de('rh') }, noFuso(new Date()).data);
 };
 function avisar(sisId, msg) {
   mandarAviso(sisId, msg);
