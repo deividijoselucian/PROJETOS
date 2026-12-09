@@ -13,7 +13,7 @@ const { donoResumo } = require('../servidor/dono');
 
 const ZERO = {
   dinheiro: { receberVencido: { n: 0, total: 0 }, receber7: { n: 0, total: 0 }, pagarVencido: { n: 0, total: 0 }, pagar7: { n: 0, total: 0 } },
-  frota: { rodando: 0, parado: 0, oficina: 0, fora: 0, osAbertas: 0, docsVencidos: 0, docsVencendo: 0, multasIndicacao: 0 },
+  frota: { rodando: 0, parado: 0, oficina: 0, fora: 0, docsVencidos: 0, docsVencendo: 0, multasIndicacao: 0 },
   operacao: { agendaHoje: 0, agendaAmanha: 0, orcamentosEsperando: 0, boletinsSemAssinatura: 0 },
   pessoas: { ativos: 0, entradaHoje: 0, despesasAprovar: 0, feriasVencidas: 0 },
 };
@@ -136,7 +136,7 @@ test('os números de cada cartão, com as contas do financeiro.js', () => {
       receberVencido: { n: 3, total: 270.5 }, receber7: { n: 2, total: 500 }, pagarVencido: { n: 1, total: 40 }, pagar7: { n: 1, total: 25 },
       mes: { mes: '2026-12', recebido: 70, pago: 10, saldo: 60 },
     },
-    frota: { rodando: 3, parado: 1, oficina: 1, fora: 1, osAbertas: 3, docsVencidos: 2, docsVencendo: 2, multasIndicacao: 2 },
+    frota: { rodando: 3, parado: 1, oficina: 1, fora: 1, docsVencidos: 2, docsVencendo: 2, multasIndicacao: 2 },
     operacao: { agendaHoje: 3, agendaAmanha: 2, orcamentosEsperando: 2, boletinsSemAssinatura: 2 },
     pessoas: { ativos: 3, entradaHoje: 1, despesasAprovar: 2, feriasVencidas: 1 },
   });
@@ -221,7 +221,7 @@ test('GET /dono/api/resumo junta os sistemas com a data de hoje', async () => {
   assert.deepStrictEqual(x.dinheiro.receberVencido, { n: 1, total: 100 });
   assert.deepStrictEqual(x.dinheiro.pagar7, { n: 1, total: 30 });
   assert.strictEqual(x.dinheiro.mes.mes, hoje.slice(0, 7));
-  assert.deepStrictEqual(x.frota, { rodando: 1, parado: 0, oficina: 1, fora: 0, osAbertas: 1, docsVencidos: 1, docsVencendo: 0, multasIndicacao: 1 });
+  assert.deepStrictEqual(x.frota, { rodando: 1, parado: 0, oficina: 1, fora: 0, docsVencidos: 1, docsVencendo: 0, multasIndicacao: 1 });
   assert.deepStrictEqual(x.operacao, { agendaHoje: 1, agendaAmanha: 0, orcamentosEsperando: 1, boletinsSemAssinatura: 1 });
   assert.deepStrictEqual(x.pessoas, { ativos: 1, entradaHoje: 1, despesasAprovar: 1, feriasVencidas: 0 });
   assert.strictEqual((await fetch(BASE + '/dono/api/resumo', { method: 'POST', headers: { cookie: cookies.admin, 'Content-Type': 'application/json' }, body: '{}' })).status, 404, 'só GET');

@@ -44,7 +44,7 @@ const dia = n => { const d = new Date(hoje + 'T00:00:00Z'); d.setUTCDate(d.getUT
       { id: 'c-1', placa: 'TST1A11', situacao: 'rodando' }, { id: 'c-2', placa: 'TST2A22', situacao: 'rodando' },
       { id: 'c-3', placa: 'TST3A33', situacao: 'parado' }, { id: 'c-4', placa: 'TST4A44', situacao: 'oficina' },
     ],
-    os: [{ id: 'o1', numero: 'OS-2026-001', veiculoTipo: 'caminhao', veiculoId: 'c-4', data: dia(-3), pedido: 'Revisão', situacao: 'aberta', itens: [] }],
+    os: [{ id: 'o1', numero: 'OS-2026-001', veiculoTipo: 'caminhao', veiculoId: 'c-4', data: dia(-3), previsao: dia(-1), pedido: 'Revisão', situacao: 'aberta', itens: [] }],
     documentos: [
       { id: 'd1', veiculoTipo: 'caminhao', veiculoId: 'c-1', tipo: 'CRLV (licenciamento)', vencimento: dia(-1) },
       { id: 'd2', veiculoTipo: 'caminhao', veiculoId: 'c-2', tipo: 'CRLV (licenciamento)', vencimento: dia(10) },
@@ -113,7 +113,7 @@ teste('os cartões mostram os números de cada sistema, cada um com o link da ab
     receberVencido: ['/financeiro/#contas', 'R$ 1.750,50', '2 contas'], receber7: ['/financeiro/#contas', 'R$ 800,00', '1 conta'],
     pagarVencido: ['/financeiro/#contas', 'R$ 90,00', '1 conta'], pagar7: ['/financeiro/#contas', 'R$ 345,00', '2 contas'],
     mes: ['/financeiro/#contas', '-R$ 200,00', 'Recebido R$ 1.000,00 · pago R$ 1.200,00'],
-    caminhoes: ['/frota/#frota', '2 rodando', '1 parado · 1 na oficina · 0 fora da frota'], osAbertas: ['/frota/#oficina', '1', ''],
+    caminhoes: ['/frota/#frota', '2 rodando', '1 parado · 1 na oficina · 0 fora da frota'],
     docs: ['/frota/#documentos', '1', '1 vence em 30 dias'], multasIndicacao: ['/frota/#multas', '1', ''],
     agenda: ['/operacao/#agenda', '1 hoje', '2 amanhã'], orcamentosEsperando: ['/operacao/#orcamentos', '1', ''], boletinsSemAssinatura: ['/operacao/#boletins', '2', ''],
     entrada: ['/rh/#registros', '1 de 2', ''], despesasAprovar: ['/financeiro/#despesas', '1', ''], feriasVencidas: ['/rh/#ferias', '1', ''],
@@ -126,16 +126,28 @@ teste('os cartões mostram os números de cada sistema, cada um com o link da ab
   }
   // o que está atrasado chama a atenção; o que está em dia não
   for (const k of ['receberVencido', 'pagarVencido', 'docs', 'multasIndicacao', 'feriasVencidas']) assert.ok((await cartao(p, k)).atencao, k + ' em destaque');
-  for (const k of ['receber7', 'pagar7', 'osAbertas', 'agenda']) assert.ok(!(await cartao(p, k)).atencao, k + ' sem destaque');
+  for (const k of ['receber7', 'pagar7', 'agenda']) assert.ok(!(await cartao(p, k)).atencao, k + ' sem destaque');
+  assert.strictEqual(await p.$('[data-dono="osAbertas"]'), null, 'sem o cartão "OS abertas" (a aba Oficina saiu)');
   assert.match(await p.textContent('#titulo-dia'), new RegExp(String(Number(hoje.slice(8)))), 'o dia de hoje no título');
 });
 
 teste('o cartão leva para a aba certa do sistema', async () => {
   const ctx = await logado();
   const p = await abrirDono(ctx);
-  await p.click('[data-dono="osAbertas"]');
-  await p.waitForURL(BASE + '/frota/#oficina');
-  await p.waitForFunction(() => { const a = document.querySelector('.aba[data-aba="oficina"]'); return !!a && a.getAttribute('aria-selected') === 'true'; }, null, { timeout: 15000 });
+  await p.click('[data-dono="caminhoes"]');
+  await p.waitForURL(BASE + '/frota/#frota');
+  await p.waitForFunction(() => { const a = document.querySelector('.aba[data-aba="frota"]'); return !!a && a.getAttribute('aria-selected') === 'true'; }, null, { timeout: 15000 });
+});
+
+teste('a aba Oficina saiu do DECONTO: o link antigo abre o Painel, sem aviso de OS e sem erro, e a OS gravada continua', async () => {
+  const ctx = await logado();
+  const p = await ctx.newPage();
+  await p.goto(BASE + '/frota/#oficina');
+  await p.waitForFunction(() => { const a = document.querySelector('.aba[data-aba="painel"]'); return !!a && a.getAttribute('aria-selected') === 'true'; }, null, { timeout: 15000 });
+  await p.waitForFunction(() => /venceu em/.test(document.querySelector('#alertas').textContent), null, { timeout: 15000 }); // os dados chegaram
+  assert.deepStrictEqual(await p.evaluate(() => ['.aba[data-aba="oficina"]', '#v-oficina', '#os-impressao'].filter(s => document.querySelector(s))), [], 'sem aba, seção e impressão da Oficina');
+  assert.ok(!(await p.textContent('#alertas')).includes('OS-2026-001'), 'sem aviso da OS no Painel');
+  assert.deepStrictEqual((await (await ctx.request.get(BASE + '/frota/api/dados')).json()).os.map(o => o.numero), ['OS-2026-001'], 'a OS continua no servidor');
 });
 
 teste('Atualizar busca de novo, e no celular nada passa da largura da tela', async () => {

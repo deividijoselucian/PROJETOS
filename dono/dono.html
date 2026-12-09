@@ -129,7 +129,6 @@ const DONO_CARTOES = {
   'k-frota': [
     x => ({ k: 'caminhoes', rot: 'Caminhões', href: '/frota/#frota', val: fN(x.frota.rodando) + ' rodando',
       sub: `${plural(x.frota.parado, 'parado', 'parados')} · ${fN(x.frota.oficina)} na oficina · ${fN(x.frota.fora)} fora da frota` }),
-    x => ({ k: 'osAbertas', rot: 'OS abertas', href: '/frota/#oficina', val: fN(x.frota.osAbertas), sub: 'na oficina, ainda sem fechar' }),
     x => ({ k: 'docs', rot: 'Documentos vencidos', href: '/frota/#documentos', val: fN(x.frota.docsVencidos), atencao: x.frota.docsVencidos > 0,
       sub: x.frota.docsVencendo === 1 ? '1 vence em 30 dias' : fN(x.frota.docsVencendo) + ' vencem em 30 dias' }),
     x => ({ k: 'multasIndicacao', rot: 'Multas para indicar', href: '/frota/#multas', val: fN(x.frota.multasIndicacao), atencao: x.frota.multasIndicacao > 0,

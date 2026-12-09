@@ -75,7 +75,6 @@ function donoResumo(dados, hoje) {
   const frota = {
     rodando: donoConta(cams, c => sitCam(c) === 'rodando'), parado: donoConta(cams, c => sitCam(c) === 'parado'),
     oficina: donoConta(cams, c => sitCam(c) === 'oficina'), fora: donoConta(cams, c => sitCam(c) === 'fora'),
-    osAbertas: donoConta(donoLista(fr.os), o => o.situacao !== 'fechada'),
     docsVencidos: donoConta(docs, d => d.vencimento < hoje), docsVencendo: donoConta(docs, d => d.vencimento >= hoje && d.vencimento <= em30),
     // prazo da indicação do condutor: 30 dias depois que a notificação chegou (o mesmo das Multas); conta também o que já passou
     multasIndicacao: donoConta(donoLista(fr.multas), m => m.situacao === 'aguardando' && donoData(m.chegouEm) && maisDias(m.chegouEm, 30) <= em7),
