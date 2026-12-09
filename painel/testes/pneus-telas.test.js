@@ -129,12 +129,12 @@ teste('cadastrar; um lugar tem um pneu só; km rodado com montagem, rodízio e d
   await esperarTexto(p, '#t-pneus', 'F-001');
   await abrirMovs(p, a.id);
   assert.match(await p.textContent('#pn-mov-tit'), /F-001/);
-  assert.deepStrictEqual(await tiposDoForm(p), ['montar', 'recapagem', 'sucata'], 'em estoque');
+  assert.deepStrictEqual(await tiposDoForm(p), ['montar', 'montagem', 'conserto', 'recapagem', 'sucata'], 'em estoque');
   await lancar(p, [['#pm-tipo', 'montar'], ['#pm-veic', 'caminhao:cam-pn1'], ['#pm-pos', '1E'], ['#pm-km', '100.000']]);
   await esperarToast(p, 'Movimento salvo');
   let g = (await gravados(ctx)).find(x => x.id === a.id);
   assert.deepStrictEqual(g.movs.map(m => [m.tipo, m.data, m.veiculoTipo, m.veiculoId, m.posicao, m.km]), [['montar', dia(0), 'caminhao', 'cam-pn1', '1E', 100000]]);
-  assert.deepStrictEqual(await tiposDoForm(p), ['desmontar', 'rodizio'], 'montado');
+  assert.deepStrictEqual(await tiposDoForm(p), ['desmontar', 'rodizio', 'conserto'], 'montado');
 
   // o F-002 não entra no lugar do F-001; no 1º eixo direito sim (km em branco: o km atual do caminhão)
   await p.click('[data-acao="pneu-fechar"]');
@@ -348,4 +348,50 @@ teste('celular 390px: aba Pneus sem rolagem para o lado', async () => {
   await p.selectOption('#pn-mapa-veic', 'caminhao:cam-pn3');
   await p.waitForTimeout(300);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390);
+});
+
+teste('só montagem e só conserto: o custo entra no custo por km, no histórico e no Excel; o conserto não muda o lugar', async () => {
+  const ctx = await logado();
+  await gravar(ctx, 'caminhoes', caminhao('cam-pn5', 'PNE5E05', { kmInicial: 200000 }));
+  await gravar(ctx, 'pneus', pneu('pn-30', 'F-030', { compraValor: 1000 }));
+  const p = await abrir(ctx, '/frota/#pneus');
+  await esperarTexto(p, '#t-pneus', 'F-030');
+  await abrirMovs(p, 'pn-30');
+  // só montagem: veículo, posição, km e o custo (obrigatório)
+  await lancar(p, [['#pm-tipo', 'montagem'], ['#pm-veic', 'caminhao:cam-pn5'], ['#pm-pos', '1E'], ['#pm-km', '200.000'], ['#pnx-borr', 'Borracharia Exemplo']]);
+  await esperarTexto(p, '#f-pneu-mov .f-msg', 'custo');
+  assert.strictEqual(await p.textContent('label[for="pm-custo"]'), 'Custo da montagem (R$)');
+  assert.ok(await p.isHidden('#pm-recap'), 'recapadora é da recapagem');
+  await lancar(p, [['#pm-custo', '100,00']]);
+  await esperarToast(p, 'Movimento salvo');
+  let g = (await gravados(ctx)).find(x => x.id === 'pn-30');
+  assert.deepStrictEqual(g.movs.map(m => [m.tipo, m.data, m.veiculoTipo, m.veiculoId, m.posicao, m.km, m.custo, m.borracharia]),
+    [['montagem', dia(0), 'caminhao', 'cam-pn5', '1E', 200000, 100, 'Borracharia Exemplo']]);
+  assert.deepStrictEqual(await tiposDoForm(p), ['desmontar', 'rodizio', 'conserto'], 'só montagem deixa o pneu montado');
+  // só conserto: data, custo, borracharia e observação; continua no mesmo lugar
+  await p.selectOption('#pm-tipo', 'conserto');
+  assert.strictEqual(await p.textContent('label[for="pm-custo"]'), 'Custo do conserto (R$)');
+  assert.ok(await p.isHidden('#pm-pos'), 'o conserto não pede posição');
+  await lancar(p, [['#pm-custo', '50,00'], ['#pnx-borr', 'Borracharia Exemplo'], ['#pnx-obs', 'Remendo']]);
+  await esperarToast(p, 'Movimento salvo');
+  g = (await gravados(ctx)).find(x => x.id === 'pn-30');
+  const c = g.movs[1];
+  assert.deepStrictEqual([c.tipo, c.data, c.custo, c.borracharia, c.obs, c.posicao, c.veiculoId], ['conserto', dia(0), 50, 'Borracharia Exemplo', 'Remendo', undefined, undefined]);
+  // o caminhão roda 1.000 km: (1.000 + 100 + 50) ÷ 1.000 km
+  await gravar(ctx, 'dias', { id: 'dia-pn5', data: dia(0), caminhaoId: 'cam-pn5', motoristaId: '', semirreboqueId: '', kmInicial: 200000, kmFinal: 201000 });
+  await p.reload();
+  await esperarTexto(p, '#t-pneus', 'F-030');
+  assert.match(await linhaPneu(p, 'F-030'), /Montado.*PNE5E05 · 1º eixo esquerdo.*1\.000 km.*R\$ 1,15\/km/);
+  await abrirMovs(p, 'pn-30');
+  const hist = semEspaco(await p.textContent('#t-pneu-movs'));
+  assert.match(hist, /Só conserto.*Borracharia Exemplo · Remendo · R\$ 50,00/);
+  assert.match(hist, /Só montagem.*PNE5E05 · 1º eixo esquerdo · Borracharia Exemplo · R\$ 100,00/);
+  // Excel: o custo das montagens e dos consertos ao lado das recapagens
+  const aba = await p.evaluate(() => pneuAbaExcel([D.pneus.get('pn-30')]).linhas.slice(3).map(l => l.map(c => c.v)));
+  const col = aba[0].indexOf('Custo de montagens e consertos');
+  assert.ok(col > 0, 'coluna no Excel');
+  assert.strictEqual(aba[1][col], 150);
+  assert.strictEqual(aba[1][aba[0].indexOf('Custo por km (R$)')], 1.15);
+  const xlsx = await p.evaluate(async () => new TextDecoder().decode(new Uint8Array(await pneuPlanilha().arrayBuffer())));
+  assert.match(xlsx, /Só conserto/);
 });
