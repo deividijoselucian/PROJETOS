@@ -376,17 +376,6 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
   .ficha { padding: 14px; }
   .tabela th, .tabela td { padding: 8px 8px; }
 }
-/* Checklist antes da operação (aba Checklist) */
-.ck-pend { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
-.ck-pend:first-child { border-top: 0; }
-.ck-pend img, .ck-lista img { width: 120px; height: 90px; object-fit: cover; border-radius: 8px; background: var(--sunk); display: block; }
-.ck-pend-txt { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; min-width: 0; }
-.ck-pend-txt input { max-width: 420px; }
-.ck-lista { list-style: none; margin: 0; padding: 0; }
-.ck-lista li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); }
-.ck-lista li > span:nth-child(2) { flex: 1 1 200px; min-width: 0; }
-.ck-modelos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
-.ck-modelos textarea { width: 100%; min-height: 260px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; resize: vertical; }
 /* Ordem de serviço impressa (aba Oficina): no papel, só a OS, preto no branco em qualquer tema (como o orçamento do Controle) */
 #os-impressao { display: none; }
 @media print {
@@ -429,7 +418,6 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     <a class="aba" role="tab" href="#multas" data-aba="multas">Multas</a>
     <a class="aba" role="tab" href="#relatorio" data-aba="relatorio">Relatório</a>
     <a class="aba" role="tab" href="#frota" data-aba="frota">Frota</a>
-    <a class="aba" role="tab" href="#checklist" data-aba="checklist" hidden>Checklist</a>
     <a class="aba" role="tab" href="#acessorios" data-aba="acessorios">Acessórios</a>
     <a class="aba" role="tab" href="#sinistros" data-aba="sinistros">Sinistros</a>
     <a class="aba" role="tab" href="#oficina" data-aba="oficina">Oficina</a>
@@ -999,41 +987,6 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
         <p class="hint" id="dados-ultima"></p>
         <div class="acoes-linha" id="dados-exemplo"></div>
       </div>
-    </section>
-  </section>
-
-  <!-- CHECKLIST (só no Painel Deconto: o motorista faz no app do ponto) -->
-  <section class="vista" id="v-checklist" data-vista="checklist" hidden>
-    <div class="bloco" style="gap:4px">
-      <h1 class="h1">Checklist antes da operação</h1>
-      <p class="hint">O motorista faz pelo app do ponto (Ponto Deconto › Checklist do caminhão). Cada item Não OK vira uma pendência aqui e no Painel, até lançar a manutenção ou marcar como resolvido.</p>
-    </div>
-    <section class="bloco">
-      <div class="bloco-cab"><div><h2 class="h2">Pendências abertas</h2><p class="hint" id="ck-pend-resumo"></p></div></div>
-      <div id="ck-pendencias"></div>
-      <details class="tabela-dados"><summary>Pendências fechadas (as últimas 30)</summary><div class="tabela-box"><table class="tabela" id="t-ck-fechadas"></table></div></details>
-    </section>
-    <section class="bloco">
-      <div class="bloco-cab">
-        <div><h2 class="h2">Checklists feitos</h2><p class="hint" id="ck-hist-resumo"></p></div>
-        <div class="filtros">
-          <label class="sr" for="ck-f-cam">Caminhão</label><select id="ck-f-cam" data-lista="filtro-caminhoes" data-vazio="Todos os caminhões"></select>
-          <label class="sr" for="ck-f-dia">Dia</label><input type="date" id="ck-f-dia" style="width:auto">
-        </div>
-      </div>
-      <div class="tabela-box"><table class="tabela" id="t-checklists"></table></div>
-      <div id="ck-detalhe"></div>
-    </section>
-    <section class="bloco">
-      <div class="bloco-cab"><div><h2 class="h2">Modelos de checklist</h2><p class="hint">Um item por linha. O motorista responde cada item com OK, Não OK ou Não se aplica.</p></div></div>
-      <form id="f-ck-modelos" novalidate>
-        <div class="ck-modelos" id="ck-modelos"></div>
-        <div class="acoes-linha"><button class="btn" type="submit">Salvar os modelos</button><p class="f-msg" role="status"></p></div>
-      </form>
-    </section>
-    <section class="bloco">
-      <div class="bloco-cab"><div><h2 class="h2">Que modelo cada caminhão usa</h2><p class="hint">Sem marcar nada, o caminhão usa "Caminhão"; o que está no Controle de Operação (munck) usa também "Munck".</p></div></div>
-      <div class="tabela-box"><table class="tabela" id="t-ck-cam"></table></div>
     </section>
   </section>
 
@@ -1975,7 +1928,6 @@ function render() {
   else if (UI.aba === 'documentos') renderDocumentos();
   else if (UI.aba === 'relatorio') renderRelatorio();
   else if (UI.aba === 'frota') renderFrota();
-  else if (UI.aba === 'checklist') renderChecklist();
   else if (UI.aba === 'multas') renderMultas();
   else if (UI.aba === 'acessorios') renderAcessorios();
   else if (UI.aba === 'sinistros') renderSinistros();
@@ -2162,8 +2114,7 @@ function calcAlertas() {
       : m.situacao === 'zerado' ? (m.tanque ? `${nome} vazio.` : `${nome} zerado no estoque.`)
       : m.tanque ? `${nome} abaixo do mínimo: ${q} (mínimo ${min}).` : `${nome} no mínimo no estoque: ${q} (mínimo ${min}).` });
   }
-  out.push(...alertasChecklist()); // checklist do app do ponto: pendências e caminhão sem checklist hoje
-  const peso = { vencido: 0, checklist: 0.5, breve: 1, estoque: 1.5, aviso: 2 };
+  const peso = { vencido: 0, breve: 1, estoque: 1.5, aviso: 2 };
   return out.sort((a, b) => peso[a.nivel] - peso[b.nivel] || a.ordem - b.ordem);
 }
 function proximasManutencoes() {
@@ -2274,7 +2225,7 @@ function renderPainel(alertas) {
 
   // alertas
   $('#bloco-alertas').hidden = !alertas.length;
-  const rotNivel = { vencido: ['bad vencido', 'Vencido'], checklist: ['bad', 'Checklist'], breve: ['warn', 'Em breve'], estoque: ['warn', 'Estoque'], aviso: ['info', 'Conferir'] };
+  const rotNivel = { vencido: ['bad vencido', 'Vencido'], breve: ['warn', 'Em breve'], estoque: ['warn', 'Estoque'], aviso: ['info', 'Conferir'] };
   $('#alertas').innerHTML = alertas.map(a => `<li><span class="pill ${rotNivel[a.nivel][0]}">${rotNivel[a.nivel][1]}</span><span>${esc(a.txt)}</span></li>`).join('');
 
   // por categoria (só com "Todas")
@@ -5169,7 +5120,7 @@ function mostrarAba(aba) {
 }
 function rotear() {
   const h = (location.hash || '').replace('#', '');
-  mostrarAba(['painel', 'dia', 'abastecer', 'manutencao', 'preventiva', 'documentos', 'multas', 'relatorio', 'frota', 'checklist', 'acessorios', 'sinistros', 'oficina', 'pneus'].includes(h) ? h : 'painel');
+  mostrarAba(['painel', 'dia', 'abastecer', 'manutencao', 'preventiva', 'documentos', 'multas', 'relatorio', 'frota', 'acessorios', 'sinistros', 'oficina', 'pneus'].includes(h) ? h : 'painel');
 }
 
 function ligarEventos() {
@@ -5342,15 +5293,11 @@ function ligarEventos() {
 }
 
 /* ====================================================================
-   CHECKLIST antes da operação (só no Painel Deconto)
-   O motorista faz no app do ponto; o servidor grava os checklists e as pendências (só ele grava).
-   Pendência fechada: "resolvido" (rota do servidor, com a observação) ou uma manutenção do mesmo
-   caminhão ligada a ela (pendenciaId); apagar essa manutenção reabre a pendência.
+   CONTROLE DE OPERAÇÃO (só no Painel Deconto)
+   A aba Checklist saiu; as rotas do checklist, as coleções checklists/pendencias e os dados ficam no servidor.
    ==================================================================== */
-const CK = { resolvendo: '', obs: '', ver: '', controle: null }; // controle: caminhões, agenda, operações e motoristas do Controle de Operação
-$('.aba[data-aba="checklist"]').hidden = !PAINEL;
-// a agenda do dia e os caminhões munck vêm do Controle de Operação (outra página): lidos ao abrir e a cada 5 minutos
-// (as operações e os motoristas: para sugerir o motorista da multa)
+const CK = { controle: null }; // controle: caminhões, agenda, operações e motoristas do Controle de Operação
+// lidos ao abrir e a cada 5 minutos: para sugerir o motorista da multa e os clientes do Km do dia
 async function lerControle() {
   try {
     const r = await fetch('/operacao/api/dados', { credentials: 'same-origin' });
@@ -5362,167 +5309,6 @@ async function lerControle() {
   } catch (e) { /* sem internet ou sem o Controle: fica o que já tinha */ }
 }
 if (PAINEL) { lerControle(); setInterval(lerControle, 300000); }
-const cfgCk = () => D.config.get('checklist') || { id: 'checklist', modelos: [], porCaminhao: {} };
-// o mesmo que o servidor (checklist.js): o que o dono marcou; sem marcação, Caminhão e, se a placa está no Controle, Munck
-function modelosDoCam(cfg, c) {
-  const marcados = (cfg.porCaminhao || {})[c.id];
-  if (Array.isArray(marcados)) return marcados;
-  const munck = CK.controle && CK.controle.caminhoes.some(x => x && x.situacao !== 'fora' && normPlaca(x.placa) === normPlaca(c.placa));
-  return munck ? ['caminhao', 'munck'] : ['caminhao'];
-}
-function semChecklistHoje() {
-  const h = hojeISO(), out = [], vistos = new Set();
-  if (!CK.controle) return out;
-  const placaOp = new Map(CK.controle.caminhoes.filter(Boolean).map(c => [c.id, normPlaca(c.placa)]));
-  for (const a of CK.controle.agenda) {
-    if (!a || a.situacao === 'cancelado' || !(a.data <= h && h <= (a.dataFim && a.dataFim > a.data ? a.dataFim : a.data))) continue;
-    const c = todos('caminhoes').find(x => x.situacao !== 'fora' && placaOp.get(a.caminhaoId) && normPlaca(x.placa) === placaOp.get(a.caminhaoId));
-    if (!c || vistos.has(c.id) || !naCat('caminhao', c) || todos('checklists').some(k => k.caminhaoId === c.id && k.data === h)) continue;
-    vistos.add(c.id);
-    out.push({ nivel: 'aviso', ordem: -1, txt: `${mostraPlaca(c.placa)} tem operação agendada hoje${a.cliente ? ' (' + a.cliente + ')' : ''} e ainda não tem checklist.` });
-  }
-  return out;
-}
-// uma passada nas manutenções por desenho (não uma por pendência): pendência|caminhão → manutenção ligada
-function manutsDasPends() {
-  const m = new Map();
-  for (const x of D.manutencoes.values()) if (x.pendenciaId && x.veiculoTipo === 'caminhao') m.set(x.pendenciaId + '|' + x.veiculoId, x);
-  return m;
-}
-const manutDaPend = (p, mapa) => mapa.get(p.id + '|' + p.caminhaoId);
-const pendAberta = (p, mapa) => !p.resolvida && !manutDaPend(p, mapa);
-const naCatCk = x => !cam(x.caminhaoId) || camNaCat(x.caminhaoId); // caminhão apagado: continua aparecendo
-const fotoCk = (f, alt) => f && f.id ? `<a href="api/arquivos/${esc(encodeURIComponent(f.id))}" target="_blank" rel="noopener"><img src="api/arquivos/${esc(encodeURIComponent(f.id))}" alt="${esc(alt)}" loading="lazy"></a>` : '';
-function alertasChecklist() {
-  const out = [], mapa = manutsDasPends();
-  for (const p of todos('pendencias')) {
-    const c = cam(p.caminhaoId);
-    if (!pendAberta(p, mapa) || (c && c.situacao === 'fora') || !naCatCk(p)) continue;
-    out.push({ nivel: 'checklist', ordem: difDias(hojeISO(), p.data || hojeISO()), txt: `Checklist do ${mostraPlaca(p.placa)}: "${p.item}" Não OK — ${p.comentario} (${p.motorista}, ${fmtData(p.data)}).` });
-  }
-  return out.concat(semChecklistHoje());
-}
-function renderModelosCk() {
-  const f = $('#f-ck-modelos'), cfg = cfgCk(), sig = JSON.stringify(cfg.modelos);
-  // o que o dono está digitando não é trocado por um aviso ao vivo
-  if (f.dataset.sig !== sig && !f.dataset.mexido) {
-    $('#ck-modelos').innerHTML = cfg.modelos.map(m => `<div class="campo"><label for="ck-mod-${esc(m.id)}">${esc(m.nome)}</label><textarea id="ck-mod-${esc(m.id)}" data-modelo="${esc(m.id)}" rows="12">${esc(m.itens.map(i => i.texto).join('\n'))}</textarea></div>`).join('');
-    f.dataset.sig = sig;
-  }
-  tabela('#t-ck-cam', [['Caminhão'], ...cfg.modelos.map(m => [esc(m.nome)])], camAtivos().map(c => {
-    const usa = modelosDoCam(cfg, c);
-    return `<tr><td>${esc(rotuloCam(c))}</td>${cfg.modelos.map(m => `<td><label class="check"><input type="checkbox" data-ck-cam="${esc(c.id)}" data-modelo="${esc(m.id)}"${usa.includes(m.id) ? ' checked' : ''}><span class="sr">${esc(m.nome)} no ${esc(mostraPlaca(c.placa))}</span></label></td>`).join('')}</tr>`;
-  }), null, 'Nenhum caminhão ativo.');
-}
-// cada linha vira um item; a linha que já existia fica com o id dela (o histórico continua ligado)
-async function salvarModelosCk() {
-  const f = $('#f-ck-modelos'), cfg = cfgCk();
-  const modelos = cfg.modelos.map(m => {
-    const ta = $(`textarea[data-modelo="${CSS.escape(m.id)}"]`, f), usados = new Set();
-    const linhas = ta ? ta.value.split('\n').map(s => s.trim().slice(0, 200)).filter(Boolean) : m.itens.map(i => i.texto);
-    return { id: m.id, nome: m.nome, itens: linhas.map(texto => {
-      const velho = m.itens.find(i => i.texto === texto && !usados.has(i.id)), id = velho ? velho.id : novoId('it');
-      usados.add(id);
-      return { id, texto };
-    }) };
-  });
-  const vazio = modelos.find(m => !m.itens.length);
-  if (vazio) { msgForm(f, `O modelo ${vazio.nome} precisa de pelo menos um item.`, 'erro'); return; }
-  try {
-    await gravar('config', Object.assign({}, cfg, { modelos }));
-    delete f.dataset.mexido; f.dataset.sig = '';
-    msgForm(f, '', '');
-    toast('Modelos do checklist salvos.');
-    agendarRender();
-  } catch (e) { msgForm(f, msgErro(e), 'erro'); }
-}
-document.addEventListener('submit', e => { if (e.target.id === 'f-ck-modelos') salvarModelosCk(); });
-document.addEventListener('change', e => {
-  const el = e.target;
-  if (!el.dataset || !el.dataset.ckCam) return;
-  const cfg = cfgCk(), c = cam(el.dataset.ckCam);
-  if (!c) return;
-  const ids = $$(`#t-ck-cam input[data-ck-cam="${CSS.escape(c.id)}"]`).filter(i => i.checked).map(i => i.dataset.modelo);
-  gravar('config', Object.assign({}, cfg, { porCaminhao: Object.assign({}, cfg.porCaminhao, { [c.id]: ids }) }))
-    .then(() => toast(`Checklist do ${mostraPlaca(c.placa)}: ${ids.length ? ids.map(id => (cfg.modelos.find(m => m.id === id) || {}).nome || id).join(' e ') : 'nenhum modelo'}.`))
-    .catch(er => { toast(msgErro(er), true); agendarRender(); });
-});
-function renderChecklist() {
-  const pend = todos('pendencias').filter(naCatCk).sort((a, b) => String(b.em || '').localeCompare(String(a.em || '')));
-  const mapa = manutsDasPends(), abertas = pend.filter(p => pendAberta(p, mapa)), fechadas = pend.filter(p => !pendAberta(p, mapa)).slice(0, 30);
-  $('#ck-pend-resumo').textContent = abertas.length ? plural(abertas.length, 'item Não OK esperando', 'itens Não OK esperando') + ' a manutenção ou o "resolvido".' : 'Nenhuma pendência aberta.';
-  // só refaz quando muda: quem está escrevendo a observação não perde o texto com um aviso ao vivo
-  const html = abertas.map(p => `<div class="ck-pend" data-pend="${esc(p.id)}">${fotoCk(p.foto, 'Foto: ' + p.item)}
-    <div class="ck-pend-txt"><strong>${esc(mostraPlaca(p.placa))} · ${esc(p.item)}</strong><span>${esc(p.comentario)}</span><span class="hint">${esc(p.motorista)} · ${fmtData(p.data)} às ${esc(p.hora)}</span>
-      <div class="acoes-linha">${CK.resolvendo === p.id
-        ? `<input class="ck-obs" aria-label="O que foi feito" placeholder="O que foi feito" maxlength="500"><button class="btn small" type="button" data-ck="resolver-ok" data-id="${esc(p.id)}">Confirmar</button><button class="btn small ghost" type="button" data-ck="resolver-nao">Cancelar</button>`
-        : `<button class="btn small" type="button" data-ck="manut" data-id="${esc(p.id)}">Lançar manutenção</button><button class="btn small ghost" type="button" data-ck="resolver" data-id="${esc(p.id)}">Resolvido</button>`}</div>
-      <p class="f-msg" role="status"></p></div></div>`).join('');
-  const box = $('#ck-pendencias');
-  if (box.dataset.sig !== html) {
-    box.innerHTML = html;
-    box.dataset.sig = html;
-    const obs = $('.ck-obs', box);
-    if (obs) obs.value = CK.obs;
-  }
-  tabela('#t-ck-fechadas', [['Dia'], ['Caminhão'], ['Item'], ['Como fechou']], fechadas.map(p => {
-    const m = manutDaPend(p, mapa);
-    const como = m ? `Manutenção de ${fmtData(m.data)} (${esc(m.tipo)})` : `Resolvido: ${esc(p.resolvida.obs)} <span class="hint">(${esc(p.resolvida.por)}, ${fmtData(String(p.resolvida.em).slice(0, 10))})</span>`;
-    return `<tr><td>${fmtData(p.data)}</td><td>${esc(mostraPlaca(p.placa))}</td><td>${esc(p.item)}</td><td>${como}</td></tr>`;
-  }), null, 'Nenhuma pendência fechada ainda.');
-  const fc = $('#ck-f-cam').value, fd = $('#ck-f-dia').value;
-  const lista = todos('checklists').filter(c => naCatCk(c) && (!fc || c.caminhaoId === fc) && (!fd || c.data === fd)).sort((a, b) => String(b.em || '').localeCompare(String(a.em || '')));
-  $('#ck-hist-resumo').textContent = lista.length > 200 ? `Os 200 mais novos de ${nf0.format(lista.length)}.` : '';
-  tabela('#t-checklists', [['Dia'], ['Caminhão'], ['Motorista'], ['Km', 'n'], ['Resultado'], ['']], lista.slice(0, 200).map(c => {
-    const n = c.itens.filter(i => i.resp === 'nok').length;
-    return `<tr><td>${fmtData(c.data)} ${esc(c.hora)}</td><td>${esc(mostraPlaca(c.placa))}</td><td>${esc(c.motorista)}</td><td class="n">${fKm(c.km)}</td><td>${n ? `<span class="pill bad">${plural(n, 'Não OK', 'Não OK')}</span>` : '<span class="pill ok">Tudo OK</span>'}</td><td><button class="lnk" type="button" data-ck="ver" data-id="${esc(c.id)}">${CK.ver === c.id ? 'Fechar' : 'Ver'}</button></td></tr>`;
-  }), null, fc || fd ? 'Nenhum checklist com esse filtro.' : 'Nenhum checklist ainda. O motorista faz pelo app do ponto.');
-  const c = CK.ver && D.checklists.get(CK.ver);
-  const RESP = { ok: ['ok', 'OK'], nok: ['bad', 'Não OK'], na: ['', 'Não se aplica'] };
-  $('#ck-detalhe').innerHTML = !c ? '' : `<div class="bloco" style="gap:8px"><h3 class="h2">Checklist do ${esc(mostraPlaca(c.placa))} · ${fmtDiaSemana(c.data)} às ${esc(c.hora)}</h3>
-    <p class="hint">${esc(c.motorista)} · ${fKm(c.km)}${c.horimetro != null ? ' · horímetro ' + esc(String(c.horimetro).replace('.', ',')) : ''}${c.lat != null ? ` · <a href="https://www.google.com/maps?q=${esc(c.lat)},${esc(c.lon)}" target="_blank" rel="noopener">ver no mapa</a>${c.precisao ? ` (±${esc(c.precisao)} m)` : ''}` : ''}</p>
-    <ul class="ck-lista">${c.itens.map(i => `<li><span class="pill ${RESP[i.resp][0]}">${RESP[i.resp][1]}</span><span>${esc(i.texto)}${i.comentario ? ' — ' + esc(i.comentario) : ''}</span>${fotoCk(i.foto, 'Foto: ' + i.texto)}</li>`).join('')}</ul></div>`;
-  renderModelosCk();
-}
-// "Lançar manutenção": a Manutenção já com o caminhão, o km do checklist e o item; salvar fecha a pendência
-function manutDaPendencia(p) {
-  const f = $('#f-man'), ck = D.checklists.get(p.checklistId);
-  location.hash = 'manutencao';
-  mostrarAba('manutencao');
-  limparForm(f);
-  preencherForm(f, Object.assign(PADROES['f-man'](), { veiculo: 'caminhao:' + p.caminhaoId, tipo: 'Corretiva (quebra)', km: ck ? ck.km : null, descricao: `Checklist: ${p.item} — ${p.comentario}`, pendenciaId: p.id }));
-  ajustarCamposManut();
-  msgForm(f, `Esta manutenção fecha a pendência do checklist: ${p.item} (${mostraPlaca(p.placa)}).`, 'ok');
-  window.scrollTo(0, 0);
-  $('#man-valor').focus({ preventScroll: true });
-}
-async function resolverPend(p, b) {
-  const box = b.closest('.ck-pend'), m = $('.f-msg', box), obs = $('.ck-obs', box).value.trim();
-  if (!obs) { m.textContent = 'Escreva o que foi feito (a observação).'; m.className = 'f-msg erro'; $('.ck-obs', box).focus(); return; }
-  b.disabled = true;
-  try {
-    const d = await api('POST', 'api/pendencias/' + encodeURIComponent(p.id) + '/resolver', { obs });
-    D.pendencias.set(p.id, d.pendencia);
-    CK.resolvendo = ''; CK.obs = '';
-    toast(`Pendência resolvida: ${p.item} (${mostraPlaca(p.placa)}).`);
-    agendarRender();
-  } catch (e) { m.textContent = (e && e.message) || msgErro(e); m.className = 'f-msg erro'; b.disabled = false; }
-}
-document.addEventListener('click', e => {
-  const b = e.target.closest('[data-ck]');
-  if (!b) return;
-  const p = D.pendencias.get(b.dataset.id || '');
-  if (b.dataset.ck === 'resolver' && p) { CK.resolvendo = p.id; CK.obs = ''; render(); const i = $(`[data-pend="${CSS.escape(p.id)}"] .ck-obs`); if (i) i.focus(); }
-  else if (b.dataset.ck === 'resolver-nao') { CK.resolvendo = ''; render(); }
-  else if (b.dataset.ck === 'resolver-ok' && p) resolverPend(p, b);
-  else if (b.dataset.ck === 'manut' && p) manutDaPendencia(p);
-  else if (b.dataset.ck === 'ver') { CK.ver = CK.ver === b.dataset.id ? '' : b.dataset.id; render(); if (CK.ver) $('#ck-detalhe').scrollIntoView({ block: 'nearest' }); }
-});
-document.addEventListener('input', e => {
-  if (e.target.classList.contains('ck-obs')) CK.obs = e.target.value;
-  if (e.target.closest('#f-ck-modelos')) $('#f-ck-modelos').dataset.mexido = '1';
-});
-document.addEventListener('change', e => { if (e.target.id === 'ck-f-cam' || e.target.id === 'ck-f-dia') { CK.ver = ''; render(); } });
 
 /* ====================================================================
    MULTAS
