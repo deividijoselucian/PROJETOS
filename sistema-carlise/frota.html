@@ -571,7 +571,8 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
           <option>Diesel S10</option><option>Diesel S500</option><option>Arla 32</option>
         </select></div>
         <div class="campo"><label for="ab-litros">Litros</label><input type="text" id="ab-litros" name="litros" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
-        <div class="campo"><label for="ab-valor">Valor pago (R$)</label><input type="text" id="ab-valor" name="valor" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+        <div class="campo"><label for="ab-preco">Valor por litro (R$)</label><input type="text" id="ab-preco" name="precoLitro" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+        <div class="campo"><label for="ab-valor">Valor (R$)</label><input type="text" id="ab-valor" name="valor" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
         <div class="campo" id="ab-posto-box"><label for="ab-posto">Posto e cidade</label><input type="text" id="ab-posto" name="posto" list="lista-postos" autocomplete="off"></div>
         <div class="campo largo"><label class="check" for="ab-cheio"><input type="checkbox" id="ab-cheio" name="tanqueCheio" checked><span>Completou o tanque <span class="hint">(assim o sistema calcula o km/l de um tanque cheio até o outro)</span></span></label></div>
       </div>
@@ -2542,17 +2543,17 @@ function calcDia() {
    ==================================================================== */
 function calcAb() {
   const l = lerNumero($('#ab-litros').value), f = $('#f-ab'), partes = [];
-  // tanque do Estoque: os litros saem dele e o valor vem pelo preço médio, até a pessoa escrever outro
+  // tanque do Estoque: os litros saem dele e o valor por litro vem pelo preço médio, até a pessoa escrever o valor por litro ou o total
   const t = ESTOQUE.ok ? ESTOQUE.porId.get($('#ab-onde').value) : null;
   $('#ab-onde-dica').textContent = '';
   if (t) {
-    const tem = emEstoque(t.id, f.dataset.editando), vEl = $('#ab-valor');
+    const tem = emEstoque(t.id, f.dataset.editando), fonte = f.dataset.ablFonte;
     $('#ab-onde-dica').textContent = `No tanque: ${fQtd(tem, 'L')}${t.precoMedio != null ? ' · preço médio ' + fR(t.precoMedio) + '/L' : ''}.`;
-    if (t.precoMedio != null && l > 0 && (!vEl.value.trim() || vEl.dataset.auto)) { vEl.value = nf2.format(Math.round(l * t.precoMedio * 100) / 100); vEl.dataset.auto = '1'; }
+    if (t.precoMedio != null && (fonte === 'tanque' || !fonte && !$('#ab-preco').value.trim() && !$('#ab-valor').value.trim())) { $('#ab-preco').value = ablFmt(t.precoMedio); f.dataset.ablFonte = 'tanque'; ablConta(f); }
     if (l > tem) partes.push(`<span class="aviso">No tanque tem ${fQtd(tem, 'L')}: confira a medição no Estoque.</span>`);
   }
-  const v = lerNumero($('#ab-valor').value);
-  if (l && v && !isNaN(l) && !isNaN(v)) partes.push(`<span class="grande">${fR(v / l)}</span><span class="info">por litro</span>`);
+  // registro antigo, sem o valor por litro: vem pelo total
+  if (!f.dataset.ablFonte && !$('#ab-preco').value.trim()) ablConta(f);
   const c = cam($('#ab-cam').value);
   const km = lerNumero($('#ab-km').value, true);
   if (c) {
@@ -2565,6 +2566,17 @@ function calcAb() {
   } else $('#ab-km-dica').textContent = '';
   $('#ab-calc').innerHTML = partes.join('');
 }
+// litros × valor por litro = total; o que a pessoa escreveu por último (valor por litro ou total) manda no outro
+const ablFmt = n => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+function ablConta(f) {
+  const l = lerNumero($('#ab-litros').value), pEl = $('#ab-preco'), vEl = $('#ab-valor');
+  if (!(l > 0)) return;
+  const fonte = f.dataset.ablFonte || (vEl.value.trim() ? 'valor' : 'preco');
+  if (fonte === 'valor') { const v = lerNumero(vEl.value); if (v > 0) pEl.value = ablFmt(Math.round(v / l * 1000) / 1000); }
+  else { const p = lerNumero(pEl.value); if (p > 0) vEl.value = nf2.format(Math.round(l * p * 100) / 100); }
+}
+// registro de antes do valor por litro: calcula pelo total
+const ablPreco = a => a.precoLitro != null ? a.precoLitro : a.litros ? a.valor / a.litros : null;
 function renderListaAb() {
   const fc = $('#fa-cam').value;
   const lista = todos('abastecimentos').filter(a => (fc ? a.caminhaoId === fc : camNaCat(a.caminhaoId)) && filtroMes('#fa-mes', a.data))
@@ -2583,7 +2595,7 @@ function renderListaAb() {
       <td>${celVeiculoCam(cam(a.caminhaoId), '')}</td>
       <td>${esc(nomeMot(a.motoristaId)) || '<span class="sem">—</span>'}</td>
       <td>${esc(a.combustivel || 'Diesel S10')}${a.tanqueCheio ? '' : ' <span class="fraco">(não completou)</span>'}</td>
-      <td class="n">${fL(a.litros)}</td><td class="n">${a.litros ? nf2.format(a.valor / a.litros) : '—'}</td><td class="n forte">${fR(a.valor)}</td>
+      <td class="n">${fL(a.litros)}</td><td class="n">${ablPreco(a) != null ? ablFmt(ablPreco(a)) : '—'}</td><td class="n forte">${fR(a.valor)}</td>
       <td class="n">${a.km ? nf0.format(a.km) : '—'}</td>
       <td class="n">${k ? fKml(k.kml) + (k.baixo ? `<br><span class="pill warn" title="Média deste caminhão: ${nf2.format(k.media)} km/l">abaixo da média</span>` : '') : '<span class="sem">—</span>'}</td>
       <td>${esc(a.posto || '')}</td>
@@ -3323,7 +3335,7 @@ function planilhaTudo() {
     n(x.kmInicial), n(x.kmFinal), n(kmDia(x)), t(x.origem), t(x.destino), t(x.obs)]);
   const consumo = consumoPorAbastecimento();
   const abs = todos('abastecimentos').sort(porData).map(a => { const k = consumo.get(a.id); return [dt(a.data), f(placaC(a.caminhaoId)), t(apelidoC(a.caminhaoId)), t(nomeMot(a.motoristaId)), t(a.combustivel),
-    { v: a.litros || '', s: XS.inteiro }, r(a.valor), r(a.litros ? Math.round((a.valor / a.litros) * 1000) / 1000 : ''), n(a.km), t(a.tanqueCheio ? 'Sim' : 'Não'), { v: k ? Math.round(k.kml * 100) / 100 : '', s: XS.txt }, t(a.posto)]; });
+    { v: a.litros || '', s: XS.inteiro }, r(a.valor), r(ablPreco(a) != null ? Math.round(ablPreco(a) * 1000) / 1000 : ''), n(a.km), t(a.tanqueCheio ? 'Sim' : 'Não'), { v: k ? Math.round(k.kml * 100) / 100 : '', s: XS.txt }, t(a.posto)]; });
   const mans = todos('manutencoes').sort(porData).map(m => [dt(m.data), f(nomeVeic(m.veiculoTipo, m.veiculoId)), t(m.veiculoTipo === 'caminhao' ? 'Caminhão' : 'Semirreboque'), t(m.tipo), t(m.descricao), t(m.oficina),
     n(m.km), r(m.valor), n(m.proximaKm), dt(m.proximaData)]);
   const trocas = todos('trocas').sort(porData).map(x => [dt(x.data), f(placaC(x.caminhaoId)), t(apelidoC(x.caminhaoId)), t(partesTroca(x).join(' · '))]);
@@ -4094,7 +4106,7 @@ function limparForm(f, manter) {
   const msg = $('.f-msg', f);
   if (msg) { msg.textContent = ''; msg.className = 'f-msg'; }
   if (f.id === 'f-dia') { $('#dia-calc').innerHTML = ''; $('#dia-conj-box').hidden = true; $('#dia-conj').checked = true; }
-  if (f.id === 'f-ab') { $('#ab-calc').innerHTML = ''; delete $('#ab-valor').dataset.auto; ajustarTanque(''); $('#ab-onde-dica').textContent = ''; }
+  if (f.id === 'f-ab') { $('#ab-calc').innerHTML = ''; delete f.dataset.ablFonte; ajustarTanque(''); $('#ab-onde-dica').textContent = ''; }
   if (f.id === 'f-man') { $('#man-km').placeholder = ''; ajustarCamposManut(); mostrarPecas([]); ajustarItensPlano([]); }
   if (f.id === 'f-doc') { delete f.dataset.substitui; $('#doc-arquivo').value = ''; $('#doc-arquivo-limpar').hidden = true; mostrarArquivoAtual(null); ajustarDoc(); }
   if (f.id === 'f-multa') { $('#mu-arquivo').value = ''; mostrarArquivoAtual(null, f); delete $('#mu-mot').dataset.sugerido; $('#mu-mot-dica').textContent = ''; ajustarMulta(); }
@@ -4164,6 +4176,8 @@ async function salvarForm(f) {
     if (o.km != null && isNaN(o.km)) return marcarErro(f, 'km', 'O km tem que ser só números.');
     if (!o.litros || isNaN(o.litros) || o.litros <= 0) return marcarErro(f, 'litros', 'Escreva quantos litros (ex.: 350,5).');
     if (o.valor == null || isNaN(o.valor) || o.valor <= 0) return marcarErro(f, 'valor', 'Escreva o valor pago (ex.: 2.150,80).');
+    if (o.precoLitro != null && !(o.precoLitro > 0)) return marcarErro(f, 'precoLitro', 'Escreva o valor por litro (ex.: 5,49).');
+    if (o.precoLitro == null) o.precoLitro = Math.round(o.valor / o.litros * 1000) / 1000;
     // sem Estoque o campo não aparece: fica o tanque que o registro já tinha
     const tq = ESTOQUE.ok && o.tanqueId ? ESTOQUE.porId.get(o.tanqueId) : null;
     if (!ESTOQUE.ok) delete o.tanqueId;
@@ -4798,7 +4812,7 @@ function planilha(tipo) {
   }
   if (tipo === 'abastecimentos') {
     const linhas = [['Data', 'Caminhão', 'Motorista', 'Combustível', 'Litros', 'Valor (R$)', 'R$ por litro', 'Km no hodômetro', 'Completou o tanque', 'Posto']];
-    (UI.listaAb || []).slice().reverse().forEach(a => linhas.push([fmtData(a.data), placaC(a.caminhaoId), nomeMot(a.motoristaId), a.combustivel, dec(a.litros, 2), dec(a.valor, 2), a.litros ? dec(a.valor / a.litros, 3) : '', a.km || '', a.tanqueCheio ? 'sim' : 'não', a.posto]));
+    (UI.listaAb || []).slice().reverse().forEach(a => linhas.push([fmtData(a.data), placaC(a.caminhaoId), nomeMot(a.motoristaId), a.combustivel, dec(a.litros, 2), dec(a.valor, 2), dec(ablPreco(a), 3), a.km || '', a.tanqueCheio ? 'sim' : 'não', a.posto]));
     return ['abastecimentos-' + h + '.csv', csv(linhas)];
   }
   if (tipo === 'manutencoes') {
@@ -5179,7 +5193,7 @@ function ligarEventos() {
     if (!f) return;
     e.target.removeAttribute('aria-invalid');
     if (f.id === 'f-dia') calcDia();
-    else if (f.id === 'f-ab') { if (e.target.id === 'ab-valor') delete e.target.dataset.auto; calcAb(); }
+    else if (f.id === 'f-ab') { const k = e.target.id; if (k === 'ab-preco' || k === 'ab-valor') f.dataset.ablFonte = k.slice(3); if (k === 'ab-litros' || k === 'ab-preco' || k === 'ab-valor') ablConta(f); calcAb(); }
     else if (f.id === 'f-man') calcPecas();
     else if (f.id === 'f-doc') calcDoc();
     else if (f.id === 'f-cam' || f.id === 'f-semi') sugerirEmpresa(f);
