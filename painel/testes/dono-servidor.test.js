@@ -28,7 +28,7 @@ test('sem dado nenhum (ou com coleção estranha) tudo dá 0, sem erro', () => {
   const torto = {
     frota: { caminhoes: null, os: 'x', documentos: [null, 1, { id: 'd' }, { id: 'e', veiculoTipo: 'caminhao', veiculoId: 'nada', vencimento: 20261201 }], multas: [{ situacao: 'aguardando', chegouEm: 'ontem' }] },
     operacao: { agenda: [{ data: 5 }, null], orcamentos: {}, boletins: [7] },
-    rh: { funcionarios: [null, 1, { id: 'f', admissao: 'não sei' }], pontos: [{ funcionarioId: 'f' }], ferias: [{ funcionarioId: 'f', inicio: 'x', dias: 'y' }] },
+    rh: { funcionarios: [null, 1, { id: 'f', admissao: 'não sei' }], pontos: [{ funcionarioId: 'f' }], ferias: [{ funcionarioId: 'f', inicio: 'x', dias: 'y' }], multas: [null, 7, { situacao: 'aguardando', chegouEm: '' }] },
     financeiro: { contas: [{ id: 'c', tipo: 'receber', valor: 'muito', vencimento: '2026-12-01' }], despesas: 'nada' },
   };
   const r = donoResumo(torto, '2026-12-10');
@@ -81,12 +81,10 @@ function dados() {
         { id: 'd12', veiculoTipo: 'caminhao', veiculoId: 'c-1', tipo: 'Extintor', numero: '1', vencimento: '2026-12-05' },
         { id: 'd13', veiculoTipo: 'caminhao', veiculoId: 'c-1', tipo: 'Extintor', numero: '2', vencimento: '2027-06-01' },
       ],
+      // as multas são do RH; as antigas que ficaram aqui também contam (com o mesmo id, vale a do RH)
       multas: [
-        { id: 'm1', situacao: 'aguardando', chegouEm: '2026-11-15' }, // prazo 15/12
         { id: 'm2', situacao: 'aguardando', chegouEm: '2026-11-01' }, // prazo 01/12, já passou
-        { id: 'm3', situacao: 'aguardando', chegouEm: '2026-11-20' }, // prazo 20/12
-        { id: 'm4', situacao: 'indicado', chegouEm: '2026-11-15' },
-        { id: 'm5', situacao: 'aguardando' },
+        { id: 'm4', situacao: 'aguardando', chegouEm: '2026-11-15' }, // no RH está indicado
       ],
     },
     operacao: {
@@ -124,6 +122,13 @@ function dados() {
         { id: 'fe2', funcionarioId: 'f3', inicio: '2024-06-01', dias: 30 },
         { id: 'fe3', funcionarioId: 'f3', inicio: '2025-06-01', dias: 30 }, // o período de 10/05/2024 a 09/05/2025 venceria em 09/05/2026
       ],
+      multas: [
+        { id: 'm1', situacao: 'aguardando', chegouEm: '2026-11-15' }, // prazo 15/12
+        { id: 'm3', situacao: 'aguardando', chegouEm: '2026-11-20' }, // prazo 20/12
+        { id: 'm4', situacao: 'indicado', chegouEm: '2026-11-15' },
+        { id: 'm5', situacao: 'aguardando' },
+        { id: 'm6', situacao: 'aguardando', chegouEm: '2026-11-10' }, // prazo hoje
+      ],
     },
   };
 }
@@ -136,7 +141,7 @@ test('os números de cada cartão, com as contas do financeiro.js', () => {
       receberVencido: { n: 3, total: 270.5 }, receber7: { n: 2, total: 500 }, pagarVencido: { n: 1, total: 40 }, pagar7: { n: 1, total: 25 },
       mes: { mes: '2026-12', recebido: 70, pago: 10, saldo: 60 },
     },
-    frota: { rodando: 3, parado: 1, oficina: 1, fora: 1, docsVencidos: 2, docsVencendo: 2, multasIndicacao: 2 },
+    frota: { rodando: 3, parado: 1, oficina: 1, fora: 1, docsVencidos: 2, docsVencendo: 2, multasIndicacao: 3 },
     operacao: { agendaHoje: 3, agendaAmanha: 2, orcamentosEsperando: 2, boletinsSemAssinatura: 2 },
     pessoas: { ativos: 3, entradaHoje: 1, despesasAprovar: 2, feriasVencidas: 1 },
   });
@@ -166,7 +171,8 @@ for (const [arq, txt] of [['frota.html', 'DECONTO'], ['dono.html', 'Painel do do
     multas: [{ id: 'm1', situacao: 'aguardando', chegouEm: dia(-25) }],
   });
   gravar('operacao', { agenda: [{ id: 'a1', data: hoje, situacao: 'agendado' }], orcamentos: [{ id: 'o1', situacao: 'enviado' }], boletins: [{ id: 'b1', situacao: 'enviado' }] });
-  gravar('rh', { funcionarios: [{ id: 'f1', nome: 'Funcionário Teste', situacao: 'ativo' }], pontos: [{ id: 'p1', funcionarioId: 'f1', tipo: 'entrada', data: hoje, hora: '07:00' }] });
+  gravar('rh', { funcionarios: [{ id: 'f1', nome: 'Funcionário Teste', situacao: 'ativo' }], pontos: [{ id: 'p1', funcionarioId: 'f1', tipo: 'entrada', data: hoje, hora: '07:00' }],
+    multas: [{ id: 'm2', situacao: 'aguardando', chegouEm: dia(-28) }] }); // a do DECONTO (m1) é antiga e também conta
   const usu = (u, senha, admin) => { const sal = crypto.randomBytes(16).toString('hex'); return { usuario: u, nome: u, admin, sal, hash: crypto.scryptSync(senha, sal, 32).toString('hex') }; };
   fs.writeFileSync(path.join(DADOS, 'usuarios.json'), JSON.stringify([usu('admin', 'senhaAdmin1', true), usu('joao', 'senhaJoao1', false)]));
 }
@@ -221,7 +227,7 @@ test('GET /dono/api/resumo junta os sistemas com a data de hoje', async () => {
   assert.deepStrictEqual(x.dinheiro.receberVencido, { n: 1, total: 100 });
   assert.deepStrictEqual(x.dinheiro.pagar7, { n: 1, total: 30 });
   assert.strictEqual(x.dinheiro.mes.mes, hoje.slice(0, 7));
-  assert.deepStrictEqual(x.frota, { rodando: 1, parado: 0, oficina: 1, fora: 0, docsVencidos: 1, docsVencendo: 0, multasIndicacao: 1 });
+  assert.deepStrictEqual(x.frota, { rodando: 1, parado: 0, oficina: 1, fora: 0, docsVencidos: 1, docsVencendo: 0, multasIndicacao: 2 });
   assert.deepStrictEqual(x.operacao, { agendaHoje: 1, agendaAmanha: 0, orcamentosEsperando: 1, boletinsSemAssinatura: 1 });
   assert.deepStrictEqual(x.pessoas, { ativos: 1, entradaHoje: 1, despesasAprovar: 1, feriasVencidas: 0 });
   assert.strictEqual((await fetch(BASE + '/dono/api/resumo', { method: 'POST', headers: { cookie: cookies.admin, 'Content-Type': 'application/json' }, body: '{}' })).status, 404, 'só GET');

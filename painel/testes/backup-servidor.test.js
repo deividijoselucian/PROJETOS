@@ -106,7 +106,8 @@ test('backup do DECONTO: formato, nome do arquivo e o PDF com os mesmos bytes', 
   assert.strictEqual(c.app, 'sistema-carlise');
   assert.strictEqual(c.versao, 1);
   assert.ok(Math.abs(Date.parse(c.salvoEm) - Date.now()) < 60000, 'salvoEm é agora');
-  assert.deepStrictEqual(Object.keys(c.dados), SISTEMAS.find(s => s.id === 'frota').cols, 'todas as coleções');
+  const fr = SISTEMAS.find(s => s.id === 'frota');
+  assert.deepStrictEqual(Object.keys(c.dados), [...fr.cols, ...(fr.antigas || [])], 'todas as coleções, com as antigas (o que ficou gravado não se perde)');
   assert.deepStrictEqual(c.dados.caminhoes, [{ id: 'cam-1', placa: 'BKP1A00' }]);
   assert.deepStrictEqual(c.dados.documentos.map(d => d.id), ['doc-1', 'doc-2']);
   const e = c.arquivos[ARQ_PDF];

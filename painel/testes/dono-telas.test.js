@@ -49,7 +49,6 @@ const dia = n => { const d = new Date(hoje + 'T00:00:00Z'); d.setUTCDate(d.getUT
       { id: 'd1', veiculoTipo: 'caminhao', veiculoId: 'c-1', tipo: 'CRLV (licenciamento)', vencimento: dia(-1) },
       { id: 'd2', veiculoTipo: 'caminhao', veiculoId: 'c-2', tipo: 'CRLV (licenciamento)', vencimento: dia(10) },
     ],
-    multas: [{ id: 'm1', veiculoTipo: 'caminhao', veiculoId: 'c-1', situacao: 'aguardando', chegouEm: dia(-25) }],
   });
   gravar('operacao', {
     agenda: [{ id: 'a1', data: hoje, situacao: 'agendado' }, { id: 'a2', data: dia(1), situacao: 'agendado' }, { id: 'a3', data: dia(1), situacao: 'confirmado' }],
@@ -59,6 +58,7 @@ const dia = n => { const d = new Date(hoje + 'T00:00:00Z'); d.setUTCDate(d.getUT
   gravar('rh', {
     funcionarios: [{ id: 'f1', nome: 'Funcionário Um', situacao: 'ativo', admissao: '2022-01-15' }, { id: 'f2', nome: 'Funcionário Dois', situacao: 'ativo' }],
     pontos: [{ id: 'p1', funcionarioId: 'f1', tipo: 'entrada', data: hoje, hora: '07:00' }],
+    multas: [{ id: 'm1', veiculoTipo: 'caminhao', veiculoId: 'c-1', situacao: 'aguardando', chegouEm: dia(-25) }],
   });
 }
 
@@ -114,7 +114,7 @@ teste('os cartões mostram os números de cada sistema, cada um com o link da ab
     pagarVencido: ['/financeiro/#contas', 'R$ 90,00', '1 conta'], pagar7: ['/financeiro/#contas', 'R$ 345,00', '2 contas'],
     mes: ['/financeiro/#contas', '-R$ 200,00', 'Recebido R$ 1.000,00 · pago R$ 1.200,00'],
     caminhoes: ['/frota/#frota', '2 rodando', '1 parado · 1 na oficina · 0 fora da frota'],
-    docs: ['/frota/#documentos', '1', '1 vence em 30 dias'], multasIndicacao: ['/frota/#multas', '1', ''],
+    docs: ['/frota/#documentos', '1', '1 vence em 30 dias'], multasIndicacao: ['/rh/#multas', '1', ''],
     agenda: ['/operacao/#agenda', '1 hoje', '2 amanhã'], orcamentosEsperando: ['/operacao/#orcamentos', '1', ''], boletinsSemAssinatura: ['/operacao/#boletins', '2', ''],
     entrada: ['/rh/#registros', '1 de 2', ''], despesasAprovar: ['/financeiro/#despesas', '1', ''], feriasVencidas: ['/rh/#ferias', '1', ''],
   };

@@ -3,7 +3,7 @@
    Função pura: recebe o todos() de cada sistema e a data de hoje (AAAA-MM-DD, no fuso de Xanxerê).
    Coleção que não existe ou vem torta conta como vazia: o resumo nunca quebra por falta de dado.
    O dinheiro vem das contas do financeiro.js (lançadas + automáticas), as mesmas da tela do Financeiro. */
-const { calcularFinanceiro, fluxoDoMes, maisDias } = require('./financeiro');
+const { calcularFinanceiro, fluxoDoMes, maisDias, mulTodas } = require('./financeiro');
 
 const donoLista = x => (Array.isArray(x) ? x.filter(o => o && typeof o === 'object') : []);
 const donoData = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
@@ -76,8 +76,8 @@ function donoResumo(dados, hoje) {
     rodando: donoConta(cams, c => sitCam(c) === 'rodando'), parado: donoConta(cams, c => sitCam(c) === 'parado'),
     oficina: donoConta(cams, c => sitCam(c) === 'oficina'), fora: donoConta(cams, c => sitCam(c) === 'fora'),
     docsVencidos: donoConta(docs, d => d.vencimento < hoje), docsVencendo: donoConta(docs, d => d.vencimento >= hoje && d.vencimento <= em30),
-    // prazo da indicação do condutor: 30 dias depois que a notificação chegou (o mesmo das Multas); conta também o que já passou
-    multasIndicacao: donoConta(donoLista(fr.multas), m => m.situacao === 'aguardando' && donoData(m.chegouEm) && maisDias(m.chegouEm, 30) <= em7),
+    // prazo da indicação do condutor: 30 dias depois que a notificação chegou (o mesmo das Multas, no RH); conta também o que já passou
+    multasIndicacao: donoConta(mulTodas(D), m => m.situacao === 'aguardando' && donoData(m.chegouEm) && maisDias(m.chegouEm, 30) <= em7),
   };
 
   // agenda: o serviço de vários dias conta em cada dia que ele cobre; o cancelado não conta

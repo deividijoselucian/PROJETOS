@@ -319,6 +319,7 @@ const CAMPOS = ['id', 'tipo', 'descricao', 'empresa', 'categoria', 'pessoa', 'va
 const TIPOS_ARQ = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const LIMITE_ARQ = 15 * 1024 * 1024;
 const ORIGEM = { operacao: ['do Controle', 'Abrir no Controle'], frota: ['do DECONTO', 'Abrir no DECONTO'], estoque: ['do Estoque', 'Abrir no Estoque'] };
+ORIGEM.rh = ['do RH', 'Abrir no RH']; // as multas
 const GRUPOS = [['vencida', 'Vencidas', 'bad'], ['hoje', 'Vencem hoje', 'warn'], ['semana', 'Próximos 7 dias', '']];
 const S = { contas: [], empresas: [], fluxo: null, hoje: '', porId: new Map() };
 const UI = { modo: 'carregando', semConexao: false, mes: '', confirmar: '', baixa: null };

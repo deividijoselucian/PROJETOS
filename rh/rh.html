@@ -144,6 +144,7 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
     <a href="#bancohoras" data-aba="bancohoras">Banco de horas</a>
     <a href="#exames" data-aba="exames">Exames</a>
     <a href="#atestados" data-aba="atestados">Feriados e atestados</a>
+    <a href="#multas" data-aba="multas">Multas</a>
   </nav>
 
   <section id="v-registros" aria-label="Registros">
@@ -154,6 +155,7 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
     <div id="r-pendentes"></div>
     <div id="r-ferias"></div>
     <div id="r-exames"></div>
+    <div id="r-multas"></div>
     <p class="hint" id="r-hint"></p>
     <div class="lista" id="r-lista"></div>
   </section>
@@ -347,6 +349,58 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
       <div class="rolar"><table class="tabela" id="atf-t-atestados"></table></div>
     </form>
   </section>
+
+  <section id="v-multas" class="nao-imprime" aria-label="Multas" hidden>
+    <p class="hint">Cada multa com o motorista, o prazo para indicar o condutor e o boleto. A que a empresa paga entra sozinha no Financeiro como conta a pagar, até ser marcada paga aqui.</p>
+    <p class="hint" id="mul-sem-deconto" hidden>Sem acesso ao DECONTO: sem a lista de caminhões e de motoristas e sem a sugestão do motorista. Peça o acesso ao administrador.</p>
+    <div id="mul-avisos"></div>
+    <form class="bloco" id="mul-f-multa" novalidate>
+      <h2 id="mul-titulo">Lançar multa</h2>
+      <div class="campos">
+        <label>Caminhão ou semirreboque <select id="mul-veic"></select></label>
+        <label>Data da infração <input type="date" id="mul-data"></label>
+        <label>Hora <input type="time" id="mul-hora"></label>
+        <label>Motorista <select id="mul-mot"></select><span class="hint" id="mul-mot-dica"></span></label>
+        <label>Local <input id="mul-local" autocomplete="off" placeholder="Rodovia, km, cidade"></label>
+        <label>Nº do auto (AIT) <input id="mul-ait" autocomplete="off"></label>
+        <label>Órgão autuador <input id="mul-orgao" autocomplete="off" placeholder="PRF, DER, Detran…"></label>
+        <label>Infração <input id="mul-infracao" autocomplete="off" placeholder="Código e descrição, como na notificação"></label>
+        <label>Gravidade <select id="mul-grav"></select></label>
+        <label>Valor (R$) <input id="mul-valor" inputmode="decimal" autocomplete="off"><span class="hint">O da notificação.</span></label>
+        <label>Notificação chegou em <input type="date" id="mul-chegou"><span class="hint" id="mul-prazo-dica"></span></label>
+        <label>Vencimento do boleto <input type="date" id="mul-venc"></label>
+        <label>Quem paga <select id="mul-quem"><option value="empresa">Empresa</option><option value="motorista">Motorista</option></select></label>
+        <label>Situação <select id="mul-sit"></select></label>
+        <label data-mul-paga hidden>Paga em <input type="date" id="mul-pago-em"><span class="hint">Em branco: hoje.</span></label>
+        <label data-mul-paga hidden>Valor pago (R$) <input id="mul-valor-pago" inputmode="decimal" autocomplete="off"><span class="hint">Em branco: o valor da multa.</span></label>
+        <label>Observação <input id="mul-obs" autocomplete="off"></label>
+        <label>Foto ou PDF da notificação <input type="file" id="mul-arquivo" accept="application/pdf,image/jpeg,image/png,image/webp"><span class="hint" id="mul-arquivo-dica">Foto ou PDF, até 15 MB.</span></label>
+      </div>
+      <div class="botoes"><button class="btn" type="submit">Salvar multa</button><button class="btn sec" type="button" data-acao="mul-cancelar" id="mul-cancelar" hidden>Cancelar</button></div>
+    </form>
+    <div class="filtros">
+      <label>Situação <select id="mul-filtro-sit"></select></label>
+      <label>Motorista <select id="mul-filtro-mot"></select></label>
+      <label>Veículo <select id="mul-filtro-veic"></select></label>
+      <label>De <input type="date" id="mul-filtro-ini"></label>
+      <label>Até <input type="date" id="mul-filtro-fim"></label>
+      <div class="botoes"><button class="btn" type="button" data-acao="mul-excel">Baixar Excel</button></div>
+    </div>
+    <p class="hint" id="mul-resumo"></p>
+    <div class="rolar"><table class="tabela" id="mul-t-multas"></table></div>
+    <section class="bloco">
+      <h2>Pontos por motorista</h2>
+      <p class="hint" id="mul-pontos-hint"></p>
+      <div class="rolar"><table class="tabela" id="mul-t-pontos"></table></div>
+    </section>
+    <details class="bloco" id="mul-config">
+      <summary>Configurações: aviso de pontos</summary>
+      <form id="mul-f-limite" novalidate>
+        <div class="campos"><label>Avisar com quantos pontos do motorista em 12 meses <input id="mul-limite" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="30"></label></div>
+        <div class="botoes"><button class="btn" type="submit">Salvar</button></div>
+      </form>
+    </details>
+  </section>
 </main>
 
 <dialog id="d-cor" aria-labelledby="co-titulo">
@@ -384,8 +438,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // acessos: quem já tem senha do app do ponto ({ id, trocar }; a senha fica só no servidor, embaralhada)
 // marcacoes: as situações da jornada do motorista; config: os limites dos alertas (config/jornada)
-const COLS = ['funcionarios', 'pontos', 'acessos', 'marcacoes', 'config', 'ferias', 'epis', 'entregas', 'confirmacoesepi', 'bancohoras', 'exames', 'feriados', 'atestados'];
-const D = { funcionarios: new Map(), pontos: new Map(), acessos: new Map(), marcacoes: new Map(), config: new Map(), ferias: new Map(), epis: new Map(), entregas: new Map(), confirmacoesepi: new Map(), bancohoras: new Map(), exames: new Map(), feriados: new Map(), atestados: new Map() };
+const COLS = ['funcionarios', 'pontos', 'acessos', 'marcacoes', 'config', 'ferias', 'epis', 'entregas', 'confirmacoesepi', 'bancohoras', 'exames', 'feriados', 'atestados', 'multas'];
+const D = { funcionarios: new Map(), pontos: new Map(), acessos: new Map(), marcacoes: new Map(), config: new Map(), ferias: new Map(), epis: new Map(), entregas: new Map(), confirmacoesepi: new Map(), bancohoras: new Map(), exames: new Map(), feriados: new Map(), atestados: new Map(), multas: new Map() };
 const todos = c => [...D[c].values()];
 const FUSO = 'America/Sao_Paulo'; // o dia do ponto é o de Xanxerê, como no servidor
 const hojeISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -556,6 +610,7 @@ function renderRegistros() {
   $('#r-pendentes').innerHTML = pend.length ? `<p class="alerta">Entrada sem saída: ${pend.slice(0, 12).map(x => `<button type="button" data-acao="ver-dia" data-dia="${x.data}">${esc(x.f.nome)} (${dataBR(x.data).slice(0, 5)})</button>`).join(', ')}${pend.length > 12 ? ' e mais ' + (pend.length - 12) : ''}.</p>` : '';
   $('#r-ferias').innerHTML = htmlAvisosFerias(12);
   $('#r-exames').innerHTML = asoHtmlAvisos(12);
+  $('#r-multas').innerHTML = mulHtmlAvisos(12);
 }
 
 /* ---------- correção e inclusão ---------- */
@@ -1716,6 +1771,302 @@ document.addEventListener('click', e => {
   else if (acao === 'atf-cancelar-atestado') atfLimparAtestado();
 });
 
+/* ---------- Multas (vieram do DECONTO) ----------
+   multas: { veiculoTipo, veiculoId, data, hora, motoristaId, local, ait, orgao, infracao, gravidade, valor, chegouEm, vencimento,
+   quemPaga, situacao, pagoEm, valorPago, obs, arquivo (arquivos do RH) }. Veículo e motorista são os do DECONTO, lidos de
+   /frota/api/dados; a operação e a agenda do Controle ajudam a sugerir o motorista. Sem acesso a um deles, fica sem essa parte.
+   As antigas que ficaram gravadas no DECONTO aparecem e contam; corrigir grava a multa aqui (e a daqui passa a valer).
+   A que a empresa paga o servidor põe sozinho no Financeiro como conta a pagar (painel/servidor/financeiro.js). */
+const MUL_PRAZO = 30; // CTB art. 257 § 7º (Lei 14.071/2020): 30 dias depois que a notificação da autuação chegou
+const MUL_GRAV = { leve: ['Leve', 3], media: ['Média', 4], grave: ['Grave', 5], gravissima: ['Gravíssima', 7] };
+const MUL_SIT = { aguardando: 'Aguardando indicação', indicado: 'Condutor indicado', recurso: 'Em recurso', paga: 'Paga', cancelada: 'Cancelada' };
+// os campos de texto do formulário: id (sem "mul-") → campo do registro
+const MUL_CAMPOS = { data: 'data', hora: 'hora', local: 'local', ait: 'ait', orgao: 'orgao', infracao: 'infracao', grav: 'gravidade', chegou: 'chegouEm', venc: 'vencimento', quem: 'quemPaga', sit: 'situacao', 'pago-em': 'pagoEm', obs: 'obs' };
+// frota e operacao: o que /frota/api/dados e /operacao/api/dados devolvem; undefined = ainda lendo, null = sem acesso
+const MUL = { frota: undefined, operacao: undefined, editando: null, limiteEditado: false };
+const mulDe = col => (MUL.frota && Array.isArray(MUL.frota[col]) ? MUL.frota[col].filter(x => x && x.id) : []);
+const mulPlaca = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const mulMostraPlaca = s => { const p = mulPlaca(s); return /^[A-Z]{3}\d{4}$/.test(p) ? p.slice(0, 3) + '-' + p.slice(3) : p; };
+const mulVeic = (tipo, id) => mulDe(tipo === 'semirreboque' ? 'semirreboques' : 'caminhoes').find(v => v.id === id);
+const mulNomeVeic = (tipo, id) => { const v = mulVeic(tipo, id); return v ? mulMostraPlaca(v.placa) : MUL.frota ? '(apagado)' : 'veículo do DECONTO'; };
+const mulNomeMot = id => { const m = mulDe('motoristas').find(x => x.id === id); return m ? m.nome : !id ? '' : MUL.frota ? '(apagado)' : 'motorista do DECONTO'; };
+const mulR = n => (n == null || n === '' ? '—' : Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+const mulDec = n => (n == null || n === '' ? '' : String(n).replace('.', ','));
+const mulPontos = m => (MUL_GRAV[m.gravidade] || [])[1] || 0;
+const mulPrazo = m => (m.situacao === 'aguardando' && m.chegouEm ? maisDias(m.chegouEm, MUL_PRAZO) : '');
+const mulBoleto = m => !!m.vencimento && m.situacao !== 'paga' && m.situacao !== 'cancelada';
+const mulArqHref = a => (a.sistema === 'frota' ? '/frota/' : '') + 'api/arquivos/' + encodeURIComponent(a.id); // o arquivo da antiga ficou no DECONTO
+// o limite do aviso de pontos; até salvar aqui, vale o que estava no DECONTO
+const mulLimite = () => { const c = D.config.get('multas') || mulDe('config').find(x => x.id === 'multas') || {}; return c.limitePontos > 0 ? c.limitePontos : 30; };
+// "195,23", "1.234,56" ou "195.23" → número; vazio → null; outra coisa → NaN (o mesmo do DECONTO)
+function mulNum(txt) {
+  let s = String(txt || '').trim().replace(/\s|R\$/g, '');
+  if (!s) return null;
+  if (/[^\d.,]/.test(s)) return NaN;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  return Number(s);
+}
+// as daqui e as antigas que ficaram no DECONTO (com o mesmo id, vale a daqui)
+function mulTodas() {
+  const out = new Map(mulDe('multas').map(m => [m.id, Object.assign({}, m, { mulDoDeconto: true, arquivo: m.arquivo ? Object.assign({ sistema: 'frota' }, m.arquivo) : null })]));
+  for (const m of D.multas.values()) out.set(m.id, m);
+  return [...out.values()];
+}
+// os dados de outro sistema: null sem acesso (403) ou sem o sistema (404); sem internet fica o que já tinha
+async function mulLer(sis) {
+  try {
+    const r = await fetch('/' + sis + '/api/dados', { credentials: 'same-origin' });
+    if (r.status === 403 || r.status === 404) return null;
+    return r.ok ? await r.json() : MUL[sis];
+  } catch (e) { return MUL[sis]; }
+}
+async function mulLerOutros() {
+  [MUL.frota, MUL.operacao] = await Promise.all([mulLer('frota'), mulLer('operacao')]);
+  render();
+}
+/* quem dirigia (a mesma conta que era do DECONTO): o dia lançado no DECONTO; senão a operação ou a agenda do Controle naquele
+   dia (o caminhão pelo id ou pela placa; o motorista pelo id ou pelo nome); senão o motorista fixo do caminhão hoje.
+   Semirreboque: o dia em que ele estava engatado; senão o caminhão em que está engatado hoje. */
+function mulSugerido(veiculo, data) {
+  const [vt, vid] = String(veiculo || '').split(':');
+  if (!vid || !data) return null;
+  const dia = mulDe('dias').find(r => r.data === data && r.motoristaId && (vt === 'caminhao' ? r.caminhaoId : r.semirreboqueId) === vid);
+  if (dia) return { id: dia.motoristaId, fonte: 'Sugerido pelo dia lançado.' };
+  const c = vt === 'caminhao' ? mulVeic('caminhao', vid) : mulDe('caminhoes').find(x => x.semirreboqueId === vid && x.situacao !== 'fora');
+  if (!c) return null;
+  const ct = MUL.operacao, l = k => (ct && Array.isArray(ct[k]) ? ct[k].filter(Boolean) : []);
+  if (ct) {
+    const ids = new Set([c.id, ...l('caminhoes').filter(x => mulPlaca(x.placa) === mulPlaca(c.placa)).map(x => x.id)]);
+    const noDia = a => ids.has(a.caminhaoId) && a.motoristaId && a.data <= data && data <= (a.dataFim > a.data ? a.dataFim : a.data);
+    const nome = s => String(s || '').trim().toLowerCase();
+    for (const [lista, fonte] of [[l('km'), 'Sugerido pela operação do Controle.'], [l('agenda').filter(a => a.situacao !== 'cancelado'), 'Sugerido pela agenda do Controle.']]) {
+      const r = lista.find(noDia), doControle = r && l('motoristas').find(x => x.id === r.motoristaId);
+      const m = r && (mulDe('motoristas').find(x => x.id === r.motoristaId) || (doControle && mulDe('motoristas').find(x => nome(x.nome) === nome(doControle.nome))));
+      if (m) return { id: m.id, fonte };
+    }
+  }
+  return c.motoristaId ? { id: c.motoristaId, fonte: 'Sugerido: motorista fixo — confira.' } : null;
+}
+// põe o valor no select; o que não está na lista (veículo apagado, sem acesso ao DECONTO) entra no fim
+function mulGarantir(el, v, rotulo) {
+  if (v && ![...el.options].some(o => o.value === v)) el.insertAdjacentHTML('beforeend', `<option value="${esc(v)}">${esc(rotulo)}</option>`);
+  el.value = v || '';
+}
+function mulSelect(sel, html, rotulo) {
+  const el = $(sel), v = el.value;
+  if (el.dataset.sig === html) return;
+  el.innerHTML = html;
+  el.dataset.sig = html;
+  mulGarantir(el, v, rotulo(v));
+}
+// muda o motorista quando muda o veículo ou a data, a não ser que a pessoa já tenha escolhido outro
+function mulSugerir() {
+  const sel = $('#mul-mot');
+  if (sel.value && sel.value !== sel.dataset.sugerido) return;
+  const s = mulSugerido($('#mul-veic').value, $('#mul-data').value);
+  mulGarantir(sel, s ? s.id : '', s ? mulNomeMot(s.id) : '');
+  sel.dataset.sugerido = sel.value;
+  $('#mul-mot-dica').textContent = s ? s.fonte : '';
+}
+// data e valor pagos só na multa paga; o prazo de indicação assim que tem a chegada da notificação
+function mulAjustar() {
+  const ch = $('#mul-chegou').value;
+  document.querySelectorAll('[data-mul-paga]').forEach(el => { el.hidden = $('#mul-sit').value !== 'paga'; });
+  $('#mul-prazo-dica').textContent = ch ? `Indicar o condutor até ${dataBR(maisDias(ch, MUL_PRAZO))}.` : `O prazo para indicar o condutor é de ${MUL_PRAZO} dias depois que ela chegou.`;
+}
+// pontos de cada motorista: multas dele com a infração nos últimos 12 meses, sem as canceladas
+function mulPontosPorMotorista() {
+  const h = hojeISO(), desde = (Number(h.slice(0, 4)) - 1) + h.slice(4), out = new Map();
+  for (const m of mulTodas()) {
+    if (!m.motoristaId || m.situacao === 'cancelada' || !(m.data > desde)) continue;
+    const p = out.get(m.motoristaId) || { pontos: 0, n: 0 };
+    p.pontos += mulPontos(m);
+    p.n++;
+    out.set(m.motoristaId, p);
+  }
+  return out;
+}
+// indicação e boleto vencidos e vencendo em até 7 dias (o mais atrasado primeiro); depois quem passou do limite de pontos
+function mulAvisos() {
+  const h = hojeISO(), out = [], lim = mulLimite();
+  for (const m of mulTodas()) {
+    const nome = `multa ${m.ait ? m.ait + ' ' : ''}do ${mulNomeVeic(m.veiculoTipo, m.veiculoId)}`;
+    for (const [data, txt] of [[mulPrazo(m), 'Indicação do condutor da ' + nome], [mulBoleto(m) ? m.vencimento : '', 'Boleto da ' + nome]]) {
+      const n = data ? diasAte(h, data) : 8;
+      if (n < 0) out.push([n, `${txt}: venceu em ${dataBR(data)}.`]);
+      else if (n <= 7) out.push([n, `${txt}: vence ${n === 0 ? 'hoje' : n === 1 ? 'amanhã' : 'em ' + n + ' dias'} (${dataBR(data)}).`]);
+    }
+  }
+  for (const [id, p] of mulPontosPorMotorista()) if (p.pontos >= lim) out.push([100 - p.pontos / 1000, `${mulNomeMot(id)} tem ${p.pontos} pontos em multas nos últimos 12 meses (aviso com ${lim}).`]);
+  return out.sort((a, b) => a[0] - b[0]).map(a => a[1]);
+}
+function mulHtmlAvisos(max = Infinity) {
+  const a = mulAvisos();
+  return a.length ? `<div class="alerta fe-avisos"><strong>Multas</strong><ul>${a.slice(0, max).map(t => `<li>${esc(t)}</li>`).join('')}${a.length > max ? `<li>e mais ${a.length - max} na aba Multas.</li>` : ''}</ul></div>` : '';
+}
+function mulDaTela() {
+  const f = k => $('#mul-filtro-' + k).value, fs = f('sit'), fm = f('mot'), fv = f('veic'), fi = f('ini'), ff = f('fim');
+  return mulTodas().filter(m => (!fs || m.situacao === fs) && (!fm || m.motoristaId === fm) && (!fv || m.veiculoTipo + ':' + m.veiculoId === fv) && (!fi || m.data >= fi) && (!ff || m.data <= ff))
+    .sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')) || String(b.hora || '').localeCompare(String(a.hora || '')));
+}
+const mulPill = (data, rotulo) => { const n = diasAte(hojeISO(), data); return `<span class="pill ${n < 0 ? 'bad' : n <= 7 ? 'warn' : ''}">${esc(rotulo + ' ' + dataBR(data))}</span>`; };
+function mulRender() {
+  const opt = l => l.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
+  const porPlaca = (a, b) => String(a.placa || '').localeCompare(String(b.placa || ''));
+  const veics = (vazio, todos) => `<option value="">${vazio}</option>` + [['caminhoes', 'caminhao', 'Caminhões'], ['semirreboques', 'semirreboque', 'Semirreboques']].map(([col, tipo, rot]) =>
+    `<optgroup label="${rot}">${opt(mulDe(col).filter(v => todos || v.situacao !== 'fora').sort(porPlaca).map(v => [tipo + ':' + v.id, mulMostraPlaca(v.placa) + (v.apelido ? ' · ' + v.apelido : '')]))}</optgroup>`).join('');
+  const mots = todos => mulDe('motoristas').filter(m => todos || m.situacao !== 'desligado').sort(porNome).map(m => [m.id, m.nome]);
+  const rotVeic = v => { const [t, id] = v.split(':'); return mulNomeVeic(t, id); };
+  mulSelect('#mul-veic', veics('Escolha o veículo', false), rotVeic);
+  mulSelect('#mul-mot', '<option value="">Sem motorista</option>' + opt(mots(false)), mulNomeMot);
+  mulSelect('#mul-filtro-veic', veics('Todos os veículos', true), rotVeic);
+  mulSelect('#mul-filtro-mot', '<option value="">Todos os motoristas</option>' + opt(mots(true)), mulNomeMot);
+  $('#mul-sem-deconto').hidden = MUL.frota !== null;
+  if (!MUL.limiteEditado) $('#mul-limite').value = mulLimite();
+  $('#mul-avisos').innerHTML = mulHtmlAvisos();
+  mulAjustar();
+  const lista = mulDaTela(), todas = mulTodas().length;
+  $('#mul-resumo').textContent = lista.length ? `${lista.length === 1 ? '1 multa' : lista.length + ' multas'}, ${mulR(lista.reduce((t, m) => t + (Number(m.valor) || 0), 0))}.` : '';
+  $('#mul-t-multas').innerHTML = lista.length
+    ? '<thead><tr><th>Data</th><th>Veículo</th><th>Motorista</th><th>Infração</th><th>Pontos</th><th class="num">Valor</th><th>Prazos</th><th>Situação</th><th>Arquivo</th><th></th></tr></thead><tbody>' + lista.map(m => {
+      const pi = mulPrazo(m), g = MUL_GRAV[m.gravidade], a = m.arquivo;
+      return `<tr data-multa="${esc(m.id)}"><td>${esc(dataBR(m.data))}${m.hora ? `<div class="sem">${esc(m.hora)}</div>` : ''}</td>`
+        + `<td>${esc(mulNomeVeic(m.veiculoTipo, m.veiculoId))}</td><td>${m.motoristaId ? esc(mulNomeMot(m.motoristaId)) : '<span class="sem">—</span>'}</td>`
+        + `<td><strong>${esc(m.infracao || 'Multa')}</strong><div class="sem">${esc([m.ait, m.orgao, m.local].filter(Boolean).join(' · '))}</div></td>`
+        + `<td>${g ? esc(g[0] + ' · ' + g[1] + ' pontos') : '<span class="sem">—</span>'}</td>`
+        + `<td class="num">${esc(mulR(m.valor))}<div class="sem">paga ${m.quemPaga === 'motorista' ? 'o motorista' : 'a empresa'}</div></td>`
+        + `<td>${pi ? mulPill(pi, 'Indicar até') : ''}${mulBoleto(m) ? ' ' + mulPill(m.vencimento, 'Boleto') : ''}</td>`
+        + `<td><span class="pill ${m.situacao === 'paga' ? 'ok' : ''}">${esc(MUL_SIT[m.situacao] || '')}</span>${m.situacao === 'paga' && m.pagoEm ? `<div class="sem">em ${esc(dataBR(m.pagoEm))}</div>` : ''}${m.mulDoDeconto ? '<div class="sem">gravada no DECONTO</div>' : ''}</td>`
+        + `<td>${a && a.id ? `<a href="${esc(mulArqHref(a))}" target="_blank" rel="noopener">Ver ${a.tipo === 'application/pdf' ? 'PDF' : 'foto'}</a>` : ''}</td>`
+        + `<td><div class="acoes"><button type="button" class="btn sec mini" data-acao="mul-editar" data-id="${esc(m.id)}">Editar</button>${m.mulDoDeconto ? '' : `<button type="button" class="btn sec mini" data-acao="mul-apagar" data-id="${esc(m.id)}">Apagar</button>`}</div></td></tr>`;
+    }).join('') + '</tbody>'
+    : `<tbody><tr><td class="vazio">${todas ? 'Nenhuma multa com este filtro.' : 'Nenhuma multa lançada.'}</td></tr></tbody>`;
+  const lim = mulLimite(), pts = [...mulPontosPorMotorista()].sort((a, b) => b[1].pontos - a[1].pontos);
+  $('#mul-pontos-hint').textContent = `Infrações dos últimos 12 meses, sem as canceladas. Avisa com ${lim} pontos (muda em Configurações, logo abaixo).`;
+  $('#mul-t-pontos').innerHTML = pts.length
+    ? '<thead><tr><th>Motorista</th><th class="num">Multas</th><th class="num">Pontos</th></tr></thead><tbody>' + pts.map(([id, p]) => `<tr><td><strong>${esc(mulNomeMot(id))}</strong></td><td class="num">${p.n}</td><td class="num">${p.pontos >= lim ? `<span class="pill bad">${p.pontos}</span>` : p.pontos}</td></tr>`).join('') + '</tbody>'
+    : '<tbody><tr><td class="vazio">Nenhum motorista com pontos nos últimos 12 meses.</td></tr></tbody>';
+}
+function mulLimpar() {
+  MUL.editando = null;
+  $('#mul-f-multa').reset();
+  delete $('#mul-mot').dataset.sugerido;
+  $('#mul-mot-dica').textContent = '';
+  $('#mul-titulo').textContent = 'Lançar multa';
+  $('#mul-arquivo-dica').textContent = 'Foto ou PDF, até 15 MB.';
+  $('#mul-cancelar').hidden = true;
+  mulAjustar();
+}
+function mulEditar(id) {
+  const m = mulTodas().find(x => x.id === id);
+  if (!m) return;
+  MUL.editando = id;
+  for (const [k, c] of Object.entries(MUL_CAMPOS)) $('#mul-' + k).value = m[c] == null ? '' : m[c];
+  if (!$('#mul-quem').value) $('#mul-quem').value = 'empresa';
+  mulGarantir($('#mul-veic'), m.veiculoTipo + ':' + m.veiculoId, mulNomeVeic(m.veiculoTipo, m.veiculoId));
+  mulGarantir($('#mul-mot'), m.motoristaId, mulNomeMot(m.motoristaId));
+  delete $('#mul-mot').dataset.sugerido;
+  $('#mul-mot-dica').textContent = '';
+  $('#mul-valor').value = mulDec(m.valor);
+  $('#mul-valor-pago').value = mulDec(m.valorPago);
+  $('#mul-arquivo').value = '';
+  $('#mul-arquivo-dica').textContent = m.arquivo && m.arquivo.nome ? 'Arquivo: ' + m.arquivo.nome + '. Escolha outro para trocar.' : 'Foto ou PDF, até 15 MB.';
+  $('#mul-titulo').textContent = 'Corrigir multa';
+  $('#mul-cancelar').hidden = false;
+  mulAjustar();
+  $('#mul-data').focus();
+}
+async function mulSalvar() {
+  const o = {}, arq = $('#mul-arquivo').files[0], v = $('#mul-veic').value;
+  for (const [k, c] of Object.entries(MUL_CAMPOS)) o[c] = $('#mul-' + k).value.trim();
+  o.valor = mulNum($('#mul-valor').value);
+  o.valorPago = mulNum($('#mul-valor-pago').value);
+  if (!v) return toast('Escolha o caminhão ou o semirreboque.', true);
+  if (!o.data) return toast('Escolha a data da infração.', true);
+  if (!MUL_GRAV[o.gravidade]) return toast('Escolha a gravidade, como está na notificação.', true);
+  for (const [k, txt] of [['valor', 'O valor'], ['valorPago', 'O valor pago']]) if (o[k] != null && !(o[k] >= 0)) return toast(txt + ' tem que ser só números, como 195,23.', true);
+  if (o.chegouEm && o.chegouEm < o.data) return toast('A notificação não pode chegar antes da infração.', true);
+  [o.veiculoTipo, o.veiculoId] = v.split(':');
+  o.motoristaId = $('#mul-mot').value;
+  if (o.situacao !== 'paga') { o.pagoEm = ''; o.valorPago = null; } else if (!o.pagoEm) o.pagoEm = hojeISO();
+  const id = MUL.editando || novoId('mul-'), antes = mulTodas().find(x => x.id === id), agora = new Date().toISOString();
+  const obj = Object.assign({ criadoEm: agora, arquivo: null }, antes, o, { id, alteradoEm: agora });
+  delete obj.mulDoDeconto;
+  try {
+    if (arq) obj.arquivo = await atfEnviarArquivo(arq); // o arquivo sobe antes: a multa só grava com ele no servidor
+    await api('PUT', 'api/dados/multas/' + encodeURIComponent(id), obj);
+    D.multas.set(id, obj);
+    if (arq && antes && antes.arquivo && antes.arquivo.id && antes.arquivo.sistema !== 'frota') api('DELETE', 'api/arquivos/' + encodeURIComponent(antes.arquivo.id)).catch(() => {}); // o trocado vai para a lixeira
+    toast(`Multa salva: ${mulNomeVeic(o.veiculoTipo, o.veiculoId)}, ${dataBR(o.data)}${o.motoristaId ? ', ' + mulNomeMot(o.motoristaId) : ''}.`);
+    mulLimpar();
+    render();
+  } catch (er) { toast(er.message, true); }
+}
+async function mulApagar(id) {
+  const m = D.multas.get(id);
+  if (!m || !confirm(`Apagar a multa ${m.ait || ''} de ${dataBR(m.data)} do ${mulNomeVeic(m.veiculoTipo, m.veiculoId)}?${m.arquivo ? ' O arquivo vai junto.' : ''}`)) return;
+  try {
+    await api('DELETE', 'api/dados/multas/' + encodeURIComponent(id));
+    D.multas.delete(id);
+    if (m.arquivo && m.arquivo.id && m.arquivo.sistema !== 'frota') api('DELETE', 'api/arquivos/' + encodeURIComponent(m.arquivo.id)).catch(() => {}); // vai para a lixeira
+    if (MUL.editando === id) mulLimpar();
+    toast('Multa apagada.');
+    render();
+  } catch (er) { toast(er.message, true); }
+}
+async function mulSalvarLimite() {
+  const n = Number($('#mul-limite').value.trim());
+  if (!Number.isInteger(n) || n < 1 || n > 99) return toast('Escreva de 1 a 99 pontos para o aviso de multas.', true);
+  const obj = Object.assign({}, D.config.get('multas'), { id: 'multas', limitePontos: n });
+  try {
+    await api('PUT', 'api/dados/config/multas', obj);
+    D.config.set(obj.id, obj);
+    MUL.limiteEditado = false;
+    toast(`Aviso de multas com ${n} pontos.`);
+    render();
+  } catch (er) { toast(er.message, true); }
+}
+// planilha das multas que estão na tela (com os filtros)
+function mulPlanilha() {
+  const t = v => ({ v: v == null ? '' : v, s: XS.txt }), dt = v => (v ? { d: v } : t(''));
+  const colunas = ['Data', 'Hora', 'Veículo', 'Motorista', 'Nº do auto', 'Órgão', 'Infração', 'Local', 'Gravidade', 'Pontos', 'Valor (R$)', 'Quem paga', 'Notificação chegou', 'Indicar até', 'Vencimento do boleto', 'Situação', 'Paga em', 'Valor pago (R$)', 'Observação'];
+  const linhas = mulDaTela().map(m => [dt(m.data), t(m.hora), { v: mulNomeVeic(m.veiculoTipo, m.veiculoId), s: XS.forte }, t(mulNomeMot(m.motoristaId)), t(m.ait), t(m.orgao), t(m.infracao), t(m.local),
+    t((MUL_GRAV[m.gravidade] || [''])[0]), t(mulPontos(m)), t(m.valor), t(m.quemPaga === 'motorista' ? 'Motorista' : 'Empresa'), dt(m.chegouEm), dt(mulPrazo(m)), dt(m.vencimento),
+    t(MUL_SIT[m.situacao] || ''), dt(m.pagoEm), t(m.valorPago), t(m.obs)]);
+  return montarXlsx([{ nome: 'Multas', larguras: [12, 7, 11, 22, 16, 12, 36, 28, 11, 8, 12, 11, 14, 12, 14, 20, 12, 12, 40],
+    linhas: [[{ v: 'Multas', s: XS.titulo }], [{ v: 'RH · ' + emitido() + ' · ' + (linhas.length === 1 ? '1 multa' : linhas.length + ' multas'), s: XS.fraco }], [], colunas.map(v => ({ v, s: XS.cab })), ...linhas] }]);
+}
+function mulBaixarExcel() {
+  let arq;
+  try { arq = mulPlanilha(); } catch (e) { toast('Não consegui montar a planilha.', true); return; }
+  baixar(arq, 'multas-' + hojeISO() + '.xlsx');
+}
+$('#mul-grav').innerHTML = '<option value="">Escolha a gravidade</option>' + Object.entries(MUL_GRAV).map(([v, [nome, pts]]) => `<option value="${v}">${nome} (${pts} pontos)</option>`).join('');
+$('#mul-sit').innerHTML = Object.entries(MUL_SIT).map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('');
+$('#mul-filtro-sit').innerHTML = '<option value="">Todas as situações</option>' + $('#mul-sit').innerHTML;
+$('#mul-f-multa').addEventListener('submit', e => { e.preventDefault(); umEnvio(e.target, mulSalvar); });
+$('#mul-f-limite').addEventListener('submit', e => { e.preventDefault(); umEnvio(e.target, mulSalvarLimite); });
+$('#mul-f-limite').addEventListener('input', () => { MUL.limiteEditado = true; });
+document.addEventListener('change', e => {
+  const id = e.target.id;
+  if (id === 'mul-veic' || id === 'mul-data') mulSugerir();
+  else if (id === 'mul-mot') $('#mul-mot-dica').textContent = '';
+  else if (id === 'mul-sit' || id === 'mul-chegou') mulAjustar();
+  else if (id.startsWith('mul-filtro-')) render();
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-acao^="mul-"]');
+  if (!b) return;
+  const { acao, id } = b.dataset;
+  if (acao === 'mul-editar') mulEditar(id);
+  else if (acao === 'mul-apagar') mulApagar(id);
+  else if (acao === 'mul-cancelar') mulLimpar();
+  else if (acao === 'mul-excel') mulBaixarExcel();
+});
+// o DECONTO e o Controle: lidos ao abrir e a cada 5 minutos, como o DECONTO lê o Controle
+if (window.PAINEL) { mulLerOutros(); setInterval(mulLerOutros, 300000); }
+
 /* ---------- tela ---------- */
 let toastTimer = null;
 function toast(t, erro) {
@@ -1725,7 +2076,7 @@ function toast(t, erro) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.className = 'toast'; }, 5000);
 }
-const ABAS = ['registros', 'funcionarios', 'relatorio', 'jornada', 'ferias', 'epi', 'bancohoras', 'exames', 'atestados'];
+const ABAS = ['registros', 'funcionarios', 'relatorio', 'jornada', 'ferias', 'epi', 'bancohoras', 'exames', 'atestados', 'multas'];
 const abaAtual = () => (ABAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'registros');
 function opcoesFuncionario() {
   const sel = $('#r-func'), v = sel.value;
@@ -1748,6 +2099,7 @@ function render() {
   else if (a === 'bancohoras') renderBanco();
   else if (a === 'exames') asoRender();
   else if (a === 'atestados') atfRender();
+  else if (a === 'multas') mulRender();
   else renderRelatorio();
   mostrarEstado();
 }
