@@ -11,7 +11,7 @@ inicial (Usuários) e marca os sistemas que cada um abre; o servidor confere em 
 
 ## Sistemas
 
-1. **DECONTO** (`/frota/`): a frota, com km do dia, abastecimento, manutenção, documentos com
+1. **DECONTO** (`/frota/`): a frota, com abastecimento, manutenção, documentos com
    vencimento (e os PDFs guardados no servidor) e relatório. Aba **Checklist**: o motorista faz o
    checklist antes da operação pelo app do ponto (`/ponto/checklist`, item Não OK com foto e
    comentário); cada Não OK vira pendência no Painel até lançar a manutenção ligada ou marcar

@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
 <style>
 :root {
-  /* Layout: barra de asfalto fixa com as abas por tarefa (Painel, Km do dia, Abastecer, Manutenção, Frota).
+  /* Layout: barra de asfalto fixa com as abas por tarefa (Painel, Abastecer, Manutenção, Frota).
      Cada aba é uma coluna: formulário em cima, lista com filtro embaixo. Placas no padrão Mercosul. */
   --bg: #EEF1F5; --surface: #FFFFFF; --sunk: #E4E8EF; --ink: #151A23; --muted: #535E72; --line: #D3D9E3;
   --accent: #1C47B5; --accent-hover: #15398F; --accent-ink: #FFFFFF; --accent-soft: #E2E8FA;
@@ -396,7 +396,6 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
   </div>
   <nav class="abas" aria-label="Seções do sistema" role="tablist">
     <a class="aba" role="tab" href="#painel" data-aba="painel">Painel <span class="cont" id="cont-alertas" hidden></span></a>
-    <a class="aba" role="tab" href="#dia" data-aba="dia">Km do dia</a>
     <a class="aba" role="tab" href="#abastecer" data-aba="abastecer">Abastecer</a>
     <a class="aba" role="tab" href="#manutencao" data-aba="manutencao">Manutenção</a>
     <a class="aba" role="tab" href="#documentos" data-aba="documentos">Documentos <span class="cont" id="cont-docs" hidden></span></a>
@@ -450,7 +449,6 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
       <h2 class="h2">Comece pela frota</h2>
       <ol>
         <li>Cadastre os caminhões, os semirreboques e os motoristas na aba Frota.</li>
-        <li>Todo dia, lance o km de cada caminhão em Km do dia.</li>
         <li>Lance cada abastecimento e cada manutenção.</li>
       </ol>
       <p class="hint">O painel mostra o km rodado, o gasto com diesel e manutenção, o custo por km e o que precisa de atenção.</p>
@@ -509,45 +507,6 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
         </section>
       </div>
     </div>
-  </section>
-
-  <!-- KM DO DIA -->
-  <section class="vista" id="v-dia" data-vista="dia" hidden>
-    <form class="ficha" id="f-dia" novalidate data-col="dias">
-      <div class="ficha-cab">
-        <h1 class="h1" data-novo="Lançar km do dia" data-editar="Corrigir lançamento de km">Lançar km do dia</h1>
-        <button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a correção</button>
-      </div>
-      <div class="campos">
-        <div class="campo"><label for="dia-data">Data</label><input type="date" id="dia-data" name="data"></div>
-        <div class="campo"><label for="dia-cam">Caminhão</label><select id="dia-cam" name="caminhaoId" data-lista="caminhoes"></select></div>
-        <div class="campo"><label for="dia-mot">Motorista</label><select id="dia-mot" name="motoristaId" data-lista="motoristas"></select></div>
-        <div class="campo"><label for="dia-semi">Semirreboque engatado</label><select id="dia-semi" name="semirreboqueId" data-lista="semis-opc"></select></div>
-        <div class="campo"><label for="dia-ki">Km inicial (hodômetro)</label><input type="text" id="dia-ki" name="kmInicial" data-tipo="int" inputmode="numeric" autocomplete="off"><span class="dica" id="dia-ki-dica"></span></div>
-        <div class="campo"><label for="dia-kf">Km final</label><input type="text" id="dia-kf" name="kmFinal" data-tipo="int" inputmode="numeric" autocomplete="off"></div>
-        <div class="campo"><label for="dia-orig">Saiu de</label><input type="text" id="dia-orig" name="origem" list="lista-lugares" autocomplete="off"></div>
-        <div class="campo"><label for="dia-dest">Chegou em</label><input type="text" id="dia-dest" name="destino" list="lista-lugares" autocomplete="off"></div>
-        <div class="campo"><label for="dia-cliente">Cliente</label><input type="text" id="dia-cliente" name="cliente" list="rec-lista-clientes" autocomplete="off"><datalist id="rec-lista-clientes"></datalist></div>
-        <div class="campo"><label for="dia-valor">Valor faturado do dia (R$)</label><input type="text" id="dia-valor" name="valor" data-tipo="dec" inputmode="decimal" autocomplete="off"><span class="dica">Vem da diária do caminhão. Pode trocar.</span></div>
-        <div class="campo"><label for="dia-receb">Recebido em</label><input type="date" id="dia-receb" name="recebidoEm"><span class="dica">Em branco: fica a receber no Financeiro.</span></div>
-        <div class="campo largo"><label for="dia-obs">Observação</label><input type="text" id="dia-obs" name="obs" autocomplete="off" placeholder="Carga, cliente, nota fiscal, ocorrência…"></div>
-      </div>
-      <div class="calc" id="dia-calc" aria-live="polite"></div>
-      <label class="check" id="dia-conj-box" hidden><input type="checkbox" id="dia-conj" checked><span id="dia-conj-txt"></span></label>
-      <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar o dia" data-editar="Salvar a correção">Salvar o dia</button><p class="f-msg" role="status"></p></div>
-    </form>
-
-    <section class="bloco">
-      <div class="bloco-cab">
-        <div><h2 class="h2">Km lançados</h2><p class="hint" id="dias-resumo"></p></div>
-        <div class="filtros">
-          <label class="sr" for="fd-cam">Caminhão</label><select id="fd-cam" data-lista="filtro-caminhoes" data-vazio="Todos os caminhões"></select>
-          <label class="sr" for="fd-mes">Mês</label><select id="fd-mes" data-lista="meses"></select>
-          <button class="btn ghost small" type="button" data-csv="dias">Baixar planilha (.csv)</button>
-        </div>
-      </div>
-      <div class="tabela-box"><table class="tabela" id="t-dias"></table></div>
-    </section>
   </section>
 
   <!-- ABASTECER -->
@@ -770,7 +729,6 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
           <div class="campo"><label for="cam-mot">Motorista</label><select id="cam-mot" name="motoristaId" data-lista="mot-opc"></select></div>
           <div class="campo"><label for="cam-semi">Semirreboque engatado</label><select id="cam-semi" name="semirreboqueId" data-lista="semis-opc"></select></div>
           <div class="campo"><label for="cam-sit">Situação</label><select id="cam-sit" name="situacao"></select></div>
-          <div class="campo"><label for="cam-diaria">Valor da diária (R$)</label><input type="text" id="cam-diaria" name="valorDiaria" data-tipo="dec" inputmode="decimal" autocomplete="off"><span class="dica">Preenche o valor do dia no Km do dia.</span></div>
           <div class="campo largo"><label for="cam-obs">Observação</label><input type="text" id="cam-obs" name="obs" autocomplete="off" placeholder="Renavam, chassi, rastreador, seguro…"></div>
         </div>
         <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar caminhão" data-editar="Salvar alterações">Salvar caminhão</button><p class="f-msg" role="status"></p></div>
@@ -977,7 +935,6 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
   </section>
 </main>
 
-<datalist id="lista-lugares"></datalist>
 <datalist id="lista-postos"></datalist>
 <datalist id="lista-pecas"></datalist>
 <datalist id="lista-oficinas"></datalist>
@@ -991,7 +948,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
 'use strict';
 /* ====================================================================
    DECONTO: controle da frota (caminhões, semirreboques, motoristas,
-   km do dia, abastecimentos e manutenções).
+   abastecimentos e manutenções; o km do dia antigo continua guardado e nas contas).
    Onde os dados ficam: aberto pelo link do claude.ai, na conta (capability db),
    em qualquer aparelho. Aberto como arquivo ou pelo programa do Windows,
    no próprio navegador (localStorage), com cópia em .json.
@@ -1035,8 +992,8 @@ const SIT_MOT = { ativo: 'Ativo', afastado: 'De férias ou afastado', desligado:
 const PILL_SIT = { rodando: 'ok', parado: '', oficina: 'warn', fora: '', ativo: 'ok', afastado: 'warn', desligado: '' };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const FORM_DA_COL = { dias: 'f-dia', abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', pneus: 'f-pneu' };
-const VISTA_DO_FORM = { 'f-dia': 'dia', 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-pneu': 'pneus' };
+const FORM_DA_COL = { abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', pneus: 'f-pneu' };
+const VISTA_DO_FORM = { 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-pneu': 'pneus' };
 
 /* ---------- utilidades ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1134,16 +1091,6 @@ function kmAtual(camId) {
   for (const m of D.manutencoes.values()) if (m.veiculoTipo === 'caminhao' && m.veiculoId === camId && m.km > km) km = m.km;
   cacheKm.set(camId, km);
   return km;
-}
-/* último lançamento de km do caminhão, antes da data (inclusive) e sem contar o registro em edição */
-function ultimoDia(camId, ate, exceto) {
-  let u = null;
-  for (const r of D.dias.values()) {
-    if (r.caminhaoId !== camId || r.id === exceto) continue;
-    if (ate && r.data > ate) continue;
-    if (!u || r.data > u.data || (r.data === u.data && (r.kmFinal || 0) > (u.kmFinal || 0))) u = r;
-  }
-  return u;
 }
 
 /* km/l de tanque cheio a tanque cheio, por abastecimento */
@@ -1661,7 +1608,6 @@ function render() {
   $('#cat-global').value = UI.categoria;
   $('.cat-global').classList.toggle('ativa', !!UI.categoria);
   if (UI.aba === 'painel') renderPainel(alertas);
-  else if (UI.aba === 'dia') { renderListaDias(); calcDia(); }
   else if (UI.aba === 'abastecer') { renderListaAb(); calcAb(); }
   else if (UI.aba === 'manutencao') renderManut();
   else if (UI.aba === 'documentos') renderDocumentos();
@@ -1763,7 +1709,6 @@ function atualizarDatalists() {
     const el = document.getElementById(id);
     if (el.dataset.sig !== html) { el.innerHTML = html; el.dataset.sig = html; }
   };
-  preencher('lista-lugares', todos('dias').flatMap(r => [r.origem, r.destino]));
   preencher('lista-postos', todos('abastecimentos').map(a => a.posto));
   preencher('lista-oficinas', todos('manutencoes').map(m => m.oficina));
   preencher('lista-empresas', [...todos('caminhoes'), ...todos('semirreboques')].map(v => v.empresa));
@@ -1818,13 +1763,6 @@ function calcAlertas() {
     const nome = nomeDoc(d) + ' do ' + mostraPlaca(v.placa);
     if (dd < 0) out.push({ nivel: 'vencido', ordem: dd, txt: `${nome} venceu em ${fmtData(d.vencimento)}.` });
     else if (dd <= limiteDoc(d)) out.push({ nivel: 'breve', ordem: dd, txt: `${nome} vence ${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : 'em ' + dd + ' dias'} (${fmtData(d.vencimento)}).${d.tipo === 'Seguro do veículo' ? ' Hora de cotar a renovação.' : ''}` });
-  }
-  for (const c of camAtivos()) {
-    if (c.situacao !== 'rodando') continue;
-    const u = ultimoDia(c.id);
-    if (!u) continue;
-    const d = difDias(u.data, h);
-    if (d >= 3) out.push({ nivel: 'aviso', ordem: -d, txt: `${mostraPlaca(c.placa)} está rodando e não tem km lançado desde ${fmtData(u.data)} (${d} dias).` });
   }
   // Estoque (no Painel Deconto): tanque abaixo do mínimo e material no mínimo, zerado ou negativo
   for (const m of ESTOQUE.ok ? ESTOQUE.materiais : []) {
@@ -2221,95 +2159,17 @@ function evolucaoMensal(camId, n) {
 }
 
 /* ====================================================================
-   KM DO DIA
+   ABASTECER
    ==================================================================== */
 function filtroMes(sel, data) { const v = $(sel).value; return v === 'todos' || !v || (data || '').startsWith(v); }
-function renderListaDias() {
-  const fc = $('#fd-cam').value;
-  const lista = todos('dias').filter(r => (fc ? r.caminhaoId === fc : camNaCat(r.caminhaoId)) && filtroMes('#fd-mes', r.data))
-    .sort((a, b) => (b.data > a.data ? 1 : b.data < a.data ? -1 : (b.kmFinal || 0) - (a.kmFinal || 0)));
-  UI.listaDias = lista;
-  const total = soma(lista, kmDia);
-  $('#dias-resumo').textContent = lista.length ? `${plural(lista.length, 'lançamento', 'lançamentos')} · ${fKm(total)} rodados` : '';
-  // furos entre um dia e o anterior do mesmo caminhão
-  const furo = new Map();
-  for (const r of lista) {
-    const ant = ultimoDia(r.caminhaoId, r.data, r.id);
-    if (ant && ant.id !== r.id && ant.kmFinal && r.kmInicial && ant.kmFinal !== r.kmInicial && (ant.data < r.data || ant.kmFinal <= r.kmInicial)) furo.set(r.id, r.kmInicial - ant.kmFinal);
-  }
-  tabela('#t-dias',
-    [['Data'], ['Caminhão'], ['Motorista'], ['Semirreboque'], ['Hodômetro', 'n'], ['Rodou', 'n'], ['Trecho'], ['', 'n']],
-    lista.map(r => `<tr>
-      <td class="d">${esc(fmtDiaSemana(r.data))}</td>
-      <td>${celVeiculoCam(cam(r.caminhaoId), '')}</td>
-      <td>${esc(nomeMot(r.motoristaId)) || '<span class="sem">—</span>'}</td>
-      <td>${r.semirreboqueId ? placaHTML((semi(r.semirreboqueId) || {}).placa) : '<span class="sem">—</span>'}</td>
-      <td class="n">${nf0.format(r.kmInicial || 0)} → ${nf0.format(r.kmFinal || 0)}${furo.has(r.id) ? `<br><span class="pill warn" title="O km inicial não bate com o km final do lançamento anterior">${furo.get(r.id) > 0 ? nf0.format(furo.get(r.id)) + ' km sem lançamento' : 'km volta ' + nf0.format(-furo.get(r.id))}</span>` : ''}</td>
-      <td class="n forte">${fKm(kmDia(r))}</td>
-      <td>${esc([r.origem, r.destino].filter(Boolean).join(' → '))}${r.obs ? `<div class="fraco">${esc(r.obs)}</div>` : ''}</td>
-      <td class="acoes">${acoesHTML('dias', r.id)}</td></tr>`),
-    lista.length > 1 ? `<tr><td colspan="5">Total</td><td class="n">${fKm(total)}</td><td colspan="2"></td></tr>` : null,
-    'Nenhum km lançado com este filtro.');
-}
 function preencherDoCaminhao(prefixo) {
-  const f = $(prefixo === 'dia' ? '#f-dia' : '#f-ab');
+  const f = $('#f-' + prefixo);
   if (f.dataset.editando) return;
   const c = cam($('#' + prefixo + '-cam').value);
   if (!c) return;
   const selMot = $('#' + prefixo + '-mot');
   if (c.motoristaId && mot(c.motoristaId)) { garantirOpcao(selMot, c.motoristaId); selMot.value = c.motoristaId; }
-  if (prefixo === 'dia') {
-    const selSemi = $('#dia-semi');
-    garantirOpcao(selSemi, c.semirreboqueId || '');
-    selSemi.value = c.semirreboqueId || '';
-    const u = ultimoDia(c.id, $('#dia-data').value || null);
-    const ki = u ? u.kmFinal : kmAtual(c.id);
-    $('#dia-ki').value = ki ? nf0.format(ki) : '';
-    $('#dia-kf').value = '';
-  }
 }
-function calcDia() {
-  const f = $('#f-dia');
-  const c = cam($('#dia-cam').value);
-  const ki = lerNumero($('#dia-ki').value, true), kf = lerNumero($('#dia-kf').value, true);
-  const partes = [];
-  if (ki != null && kf != null && !isNaN(ki) && !isNaN(kf)) {
-    const d = kf - ki;
-    if (d < 0) partes.push(`<span class="erro">O km final é menor que o inicial.</span>`);
-    else {
-      partes.push(`<span class="grande">${fKm(d)}</span><span class="info">rodados</span>`);
-      if (d > 1500) partes.push(`<span class="aviso">Mais de 1.500 km num dia. Confira os números.</span>`);
-    }
-  }
-  if (c && ki != null && !isNaN(ki)) {
-    const u = ultimoDia(c.id, $('#dia-data').value || null, f.dataset.editando);
-    if (u && u.kmFinal && u.kmFinal !== ki) {
-      const dif = ki - u.kmFinal;
-      partes.push(`<span class="aviso">O último km final deste caminhão foi ${nf0.format(u.kmFinal)} (${fmtData(u.data)}): ${dif > 0 ? nf0.format(dif) + ' km sem lançamento' : 'o km inicial está ' + nf0.format(-dif) + ' km abaixo'}.</span>`);
-    }
-  }
-  $('#dia-ki-dica').textContent = c ? 'Hodômetro atual do ' + mostraPlaca(c.placa) + ': ' + nf0.format(kmAtual(c.id)) : '';
-  $('#dia-calc').innerHTML = partes.join('');
-  // atualizar o conjunto do caminhão?
-  const box = $('#dia-conj-box');
-  if (c && !UI.somenteLeitura) {
-    const m = $('#dia-mot').value, s = $('#dia-semi').value;
-    const u = ultimoDia(c.id, null, f.dataset.editando);
-    const recente = !u || ($('#dia-data').value || '') >= u.data;
-    const muda = (m && m !== (c.motoristaId || '')) || s !== (c.semirreboqueId || '');
-    box.hidden = !(muda && recente);
-    if (!box.hidden) {
-      const txt = [];
-      if (m && m !== (c.motoristaId || '')) txt.push('motorista ' + nomeMot(m));
-      if (s !== (c.semirreboqueId || '')) txt.push(s ? 'semirreboque ' + mostraPlaca((semi(s) || {}).placa || '') : 'sem semirreboque');
-      $('#dia-conj-txt').textContent = `Daqui para frente o ${mostraPlaca(c.placa)} fica com ${txt.join(' e ')} (atualiza “Conjuntos agora”).`;
-    }
-  } else box.hidden = true;
-}
-
-/* ====================================================================
-   ABASTECER
-   ==================================================================== */
 function calcAb() {
   const l = lerNumero($('#ab-litros').value), f = $('#f-ab'), partes = [];
   // tanque do Estoque: os litros saem dele e o valor por litro vem pelo preço médio, até a pessoa escrever o valor por litro ou o total
@@ -3831,7 +3691,6 @@ function modoForm(f, editandoId) {
   if (cancelar) cancelar.hidden = !editandoId;
 }
 const PADROES = {
-  'f-dia': () => ({ data: hojeISO() }),
   'f-ab': () => ({ data: hojeISO(), combustivel: 'Diesel S10', tanqueCheio: true }),
   'f-man': () => ({ data: hojeISO(), tipo: TIPOS_MANUT[0] }),
   'f-doc': () => ({ tipo: TIPOS_DOC[0], pagamento: 'avista' }),
@@ -3847,7 +3706,6 @@ function limparForm(f, manter) {
   modoForm(f, null);
   const msg = $('.f-msg', f);
   if (msg) { msg.textContent = ''; msg.className = 'f-msg'; }
-  if (f.id === 'f-dia') { $('#dia-calc').innerHTML = ''; $('#dia-conj-box').hidden = true; $('#dia-conj').checked = true; }
   if (f.id === 'f-ab') { $('#ab-calc').innerHTML = ''; delete f.dataset.ablFonte; ajustarTanque(''); $('#ab-onde-dica').textContent = ''; }
   if (f.id === 'f-man') { $('#man-km').placeholder = ''; ajustarCamposManut(); mostrarPecas([]); }
   if (f.id === 'f-doc') { delete f.dataset.substitui; $('#doc-arquivo').value = ''; $('#doc-arquivo-limpar').hidden = true; mostrarArquivoAtual(null); ajustarDoc(); }
@@ -3894,22 +3752,7 @@ async function salvarForm(f) {
   let aviso = '';
   let manter = [];
 
-  if (col === 'dias') {
-    if (!o.data) return marcarErro(f, 'data', 'Escolha a data.');
-    if (!o.caminhaoId) return marcarErro(f, 'caminhaoId', 'Escolha o caminhão.');
-    if (!o.motoristaId) return marcarErro(f, 'motoristaId', 'Escolha o motorista.');
-    if (o.kmInicial == null || isNaN(o.kmInicial)) return marcarErro(f, 'kmInicial', 'Escreva o km inicial (só números).');
-    if (o.kmFinal == null || isNaN(o.kmFinal)) return marcarErro(f, 'kmFinal', 'Escreva o km final (só números).');
-    if (o.kmFinal < o.kmInicial) return marcarErro(f, 'kmFinal', 'O km final não pode ser menor que o inicial.');
-    if (o.valor != null && !(o.valor >= 0)) return marcarErro(f, 'valor', 'Escreva o valor faturado do dia, como 1.500,00.');
-    const c = cam(o.caminhaoId);
-    if (c && !$('#dia-conj-box').hidden && $('#dia-conj').checked) {
-      const novo = Object.assign({}, c, { motoristaId: o.motoristaId, semirreboqueId: o.semirreboqueId });
-      ops.push(['set', 'caminhoes', novo], ...planoConjunto(novo, c.motoristaId, c.semirreboqueId, o.data));
-    }
-    aviso = `Dia salvo: ${mostraPlaca(c ? c.placa : '')}, ${fKm(o.kmFinal - o.kmInicial)}.`;
-    manter = ['data'];
-  } else if (col === 'abastecimentos') {
+  if (col === 'abastecimentos') {
     if (!o.data) return marcarErro(f, 'data', 'Escolha a data.');
     if (!o.caminhaoId) return marcarErro(f, 'caminhaoId', 'Escolha o caminhão.');
     if (o.km != null && isNaN(o.km)) return marcarErro(f, 'km', 'O km tem que ser só números.');
@@ -3952,7 +3795,6 @@ async function salvarForm(f) {
     if (o.chassi && o.chassi.length !== 17) return marcarErro(f, 'chassi', 'O chassi tem 17 letras e números.');
     if (col === 'caminhoes') {
       if (o.kmInicial != null && isNaN(o.kmInicial)) return marcarErro(f, 'kmInicial', 'O km tem que ser só números.');
-      if (o.valorDiaria != null && !(o.valorDiaria >= 0)) return marcarErro(f, 'valorDiaria', 'Escreva o valor da diária, como 1.200,00.');
       if (o.situacao === 'fora') { o.motoristaId = ''; o.semirreboqueId = ''; }
       const novo = Object.assign({}, antigo || {}, o);
       ops.push(...planoConjunto(Object.assign({ id: editando || '?' }, novo), antigo ? antigo.motoristaId : '', antigo ? antigo.semirreboqueId : '', hojeISO()));
@@ -4001,7 +3843,7 @@ async function salvarForm(f) {
   if (arq && !tipoDoArquivo(arq)) { msgForm(f, msgArquivo({ code: 'unsupported_type' }), 'erro'); return; }
   if (arq && arq.size > LIMITE_ARQ) { msgForm(f, msgArquivo({ code: 'too_large' }), 'erro'); return; }
 
-  const id = editando || novoId({ dias: 'dia', abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', pneus: 'pneu' }[col]);
+  const id = editando || novoId({ abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', pneus: 'pneu' }[col]);
   const reg = Object.assign({}, antigo || {}, o, { id });
   if (!antigo) reg.criadoEm = new Date().toISOString();
   delete reg.exemplo;
@@ -4031,7 +3873,7 @@ async function salvarForm(f) {
     limparForm(f, manter);
     if (f.id === 'f-cam' || f.id === 'f-semi' || f.id === 'f-mot') f.hidden = true;
     toast(aviso);
-    if (col === 'dias' || col === 'abastecimentos') { const sel = f.elements.caminhaoId; if (sel) sel.focus(); }
+    if (col === 'abastecimentos') { const sel = f.elements.caminhaoId; if (sel) sel.focus(); }
   } catch (e) {
     if (arquivoNovo) Arquivos.apagar(arquivoNovo);
     msgForm(f, msgErro(e), 'erro');
@@ -4055,7 +3897,6 @@ function editar(col, id) {
   limparForm(f);
   preencherForm(f, dados);
   modoForm(f, id);
-  if (col === 'dias') calcDia();
   if (col === 'abastecimentos') { ajustarTanque(reg.tanqueId || ''); calcAb(); }
   if (col === 'manutencoes') { ajustarCamposManut(); mostrarPecas(Array.isArray(reg.pecas) ? reg.pecas : []); }
   if (col === 'documentos') { ajustarDoc(); mostrarArquivoAtual(reg); }
@@ -4327,11 +4168,6 @@ function planilha(tipo) {
   const h = hojeISO();
   const placaC = id => { const c = cam(id); return c ? mostraPlaca(c.placa) : ''; };
   const placaS = id => { const s = semi(id); return s ? mostraPlaca(s.placa) : ''; };
-  if (tipo === 'dias') {
-    const linhas = [['Data', 'Caminhão', 'Motorista', 'Semirreboque', 'Km inicial', 'Km final', 'Km rodados', 'Saiu de', 'Chegou em', 'Observação']];
-    (UI.listaDias || []).slice().reverse().forEach(r => linhas.push([fmtData(r.data), placaC(r.caminhaoId), nomeMot(r.motoristaId), placaS(r.semirreboqueId), r.kmInicial, r.kmFinal, kmDia(r), r.origem, r.destino, r.obs]));
-    return ['km-por-dia-' + h + '.csv', csv(linhas)];
-  }
   if (tipo === 'abastecimentos') {
     const linhas = [['Data', 'Caminhão', 'Motorista', 'Combustível', 'Litros', 'Valor (R$)', 'R$ por litro', 'Km no hodômetro', 'Completou o tanque', 'Posto']];
     (UI.listaAb || []).slice().reverse().forEach(a => linhas.push([fmtData(a.data), placaC(a.caminhaoId), nomeMot(a.motoristaId), a.combustivel, dec(a.litros, 2), dec(a.valor, 2), dec(ablPreco(a), 3), a.km || '', a.tanqueCheio ? 'sim' : 'não', a.posto]));
@@ -4584,7 +4420,7 @@ function mostrarAba(aba) {
 }
 function rotear() {
   const h = (location.hash || '').replace('#', '');
-  mostrarAba(['painel', 'dia', 'abastecer', 'manutencao', 'documentos', 'relatorio', 'frota', 'pneus'].includes(h) ? h : 'painel');
+  mostrarAba(['painel', 'abastecer', 'manutencao', 'documentos', 'relatorio', 'frota', 'pneus'].includes(h) ? h : 'painel');
 }
 
 function ligarEventos() {
@@ -4662,9 +4498,7 @@ function ligarEventos() {
 
   document.addEventListener('change', e => {
     const el = e.target;
-    if (el.id === 'dia-cam') { preencherDoCaminhao('dia'); calcDia(); }
-    else if (el.id === 'ab-cam') { preencherDoCaminhao('ab'); calcAb(); }
-    else if (el.id === 'dia-data' || el.id === 'dia-mot' || el.id === 'dia-semi') calcDia();
+    if (el.id === 'ab-cam') { preencherDoCaminhao('ab'); calcAb(); }
     else if (el.id === 'ab-comb' || el.id === 'ab-data') calcAb();
     else if (el.classList.contains('p-origem') || el.classList.contains('p-mat')) {
       const row = el.closest('.peca'), m = ESTOQUE.porId.get($('.p-mat', row).value);
@@ -4679,12 +4513,12 @@ function ligarEventos() {
       UI.categoria = el.value;
       try { localStorage.setItem(CHAVE_CAT, UI.categoria); } catch (er) { /* sem armazenamento */ }
       if (UI.relCam && !camNaCat(UI.relCam)) UI.relCam = '';
-      ['fd-cam', 'fa-cam', 'fm-veic', 'fdoc-veic', 'g-cam'].forEach(id => { const x = document.getElementById(id); if (x) x.value = ''; });
+      ['fa-cam', 'fm-veic', 'fdoc-veic', 'g-cam'].forEach(id => { const x = document.getElementById(id); if (x) x.value = ''; });
       UI.grafCam = '';
       UI.pendTroca = {};
       render();
     }
-    else if (['fd-cam', 'fd-mes', 'fa-cam', 'fa-mes', 'fm-veic', 'fm-mes', 'fdoc-veic', 'fdoc-sit'].includes(el.id)) { UI.confirmar = null; render(); }
+    else if (['fa-cam', 'fa-mes', 'fm-veic', 'fm-mes', 'fdoc-veic', 'fdoc-sit'].includes(el.id)) { UI.confirmar = null; render(); }
     else if (el.id === 'doc-tipo' || el.id === 'doc-pag') ajustarDoc();
     else if (el.id === 'doc-arquivo') {
       const a = el.files && el.files[0];
@@ -4712,8 +4546,7 @@ function ligarEventos() {
     const f = e.target.form;
     if (!f) return;
     e.target.removeAttribute('aria-invalid');
-    if (f.id === 'f-dia') calcDia();
-    else if (f.id === 'f-ab') { const k = e.target.id; if (k === 'ab-preco' || k === 'ab-valor') f.dataset.ablFonte = k.slice(3); if (k === 'ab-litros' || k === 'ab-preco' || k === 'ab-valor') ablConta(f); calcAb(); }
+    if (f.id === 'f-ab') { const k = e.target.id; if (k === 'ab-preco' || k === 'ab-valor') f.dataset.ablFonte = k.slice(3); if (k === 'ab-litros' || k === 'ab-preco' || k === 'ab-valor') ablConta(f); calcAb(); }
     else if (f.id === 'f-man') calcPecas();
     else if (f.id === 'f-doc') calcDoc();
     else if (f.id === 'f-cam' || f.id === 'f-semi') sugerirEmpresa(f);
@@ -4753,45 +4586,6 @@ function ligarEventos() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.confirmar) { UI.confirmar = null; render(); } });
   window.addEventListener('afterprint', () => { document.body.classList.remove('imprimir-rel'); restaurarTema(); });
 }
-
-/* ====================================================================
-   CONTROLE DE OPERAÇÃO (só no Painel Deconto)
-   A aba Checklist saiu; as rotas do checklist, as coleções checklists/pendencias e os dados ficam no servidor.
-   ==================================================================== */
-const CK = { controle: null }; // controle: caminhões, agenda, operações e motoristas do Controle de Operação
-// lidos ao abrir e a cada 5 minutos: para os clientes do Km do dia
-async function lerControle() {
-  try {
-    const r = await fetch('/operacao/api/dados', { credentials: 'same-origin' });
-    if (r.status === 403) { CK.controle = null; agendarRender(); return; } // o usuário não tem o Controle: fica sem essa parte
-    if (!r.ok) return;
-    const d = await r.json();
-    CK.controle = { caminhoes: d.caminhoes || [], agenda: d.agenda || [], km: d.km || [], motoristas: d.motoristas || [] };
-    agendarRender();
-  } catch (e) { /* sem internet ou sem o Controle: fica o que já tinha */ }
-}
-if (PAINEL) { lerControle(); setInterval(lerControle, 300000); }
-
-/* ====================================================================
-   RECEITA DO DIA: cliente, valor faturado e recebido em no Km do dia. A diária do caminhão preenche o
-   valor (a pessoa pode trocar). O Financeiro faz a conta a receber e os Relatórios somam ao faturado.
-   ==================================================================== */
-// clientes do Controle de Operação (operações e agenda) e os já usados nos dias do DECONTO
-function recListaClientes() {
-  const k = CK.controle || {};
-  const nomes = [...(k.km || []), ...(k.agenda || []), ...todos('dias')].map(x => String((x && x.cliente) || '').trim()).filter(Boolean);
-  $('#rec-lista-clientes').innerHTML = [...new Set(nomes)].sort((a, b) => a.localeCompare(b, 'pt-BR')).slice(0, 200).map(v => `<option value="${esc(v)}">`).join('');
-}
-document.addEventListener('focusin', e => { if (e.target.id === 'dia-cliente') recListaClientes(); });
-// trocar o caminhão põe a diária dele no valor, se o valor está vazio ou ainda é a diária posta aqui
-document.addEventListener('change', e => {
-  if (e.target.id !== 'dia-cam' || $('#f-dia').dataset.editando) return;
-  const c = cam(e.target.value), el = $('#dia-valor');
-  if (el.value && el.value !== el.dataset.rec) return;
-  el.value = c && c.valorDiaria > 0 ? String(c.valorDiaria).replace('.', ',') : '';
-  el.dataset.rec = el.value;
-});
-
 
 /* ====================================================================
    PNEUS
@@ -5179,7 +4973,7 @@ function montarListasFixas() {
   preencher('#mot-sit', Object.entries(SIT_MOT));
   preencher('#pn-tipo', Object.entries(PNEU_TIPOS));
   preencher('#fpn-sit', [['', 'Todas as situações'], ...Object.entries(PNEU_SIT)]);
-  ['f-dia', 'f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-pneu'].forEach(id => limparForm(document.getElementById(id)));
+  ['f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-pneu'].forEach(id => limparForm(document.getElementById(id)));
 }
 
 async function iniciar() {

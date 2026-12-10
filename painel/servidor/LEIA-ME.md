@@ -4,7 +4,7 @@
 
 Um endereço só, com usuário e senha, onde a equipe entra e escolhe o sistema que vai usar:
 
-- **DECONTO**: a frota (km do dia, abastecimento, manutenção, documentos com vencimento e os
+- **DECONTO**: a frota (abastecimento, manutenção, documentos com vencimento e os
   PDFs, relatório, Excel e PDF).
 - **Controle de Operação** (o antigo Controle Munck): agenda de operação, operações (cliente,
   destinos, valor, pago, km e horímetro), documento e seguro de cada caminhão, manutenção e
