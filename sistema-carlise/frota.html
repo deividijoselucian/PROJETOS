@@ -2443,7 +2443,7 @@ function renderListaAb() {
   const litros = soma(dsl, a => a.litros), valor = soma(lista, a => a.valor);
   $('#ab-resumo').textContent = lista.length ? `${plural(lista.length, 'abastecimento', 'abastecimentos')} · ${nf0.format(litros)} L de diesel · ${fR(valor)}` : '';
   tabela('#t-ab',
-    [['Data'], ['Caminhão'], ['Motorista'], ['Combustível'], ['Litros', 'n'], ['R$/L', 'n'], ['Total', 'n'], ['Km', 'n'], ['Consumo', 'n'], ['Posto'], ['', 'n']],
+    [['Data'], ['Caminhão'], ['Motorista'], ['Combustível'], ['Litros', 'n'], ['Valor por litro', 'n'], ['Total', 'n'], ['Km', 'n'], ['Consumo', 'n'], ['Posto'], ['', 'n']],
     lista.map(a => {
       const k = consumo.get(a.id);
       return `<tr>

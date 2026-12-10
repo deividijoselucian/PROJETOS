@@ -117,6 +117,9 @@ teste('Abastecer: valor por litro depois de Litros; litros × valor por litro d�
   assert.deepStrictEqual([a.litros, a.precoLitro, a.valor], [300, 5.499, 1649.7]);
   // a lista mostra o valor por litro gravado
   await p.waitForFunction(() => document.querySelector('#t-ab').textContent.includes('5,499'), null, { timeout: 6000 });
+  // o título da coluna, logo depois de Litros, diz "Valor por litro" por extenso
+  const cabs = await p.$$eval('#t-ab th', ths => ths.map(t => t.textContent.trim()));
+  assert.strictEqual(cabs[cabs.indexOf('Litros') + 1], 'Valor por litro');
 
   // valor por litro que não é número
   await p.selectOption('#ab-cam', 'cam-abl1');
