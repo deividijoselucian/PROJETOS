@@ -1,6 +1,6 @@
 'use strict';
 /* Testes de tela das melhorias do DECONTO: vencimentos de cursos e laudos, consumo km/l e L/h com
-   alerta, Configurações e a aba Preventiva que saiu (Playwright).
+   alerta, Configurações e as abas Preventiva e Acessórios que saíram (Playwright).
    Rodar: node --test painel/testes/deconto-melhorias-telas.test.js
    Sobe o servidor num processo filho, com pastas temporárias e as páginas de verdade. */
 const { test, before, after } = require('node:test');
@@ -294,6 +294,22 @@ teste('sem a aba Preventiva: sem campos de próxima nem avisos; o antigo fica gu
   assert.ok(await p.isVisible('#t-consumo'));
   await p.click('.aba[data-aba="frota"]');
   await p.waitForFunction(() => { const c = [...document.querySelectorAll('#v-frota #f-config input')]; return c.length > 0 && c.every(i => i.value !== ''); });
+});
+
+// ---------- a aba Acessórios saiu ----------
+teste('sem a aba Acessórios: #acessorios cai no Painel, sem aviso nem aba no Excel; o acessório fica guardado e vai na cópia', async () => {
+  const ctx = await logado();
+  await gravar(ctx, 'frota', 'acessorios', { id: 'ac-saiu', tipo: 'Cinta', identificacao: 'CT-SAIU-01', caminhaoId: '', validade: dia(-1), periodicidade: 90, situacao: 'uso', inspecoes: [], criadoEm: '2026-11-01T10:00:00.000Z' });
+  await gravar(ctx, 'frota', 'motoristas', { id: 'mot-acs1', nome: 'Motorista Teste Acs', categoria: 'E', situacao: 'ativo', validadeCnh: dia(-1) });
+  const p = await abrir(ctx, '/frota/#acessorios');
+  assert.strictEqual(await p.locator('[data-aba="acessorios"], #v-acessorios').count(), 0, 'sem a aba e a seção');
+  assert.ok(await p.isVisible('#v-painel'), '#acessorios cai no Painel');
+  await esperarTexto(p, '#alertas', 'Motorista Teste Acs');
+  assert.doesNotMatch(semEspaco(await p.textContent('#alertas')), /CT-SAIU-01/);
+  const xlsx = await p.evaluate(async () => new TextDecoder().decode(new Uint8Array(await planilhaTudo().arrayBuffer())));
+  assert.ok(xlsx.includes('name="Motoristas"') && !xlsx.includes('name="Acessórios"'), 'Baixar tudo sem a aba Acessórios');
+  assert.ok(await p.evaluate(() => COLS.includes('acessorios')), 'a cópia leva os acessórios');
+  assert.strictEqual((await dados(ctx)).acessorios.find(x => x.id === 'ac-saiu').identificacao, 'CT-SAIU-01');
 });
 
 // ---------- celular ----------
