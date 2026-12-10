@@ -1,6 +1,6 @@
 'use strict';
 /* Testes de tela das melhorias do DECONTO: vencimentos de cursos e laudos, consumo km/l e L/h com
-   alerta, Configurações e as abas Preventiva e Acessórios que saíram (Playwright).
+   alerta, Configurações e as abas Preventiva, Acessórios e Km do dia que saíram (Playwright).
    Rodar: node --test painel/testes/deconto-melhorias-telas.test.js
    Sobe o servidor num processo filho, com pastas temporárias e as páginas de verdade. */
 const { test, before, after } = require('node:test');
@@ -267,12 +267,12 @@ teste('sem a aba Preventiva: sem campos de próxima nem avisos; o antigo fica gu
   ] }));
   await gravar(ctx, 'frota', 'dias', { id: 'dia-prev1', data: dia(-5), caminhaoId: 'cam-prev1', motoristaId: '', kmInicial: 120000, kmFinal: 121000 });
   await gravar(ctx, 'frota', 'manutencoes', { id: 'man-prev1', data: dia(-30), veiculoTipo: 'caminhao', veiculoId: 'cam-prev1', tipo: 'Troca de óleo e filtros', descricao: 'Óleo e filtros', oficina: 'Oficina Exemplo', km: 110000, servico: 500, pecas: [], valor: 500, proximaKm: 115000, proximaData: dia(-1), planoItens: ['pv-old'], criadoEm: '2026-11-01T10:00:00.000Z' });
-  await gravar(ctx, 'frota', 'motoristas', { id: 'mot-prev1', nome: 'Motorista Teste Prev', categoria: 'E', situacao: 'ativo', validadeCnh: dia(40) });
+  await gravar(ctx, 'frota', 'motoristas', { id: 'mot-prev1', nome: 'Motorista Teste Prev', categoria: 'E', situacao: 'ativo', validadeCnh: dia(40), validadeToxicologico: dia(-1) });
   const p = await abrir(ctx, '/frota/#preventiva');
   assert.strictEqual(await p.locator('[data-aba="preventiva"], #v-preventiva').count(), 0, 'sem a aba e a seção');
   assert.ok(await p.isVisible('#v-painel'), '#preventiva cai no Painel');
-  // o caminhão avisa (rodando sem km), mas nada da preventiva nem da próxima manutenção
-  await esperarTexto(p, '#alertas', 'PRV1A01 está rodando');
+  // o motorista avisa, mas nada da preventiva nem da próxima manutenção
+  await esperarTexto(p, '#alertas', 'Motorista Teste Prev');
   assert.doesNotMatch(semEspaco(await p.textContent('#alertas')), /Troca de óleo/);
   // Manutenção sem "Próxima" nem itens do plano; corrigir a antiga não apaga o que ela tinha
   await p.click('.aba[data-aba="manutencao"]');
@@ -310,6 +310,22 @@ teste('sem a aba Acessórios: #acessorios cai no Painel, sem aviso nem aba no Ex
   assert.ok(xlsx.includes('name="Motoristas"') && !xlsx.includes('name="Acessórios"'), 'Baixar tudo sem a aba Acessórios');
   assert.ok(await p.evaluate(() => COLS.includes('acessorios')), 'a cópia leva os acessórios');
   assert.strictEqual((await dados(ctx)).acessorios.find(x => x.id === 'ac-saiu').identificacao, 'CT-SAIU-01');
+});
+
+// ---------- a aba Km do dia saiu ----------
+teste('sem a aba Km do dia: #dia cai no Painel; o dia gravado pela API fica guardado e conta no km do Painel', async () => {
+  const ctx = await logado();
+  await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-kmd', 'KMD1A01'));
+  await gravar(ctx, 'frota', 'dias', { id: 'dia-kmd', data: dia(0), caminhaoId: 'cam-kmd', motoristaId: '', semirreboqueId: '', kmInicial: 1000, kmFinal: 1250, cliente: 'Cliente Exemplo', valor: 900 });
+  const p = await abrir(ctx, '/frota/#dia');
+  assert.strictEqual(await p.locator('[data-aba="dia"], #v-dia, #f-dia').count(), 0, 'sem a aba, a seção e o formulário');
+  assert.ok(await p.isVisible('#v-painel'), '#dia cai no Painel');
+  const linha = '#t-painel tr:has([data-acao="ver-extrato"][data-cam="cam-kmd"])';
+  await p.waitForSelector(linha);
+  assert.match(semEspaco(await p.textContent(linha)), /250 km/, 'o km do dia antigo conta no Painel');
+  assert.ok(await p.evaluate(() => COLS.includes('dias')), 'a cópia leva os dias');
+  const d = (await dados(ctx)).dias.find(x => x.id === 'dia-kmd');
+  assert.deepStrictEqual([d.kmInicial, d.kmFinal, d.valor], [1000, 1250, 900]);
 });
 
 // ---------- celular ----------

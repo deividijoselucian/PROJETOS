@@ -12,10 +12,8 @@ com gráficos e o extrato de cada caminhão.
    consumo), o que precisa de atenção, tabela por caminhão, km por dia, gasto por
    caminhão, por motorista e por semirreboque. O período pode ser hoje, 7 dias, este mês,
    mês passado, este ano ou datas escolhidas.
-2. **Km do dia**: data, caminhão, motorista, semirreboque, km inicial e final, de onde saiu
-   e onde chegou. O km inicial vem do último km final do caminhão; o sistema avisa quando
-   o km não bate com o lançamento anterior ("70 km sem lançamento") ou quando passa de
-   1.500 km num dia.
+2. (A aba **Km do dia** saiu da tela; o km do dia que já estava lançado continua guardado e entra
+   no km rodado, no consumo, no custo por km, nos gráficos e na receita do Financeiro.)
 3. **Abastecer**: diesel S10, S500 ou Arla 32, litros, valor, km do hodômetro, posto, e se
    completou o tanque. Com tanque cheio, calcula o km/l de um tanque ao outro e marca o
    tanque que ficou abaixo da média do caminhão. No Painel Deconto, "Onde abasteceu" escolhe o posto
@@ -86,7 +84,7 @@ todos os documentos separados por veículo. O PDF é montado no próprio sistema
 
 **Avisos**: CNH, exame toxicológico, curso de motorista ou documento de veículo vencendo ou vencido,
 consumo do último tanque
-pior que a média, caminhão rodando sem km lançado há 3 dias. A
+pior que a média. A
 antecedência é ajustável na aba Documentos: seguro (padrão 45 dias, para dar tempo de cotar
 a renovação) e os outros documentos, CNH e exame (padrão 30 dias). O que estiver vencendo
 aparece no Painel e numa faixa no alto das outras telas; no programa do Windows, com

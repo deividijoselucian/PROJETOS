@@ -1,7 +1,6 @@
 'use strict';
-/* Testes de tela da Receita do DECONTO (Playwright): valor da diária no cadastro do caminhão, que preenche o
-   valor do dia; cliente (sugestões do Controle e dos dias), valor faturado e recebido em no dia; o dia com
-   valor vira conta a receber no Financeiro, que muda ao vivo, recebe e desfaz no próprio dia.
+/* Testes de tela da Receita do DECONTO (Playwright): o dia com valor (gravado pela API; a aba Km do dia saiu)
+   vira conta a receber no Financeiro, que muda ao vivo, recebe e desfaz no próprio dia.
    Rodar: node --test painel/testes/receita-deconto-telas.test.js
    Sobe o servidor num processo filho, com pastas temporárias e as páginas de verdade. */
 const { test, before, after } = require('node:test');
@@ -82,68 +81,6 @@ const esperarToast = (p, trecho) => p.waitForFunction(x => { const t = document.
 const limparToast = p => p.evaluate(() => { document.querySelector('#toast').textContent = ''; });
 const caminhao = (id, placa, extra) => Object.assign({ id, placa, tipo: 'Truck', situacao: 'rodando', categoria: '', empresa: 'Transportes Exemplo', criadoEm: '2026-11-01T10:00:00.000Z' }, extra);
 
-teste('DECONTO: valor da diária no caminhão preenche o valor do dia; cliente, valor e recebido em gravam no dia', async () => {
-  const ctx = await logado();
-  await gravar(ctx, 'frota', 'motoristas', { id: 'mot-rc', nome: 'Motorista Teste', categoria: 'E', situacao: 'ativo' });
-  await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-rc2', 'RCB2B22', { valorDiaria: 900 }));
-  await gravar(ctx, 'frota', 'dias', { id: 'dia-rc-velho', data: dia(-20), caminhaoId: 'cam-rc2', motoristaId: 'mot-rc', semirreboqueId: '', kmInicial: 1000, kmFinal: 1100, cliente: 'Cliente Deconto Exemplo' });
-  await gravar(ctx, 'operacao', 'km', { id: 'op-rc', data: dia(-5), caminhaoId: 'x', cliente: 'Cliente Controle Exemplo', valor: 500, pago: false });
-  await gravar(ctx, 'operacao', 'agenda', { id: 'ag-rc', data: dia(2), caminhaoId: 'x', cliente: 'Cliente Agenda Exemplo', situacao: 'agendado' });
-  const p = await abrir(ctx, '/frota/#frota');
-  // cadastro do caminhão: valor da diária
-  await p.click('#v-frota [data-acao="abrir-form"][data-form="f-cam"]');
-  await p.fill('#cam-placa', 'RCA1A11');
-  await p.fill('#cam-diaria', '1.250,50');
-  await p.click('#f-cam button[type="submit"]');
-  await esperarToast(p, 'RCA1A11');
-  const c1 = (await frota(ctx)).caminhoes.find(c => c.placa === 'RCA1A11');
-  assert.strictEqual(c1.valorDiaria, 1250.5);
-  await p.click(`#t-cam [data-acao="editar"][data-alvo="caminhoes:${c1.id}"]`);
-  assert.strictEqual(await p.inputValue('#cam-diaria'), '1250,5', 'a diária volta para a correção');
-  await p.fill('#cam-diaria', 'abc');
-  await p.click('#f-cam button[type="submit"]');
-  assert.match(await p.textContent('#f-cam .f-msg'), /diária/);
-  assert.strictEqual(await p.getAttribute('#cam-diaria', 'aria-invalid'), 'true');
-  await p.click('#f-cam [data-acao="fechar-form"]');
-
-  // o dia: a diária do caminhão preenche o valor; a pessoa pode trocar
-  await p.click('.aba[data-aba="dia"]');
-  await p.selectOption('#dia-cam', c1.id);
-  assert.strictEqual(await p.inputValue('#dia-valor'), '1250,5');
-  await p.selectOption('#dia-cam', 'cam-rc2');
-  assert.strictEqual(await p.inputValue('#dia-valor'), '900', 'troca para a diária do outro caminhão');
-  await p.fill('#dia-valor', '1.000,00');
-  await p.selectOption('#dia-cam', c1.id);
-  assert.strictEqual(await p.inputValue('#dia-valor'), '1.000,00', 'o valor escrito fica');
-
-  // clientes: os do Controle (operações e agenda) e os já usados no DECONTO
-  await p.waitForFunction(() => CK.controle && CK.controle.km.length > 0, null, { timeout: 15000 });
-  await p.focus('#dia-cliente');
-  assert.strictEqual(await p.getAttribute('#dia-cliente', 'list'), 'rec-lista-clientes');
-  const clientes = await p.$$eval('#rec-lista-clientes option', os => os.map(o => o.value));
-  for (const nome of ['Cliente Agenda Exemplo', 'Cliente Controle Exemplo', 'Cliente Deconto Exemplo']) assert.ok(clientes.includes(nome), nome + ' em ' + clientes);
-
-  await p.selectOption('#dia-mot', 'mot-rc');
-  await p.fill('#dia-ki', '5000');
-  await p.fill('#dia-kf', '5200');
-  await p.fill('#dia-cliente', 'Cliente Controle Exemplo');
-  await p.fill('#dia-valor', '-5');
-  await p.click('#f-dia button[type="submit"]');
-  assert.match(await p.textContent('#f-dia .f-msg'), /valor/);
-  assert.strictEqual(await p.getAttribute('#dia-valor', 'aria-invalid'), 'true');
-  await p.fill('#dia-valor', '1.000,00');
-  await p.fill('#dia-receb', dia(0));
-  await p.click('#f-dia button[type="submit"]');
-  await esperarToast(p, 'Dia salvo');
-  const d = (await frota(ctx)).dias.find(x => x.caminhaoId === c1.id);
-  assert.ok(d, 'gravado');
-  assert.deepStrictEqual([d.cliente, d.valor, d.recebidoEm], ['Cliente Controle Exemplo', 1000, dia(0)]);
-  assert.strictEqual(await p.inputValue('#dia-valor'), '', 'o formulário limpa o valor');
-  // corrigir: os campos voltam
-  await p.click(`[data-acao="editar"][data-alvo="dias:${d.id}"]`);
-  assert.deepStrictEqual([await p.inputValue('#dia-cliente'), await p.inputValue('#dia-valor'), await p.inputValue('#dia-receb')], ['Cliente Controle Exemplo', '1000', dia(0)]);
-});
-
 teste('Financeiro: dia com valor vira conta a receber ao vivo; receber e desfazer gravam no próprio dia', async () => {
   const ctx = await logado();
   const CONTA = 'auto:frota:dias:dia-rf';
@@ -180,12 +117,4 @@ teste('Financeiro: dia com valor vira conta a receber ao vivo; receber e desfaze
   // recebido no DECONTO também vale
   await gravar(ctx, 'frota', 'dias', Object.assign(await doDia(), { recebidoEm: dia(0) }));
   await f.waitForFunction(s => !document.querySelector(s), `#avisos [data-conta="${CONTA}"]`, { timeout: 8000 });
-});
-
-teste('celular 390px: Km do dia sem rolagem para o lado', async () => {
-  const ctx = await logado({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-  const p = await abrir(ctx, '/frota/#dia');
-  await p.waitForSelector('#dia-valor');
-  await p.waitForTimeout(300);
-  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390);
 });
