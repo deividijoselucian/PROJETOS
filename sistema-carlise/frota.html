@@ -866,7 +866,40 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
 
   <!-- PNEUS -->
   <section class="vista" id="v-pneus" data-vista="pneus" hidden>
-    <div class="cab"><div class="bloco" style="gap:4px"><h1 class="h1">Pneus</h1><p class="hint">Cada pneu pelo número de fogo: onde está, o km rodado, o custo por km e o sulco. Montar, desmontar, rodízio, recapagem, sucata, só montagem e só conserto se lançam nos movimentos do pneu.</p></div></div>
+    <div class="cab"><div class="bloco" style="gap:4px"><h1 class="h1">Pneus</h1><p class="hint">Cada pneu pelo número de fogo: onde está, o km rodado, o custo por km e o sulco. Pneu novo, só montagem, só conserto, recapagem e descarte se lançam aqui em cima, pelo nº de fogo; montar, desmontar e rodízio, nos movimentos do pneu.</p></div></div>
+    <section class="bloco" id="pnq-box">
+      <div><h2 class="h2">O que aconteceu com o pneu?</h2><p class="hint">Escolha e escreva o nº de fogo. Pneu que ainda não está cadastrado entra no cadastro junto.</p></div>
+      <div class="acoes-linha">
+        <button class="btn ghost" type="button" data-acao="pnq-novo">Pneu novo</button>
+        <button class="btn ghost" type="button" data-acao="pnq-abrir" data-pnq="montagem">Só montagem</button>
+        <button class="btn ghost" type="button" data-acao="pnq-abrir" data-pnq="conserto">Só conserto</button>
+        <button class="btn ghost" type="button" data-acao="pnq-abrir" data-pnq="recapagem">Recapagem</button>
+        <button class="btn ghost" type="button" data-acao="pnq-abrir" data-pnq="sucata">Descarte</button>
+      </div>
+      <form class="ficha" id="pnq-form" novalidate hidden>
+        <div class="ficha-cab">
+          <h2 class="h2" id="pnq-tit">Lançar</h2>
+          <button class="btn ghost small" type="button" data-acao="pnq-fechar">Cancelar</button>
+        </div>
+        <div class="campos">
+          <div class="campo"><label for="pnq-fogo">Nº de fogo</label><input type="text" id="pnq-fogo" name="fogo" list="pnq-fogos" autocomplete="off"><span class="dica" id="pnq-fogo-dica"></span></div>
+          <div class="campo" data-pnq-novo><label for="pnq-marca">Marca</label><input type="text" id="pnq-marca" name="marca" autocomplete="off"></div>
+          <div class="campo" data-pnq-novo><label for="pnq-medida">Medida</label><input type="text" id="pnq-medida" name="medida" autocomplete="off" placeholder="295/80 R22,5"></div>
+          <div class="campo"><label for="pnq-data">Data</label><input type="date" id="pnq-data" name="data"></div>
+          <div class="campo" data-pm="montagem"><label for="pnq-veic">Veículo</label><select id="pnq-veic" name="veiculo" data-lista="veiculos"></select></div>
+          <div class="campo" data-pm="montagem"><label for="pnq-pos">Posição</label><select id="pnq-pos" name="posicao"></select></div>
+          <div class="campo" data-pm="montagem"><label for="pnq-km">Km do caminhão</label><input type="text" id="pnq-km" name="km" data-tipo="int" inputmode="numeric" autocomplete="off"><span class="dica">Em branco: o km atual.</span></div>
+          <div class="campo" data-pm="montagem conserto recapagem"><label for="pnq-custo">Custo (R$)</label><input type="text" id="pnq-custo" name="custo" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+          <div class="campo" data-pm="montagem conserto"><label for="pnq-borr">Borracharia</label><input type="text" id="pnq-borr" name="borracharia" autocomplete="off"></div>
+          <div class="campo" data-pm="recapagem"><label for="pnq-recap">Recapadora</label><input type="text" id="pnq-recap" name="recapadora" autocomplete="off"></div>
+          <div class="campo" data-pm="recapagem"><label for="pnq-voltou">Voltou em</label><input type="date" id="pnq-voltou" name="voltouEm"><span class="dica">Em branco: ainda está na recapagem.</span></div>
+          <div class="campo largo" data-pm="conserto"><label for="pnq-obs">Observação</label><input type="text" id="pnq-obs" name="obs" autocomplete="off"></div>
+          <div class="campo largo" data-pm="sucata"><label for="pnq-motivo">Motivo</label><input type="text" id="pnq-motivo" name="motivo" autocomplete="off"></div>
+        </div>
+        <datalist id="pnq-fogos"></datalist>
+        <div class="acoes-linha"><button class="btn" type="submit">Salvar</button><p class="f-msg" role="status"></p></div>
+      </form>
+    </section>
     <form class="ficha" id="f-pneu" novalidate data-col="pneus">
       <div class="ficha-cab">
         <h2 class="h2" data-novo="Cadastrar pneu" data-editar="Corrigir pneu">Cadastrar pneu</h2>
@@ -4768,8 +4801,9 @@ document.addEventListener('change', e => {
    1E, 1D, 2EE, 2EI, 2DI, 2DE…, e o estepe (EST). Um lugar tem um pneu só.
    ==================================================================== */
 const PNEU_TIPOS = { novo: 'Novo', recapado: 'Recapado' };
-const PNEU_SIT = { estoque: 'Em estoque', montado: 'Montado', recapagem: 'Na recapagem', sucata: 'Sucata' };
-const PNEU_MOVS = { montar: 'Montar', desmontar: 'Desmontar', rodizio: 'Rodízio', recapagem: 'Recapagem', volta: 'Voltou da recapagem', sucata: 'Sucata', montagem: 'Só montagem', conserto: 'Só conserto' };
+// o guardado continua sucata; na tela e no Excel é descarte
+const PNEU_SIT = { estoque: 'Em estoque', montado: 'Montado', recapagem: 'Na recapagem', sucata: 'Descartado' };
+const PNEU_MOVS = { montar: 'Montar', desmontar: 'Desmontar', rodizio: 'Rodízio', recapagem: 'Recapagem', volta: 'Voltou da recapagem', sucata: 'Descarte', montagem: 'Só montagem', conserto: 'Só conserto' };
 const PNEU_MOVS_DA_SIT = { estoque: ['montar', 'montagem', 'conserto', 'recapagem', 'sucata'], montado: ['desmontar', 'rodizio', 'conserto'], recapagem: ['volta'], sucata: [] };
 // serviços avulsos da borracharia, com custo: "só montagem" monta como o montar; "só conserto" não muda o pneu de lugar
 const pnxMonta = tipo => tipo === 'montar' || tipo === 'montagem';
@@ -4879,6 +4913,7 @@ function pneuRender() {
   null, D.pneus.size ? 'Nenhum pneu com este filtro.' : 'Nenhum pneu cadastrado.');
   pneuRenderMapa();
   pneuRenderMovs();
+  pnqAjustar();
 }
 function pneuRenderMapa() {
   const [vt, vid] = ($('#pn-mapa-veic').value || ':').split(':'), v = vt === 'caminhao' ? cam(vid) : vt === 'semirreboque' ? semi(vid) : null;
@@ -4901,7 +4936,7 @@ function pneuRenderMovs() {
   const e = pneuEstado(p), movs = p.movs || [], ult = movs[movs.length - 1], tipos = PNEU_MOVS_DA_SIT[e.sit];
   $('#pn-mov-tit').textContent = `Pneu ${p.fogo}: movimentos e sulco`;
   $('#pn-mov-hint').textContent = `${e.sit === 'montado' ? `Montado no ${nomeVeic(e.veiculoTipo, e.veiculoId)}, ${pneuNomePos(e.posicao)}` : PNEU_SIT[e.sit]}${e.desde ? ' desde ' + fmtData(e.desde) : ''}. `
-    + `Km rodado: ${fKm(pneuKmRodado(p))}. Custo por km: ${pneuFRkm(pneuCustoKm(p))}.${tipos.length ? '' : ' Pneu na sucata não tem mais movimento.'} Só o último movimento pode ser apagado.`;
+    + `Km rodado: ${fKm(pneuKmRodado(p))}. Custo por km: ${pneuFRkm(pneuCustoKm(p))}.${tipos.length ? '' : ' Pneu descartado não tem mais movimento.'} Só o último movimento pode ser apagado.`;
   tabela('#t-pneu-movs', [['Data'], ['Movimento'], ['Onde e por quê'], ['Km', 'n'], ['', 'n']], [...movs].reverse().map(m => `<tr><td class="d">${esc(fmtData(m.data))}</td><td>${esc(PNEU_MOVS[m.tipo] || m.tipo)}</td>
     <td>${esc(pneuDescMov(m))}</td><td class="n">${m.km != null ? fKm(m.km) : '<span class="sem">—</span>'}</td><td class="acoes">${m === ult ? pneuApagarHTML('pmov', m.id, 'pneu-apagar-mov') : ''}</td></tr>`), null, 'Nenhum movimento: o pneu está em estoque.');
   const sel = $('#pm-tipo'), html = opcoes(tipos.map(t => [t, PNEU_MOVS[t]]));
@@ -4912,19 +4947,19 @@ function pneuRenderMovs() {
     <td class="n">${esc(pneuMm(s.mm))}</td><td class="n">${s.km != null ? fKm(s.km) : '<span class="sem">—</span>'}</td><td class="acoes">${pneuApagarHTML('psulco', s.id, 'pneu-apagar-sulco')}</td></tr>`),
   null, `Nenhuma medição de sulco. Sulco inicial: ${pneuMm(p.sulcoInicial)}.`);
 }
-/* campos do movimento escolhido; a posição é do veículo escolhido (montar) ou do atual (rodízio) */
-function pneuAjustarMov() {
-  const p = D.pneus.get(PNEU.aberto);
+/* campos do movimento escolhido; a posição é do veículo escolhido (montar) ou do atual (rodízio).
+   Serve ao #f-pneu-mov (o pneu aberto) e ao lançamento rápido (#pnq-form) */
+function pneuAjustarMov(f = $('#f-pneu-mov'), p = D.pneus.get(PNEU.aberto), tipo = $('#pm-tipo').value) {
   if (!p) return;
-  const e = pneuEstado(p), tipo = $('#pm-tipo').value;
-  const [vt, vid] = pnxMonta(tipo) ? ($('#pm-veic').value || ':').split(':') : [e.veiculoTipo, e.veiculoId];
+  const e = pneuEstado(p), rot = n => $(`label[for="${f.elements[n].id}"]`);
+  const [vt, vid] = pnxMonta(tipo) ? (f.elements.veiculo.value || ':').split(':') : [e.veiculoTipo, e.veiculoId];
   const v = vt === 'caminhao' ? cam(vid) : vt === 'semirreboque' ? semi(vid) : null;
   // semirreboque não tem hodômetro: o km vem dos dias engatado
-  $$('#f-pneu-mov [data-pm]').forEach(el => { el.hidden = !el.dataset.pm.split(' ').includes(tipo) || (el.contains($('#pm-km')) && vt !== 'caminhao'); });
-  $('#pm-data-rot').textContent = { recapagem: 'Enviado em', volta: 'Voltou em' }[tipo] || 'Data';
-  $('label[for="pm-custo"]').textContent = { montagem: 'Custo da montagem (R$)', conserto: 'Custo do conserto (R$)' }[tipo] || 'Custo da recapagem (R$)';
-  $('#pm-km').placeholder = vt === 'caminhao' ? nf0.format(kmAtual(vid)) : '';
-  const sel = $('#pm-pos'), antes = sel.value;
+  $$('[data-pm]', f).forEach(el => { el.hidden = !el.dataset.pm.split(' ').includes(tipo) || (el.contains(f.elements.km) && vt !== 'caminhao'); });
+  rot('data').textContent = { recapagem: 'Enviado em', volta: 'Voltou em' }[tipo] || 'Data';
+  rot('custo').textContent = { montagem: 'Custo da montagem (R$)', conserto: 'Custo do conserto (R$)' }[tipo] || 'Custo da recapagem (R$)';
+  f.elements.km.placeholder = vt === 'caminhao' ? nf0.format(kmAtual(vid)) : '';
+  const sel = f.elements.posicao, antes = sel.value;
   const html = '<option value="">Escolha a posição</option>' + (v ? opcoes(pneuPosicoes(vt, v).filter(c => tipo !== 'rodizio' || c !== e.posicao)
     .map(c => { const o = pneuNoLugar(vt, vid, c, p.id); return [c, pneuNomePos(c) + (o ? ` (está o ${o.fogo})` : '')]; })) : '');
   if (sel.dataset.sig !== html) { sel.innerHTML = html; sel.dataset.sig = html; sel.value = antes; if (sel.selectedIndex < 0) sel.value = ''; }
@@ -4942,12 +4977,9 @@ async function pneuGravar(f, novo, aviso) {
   catch (e) { msgForm(f, msgErro(e), 'erro'); }
   finally { delete f.dataset.salvando; botao.disabled = UI.somenteLeitura; }
 }
-async function pneuSalvarMov() {
-  const f = $('#f-pneu-mov'), p = D.pneus.get(PNEU.aberto);
-  if (f.dataset.salvando || !p) return;
-  if (UI.somenteLeitura) { msgForm(f, msgErro({ code: 'invalid_argument' }), 'erro'); return; }
-  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
-  const o = lerForm(f), e = pneuEstado(p), movs = [...(p.movs || [])], ult = movs[movs.length - 1], antes = ult ? ult.voltouEm || ult.data : '';
+/* as regras de um movimento o no pneu p (do #f-pneu-mov e do lançamento rápido): os movimentos novos, ou false com o erro no form f */
+function pnqMovs(f, p, o) {
+  const e = pneuEstado(p), movs = [...(p.movs || [])], ult = movs[movs.length - 1], antes = ult ? ult.voltouEm || ult.data : '';
   if (!PNEU_MOVS_DA_SIT[e.sit].includes(o.tipo)) return marcarErro(f, 'tipo', 'Esse movimento não serve para um pneu ' + PNEU_SIT[e.sit].toLowerCase() + '.');
   if (!o.data) return marcarErro(f, 'data', 'Escolha a data.');
   if (o.data > hojeISO()) return marcarErro(f, 'data', 'A data não pode ser depois de hoje.');
@@ -4977,8 +5009,64 @@ async function pneuSalvarMov() {
   // a volta fecha a recapagem aberta, que é o último movimento
   if (o.tipo === 'volta') movs[movs.length - 1] = Object.assign({}, ult, { voltouEm: o.data, custo: o.custo != null ? o.custo : ult.custo, recapadora: o.recapadora || ult.recapadora });
   else movs.push(m);
+  return movs;
+}
+async function pneuSalvarMov() {
+  const f = $('#f-pneu-mov'), p = D.pneus.get(PNEU.aberto);
+  if (f.dataset.salvando || !p) return;
+  if (UI.somenteLeitura) { msgForm(f, msgErro({ code: 'invalid_argument' }), 'erro'); return; }
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const movs = pnqMovs(f, p, lerForm(f));
+  if (!movs) return;
   const novo = Object.assign({}, D.pneus.get(p.id) || p, { movs });
   await pneuGravar(f, novo, `Movimento salvo. ${pneuNome(novo, pneuEstado(novo))}.`);
+}
+/* lançamento rápido pelo nº de fogo: o pneu que não existe entra no cadastro; montado vai para a recapagem
+   ou o descarte desmontado antes, na mesma data; para mudar de lugar um montado, o rodízio nos movimentos */
+const pnqPneu = fogo => todos('pneus').find(x => x.fogo === fogo);
+function pnqAjustar() {
+  const f = $('#pnq-form'), dl = $('#pnq-fogos'), fogo = f.elements.fogo.value.trim().toUpperCase(), p = pnqPneu(fogo), e = p && pneuEstado(p);
+  const html = opcoes(todos('pneus').sort((a, b) => a.fogo.localeCompare(b.fogo, 'pt-BR', { numeric: true })).map(x => [x.fogo, PNEU_SIT[pneuEstado(x).sit]]));
+  if (dl.dataset.sig !== html) { dl.innerHTML = html; dl.dataset.sig = html; }
+  $$('[data-pnq-novo]', f).forEach(el => { el.hidden = !fogo || !!p; });
+  $('#pnq-fogo-dica').textContent = !fogo ? '' : !p ? 'Pneu ainda não cadastrado: entra no cadastro ao salvar.'
+    : pneuNome(p, e) + '.' + (e.sit === 'montado' && (f.dataset.tipo === 'recapagem' || f.dataset.tipo === 'sucata') ? ' Ao salvar, ele é desmontado antes.' : '');
+  pneuAjustarMov(f, p || { id: '', movs: [] }, f.dataset.tipo);
+}
+function pnqAbrir(tipo) {
+  const f = $('#pnq-form');
+  f.dataset.tipo = tipo;
+  $('#pnq-tit').textContent = 'Lançar ' + PNEU_MOVS[tipo].toLowerCase();
+  pneuLimparForm(f);
+  f.hidden = false;
+  pnqAjustar();
+  f.elements.fogo.focus();
+}
+async function pnqSalvar() {
+  const f = $('#pnq-form');
+  if (f.dataset.salvando) return;
+  if (UI.somenteLeitura) { msgForm(f, msgErro({ code: 'invalid_argument' }), 'erro'); return; }
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const o = Object.assign(lerForm(f), { tipo: f.dataset.tipo }), fogo = o.fogo.toUpperCase();
+  let p = pnqPneu(fogo);
+  const novoPneu = !p;
+  if (novoPneu) {
+    const erro = pneuValidar({ fogo });
+    if (erro) return marcarErro(f, erro[0], erro[1]);
+    p = { id: novoId('pneu'), fogo, marca: o.marca, medida: o.medida, tipo: 'novo', movs: [], sulcos: [], criadoEm: new Date().toISOString() };
+  }
+  const e = pneuEstado(p);
+  if (e.sit === 'montado' && o.tipo === 'montagem') return marcarErro(f, 'fogo', `O pneu ${fogo} já está montado no ${nomeVeic(e.veiculoTipo, e.veiculoId)} (${pneuNomePos(e.posicao)}). Para mudar de lugar, use o Rodízio nos movimentos do pneu, em Pneus cadastrados.`);
+  if (e.sit === 'montado' && o.tipo !== 'conserto') {
+    // o km da desmontagem: o atual, mas nunca menos que o da montagem (sem campo de km aqui para corrigir)
+    const movs = pnqMovs(f, p, { tipo: 'desmontar', data: o.data, km: e.veiculoTipo === 'caminhao' ? Math.max(kmAtual(e.veiculoId), e.km || 0) : null, motivo: o.tipo === 'recapagem' ? 'Recapagem' : 'Descarte' });
+    if (!movs) return;
+    p = Object.assign({}, p, { movs });
+  }
+  const movs = pnqMovs(f, p, o);
+  if (!movs) return;
+  const novo = Object.assign({}, p, { movs });
+  await pneuGravar(f, novo, `${novoPneu ? 'Pneu cadastrado e movimento salvo' : 'Movimento salvo'}. ${pneuNome(novo, pneuEstado(novo))}.`);
 }
 async function pneuSalvarSulco() {
   const f = $('#f-pneu-sulco'), p = D.pneus.get(PNEU.aberto);
@@ -5050,11 +5138,29 @@ document.addEventListener('click', e => {
 document.addEventListener('submit', e => {
   if (e.target.id === 'f-pneu-mov') { e.preventDefault(); pneuSalvarMov(); }
   else if (e.target.id === 'f-pneu-sulco') { e.preventDefault(); pneuSalvarSulco(); }
+  else if (e.target.id === 'pnq-form') { e.preventDefault(); pnqSalvar(); }
 });
 document.addEventListener('change', e => {
   const id = e.target.id;
   if (id === 'pm-tipo' || id === 'pm-veic') pneuAjustarMov();
+  else if (id === 'pnq-veic') pnqAjustar();
   else if (['fpn-sit', 'fpn-veic', 'pn-mapa-veic'].includes(id)) { UI.confirmar = null; render(); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'pnq-fogo') pnqAjustar(); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-acao^="pnq-"]');
+  if (!b) return;
+  if (b.dataset.acao === 'pnq-abrir') pnqAbrir(b.dataset.pnq);
+  else if (b.dataset.acao === 'pnq-fechar') $('#pnq-form').hidden = true;
+  else if (b.dataset.acao === 'pnq-novo') {
+    const f = $('#f-pneu');
+    $('#pnq-form').hidden = true;
+    if (f.dataset.editando) limparForm(f);
+    f.hidden = false;
+    f.elements.tipo.value = 'novo';
+    f.scrollIntoView({ block: 'start' });
+    $('#pn-fogo').focus({ preventScroll: true });
+  }
 });
 
 
