@@ -265,7 +265,7 @@ teste('semirreboque: km dos dias engatado; recapagem entra no custo por km', asy
   await esperarToast(p, 'Movimento salvo');
   await lancar(p, [['#pm-tipo', 'sucata'], ['#pm-motivo', 'Corte lateral']]);
   await esperarToast(p, 'Movimento salvo');
-  await esperarTexto(p, '#t-pneus', 'Sucata');
+  await esperarTexto(p, '#t-pneus', 'Descartado');
   assert.ok(await p.isHidden('#f-pneu-mov'), 'sucata não tem mais movimento');
 });
 
