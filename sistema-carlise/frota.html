@@ -213,6 +213,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 input[aria-invalid="true"] { border-color: var(--bad); }
 .filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .filtros select { width: auto; max-width: 100%; min-height: 40px; padding: 7px 10px; font-size: 0.92rem; background: var(--surface); }
+.graf .filtros { max-width: 100%; min-width: 0; }
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 0.95rem; cursor: pointer; }
 .check input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
 .pecas-box { display: flex; flex-direction: column; gap: 10px; }
@@ -353,6 +354,18 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
   body.imprimir-rel, body.impresso { background: #FFFFFF; }
   body.imprimir-rel::before { display: none; }
   body.imprimir-rel .wrap { padding: 0; max-width: none; }
+  /* Painel ("Baixar PDF" ou Ctrl+P na aba): só ele, sem abas, filtros e botões */
+  body:has(#v-painel:not([hidden])) :is(.barra, .nao-imprime, .faixa-aviso, .toast, #t-painel .acoes, #v-painel .tabela-dados, #v-painel .veic-txt) { display: none !important; }
+  body:has(#v-painel:not([hidden])) { background: #FFFFFF; }
+  body:has(#v-painel:not([hidden]))::before { display: none; }
+  body:has(#v-painel:not([hidden])) .wrap { padding: 0; max-width: none; }
+  #v-painel .tabela-box { overflow: visible; }
+  #v-painel .tabela { font-size: 0.7rem; }
+  #v-painel .tabela :is(th, td) { padding: 4px 3px; }
+  #v-painel .tabela th { font-size: 0.58rem; letter-spacing: 0.02em; }
+  #v-painel .tabela .placa-n { font-size: 0.74rem; padding: 1px 4px; }
+  #v-painel .tabela .pill { font-size: 0.66rem; padding: 1px 6px; }
+  #v-painel .bloco-cab { break-after: avoid; }
   .graf, .kpi, .rel-ficha, .tabela tr, .rel-cab { break-inside: avoid; }
   .relatorio .tabela-box { overflow: visible; }
   .graficos { grid-template-columns: 1fr 1fr; }
@@ -459,6 +472,10 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     </div>
 
     <div class="vista" id="painel-conteudo" hidden>
+      <div class="acoes-linha nao-imprime">
+        <button class="btn ghost small" type="button" data-acao="painel-excel">Baixar relatório (Excel)</button>
+        <button class="btn ghost small" type="button" data-acao="painel-pdf" id="btn-painel-pdf">Baixar PDF</button>
+      </div>
       <div class="kpis" id="kpis"></div>
 
       <section class="bloco" id="bloco-alertas" hidden>
@@ -474,27 +491,52 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
       <section class="bloco">
         <div class="bloco-cab">
           <div><h2 class="h2">Caminhões no período</h2><p class="hint">Motorista e semirreboque de agora. Km, diesel e manutenção do período escolhido.</p></div>
-          <button class="btn ghost small" type="button" data-csv="painel">Baixar planilha (.csv)</button>
+          <button class="btn ghost small nao-imprime" type="button" data-csv="painel">Baixar planilha (.csv)</button>
         </div>
         <div class="tabela-box"><table class="tabela" id="t-painel"></table></div>
       </section>
 
-      <div class="graficos">
-        <figure class="graf">
-          <div class="bloco-cab">
-            <figcaption><strong id="grafico-titulo">Km rodados por dia</strong><span id="grafico-hint"></span></figcaption>
-            <div class="filtros"><label class="sr" for="g-cam">Caminhão do gráfico</label><select id="g-cam" data-lista="filtro-caminhoes" data-vazio="Toda a frota"></select></div>
-          </div>
-          <div class="grafico-box" id="gr-p-km"></div>
-          <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="t-grafico"></table></div></details>
-        </figure>
-        <figure class="graf">
-          <figcaption><strong>Gasto por caminhão</strong><span>Combustível e manutenção no período.</span></figcaption>
-          <div class="legenda"><span><i style="background:var(--s-comb)"></i>Combustível</span><span><i style="background:var(--s-manut)"></i>Manutenção</span></div>
-          <div class="grafico-box" id="gr-p-gasto"></div>
-          <p class="hint"><a href="#relatorio">Ver o relatório completo, com indicadores e extrato de cada caminhão</a></p>
-        </figure>
-      </div>
+      <section class="bloco" id="bloco-graficos">
+        <div class="bloco-cab"><div><h2 class="h2">Gráficos gerais</h2><p class="hint">Os de mês a mês mostram os últimos 12 meses, sem olhar o período escolhido. Os por caminhão seguem o período. Todos seguem a categoria escolhida no alto da tela.</p></div></div>
+        <div class="graficos">
+          <figure class="graf">
+            <figcaption><strong>Gasto por mês</strong><span>Combustível e manutenção nos últimos 12 meses.</span></figcaption>
+            <div class="legenda"><span><i style="background:var(--s-comb)"></i>Combustível</span><span><i style="background:var(--s-manut)"></i>Manutenção</span></div>
+            <div class="grafico-box" id="gr-p-mes"></div>
+            <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="t-gr-mes"></table></div></details>
+          </figure>
+          <figure class="graf">
+            <div class="bloco-cab">
+              <figcaption><strong>Km rodados por mês</strong><span id="grafico-hint"></span></figcaption>
+              <div class="filtros nao-imprime"><label class="sr" for="g-cam">Caminhão do gráfico</label><select id="g-cam" data-lista="filtro-caminhoes" data-vazio="Toda a frota"></select></div>
+            </div>
+            <div class="grafico-box" id="gr-p-km"></div>
+            <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="t-grafico"></table></div></details>
+          </figure>
+          <figure class="graf">
+            <figcaption><strong>Diesel por mês</strong><span id="gr-diesel-hint"></span></figcaption>
+            <div class="grafico-box" id="gr-p-diesel"></div>
+            <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="t-gr-diesel"></table></div></details>
+          </figure>
+          <figure class="graf">
+            <figcaption><strong>Consumo por caminhão (km/l)</strong><span>No período, de tanque cheio a tanque cheio. Quanto mais, melhor. Linha tracejada: meta ou média da frota.</span></figcaption>
+            <div class="grafico-box" id="gr-p-kml"></div>
+            <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="t-gr-kml"></table></div></details>
+          </figure>
+          <figure class="graf">
+            <figcaption><strong>Custo por km por caminhão</strong><span>No período: combustível + manutenção ÷ km. Quanto menos, melhor. Linha tracejada: meta ou média da frota.</span></figcaption>
+            <div class="grafico-box" id="gr-p-custo"></div>
+            <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="t-gr-custo"></table></div></details>
+          </figure>
+          <figure class="graf">
+            <figcaption><strong>Gasto por caminhão</strong><span>Combustível e manutenção no período.</span></figcaption>
+            <div class="legenda"><span><i style="background:var(--s-comb)"></i>Combustível</span><span><i style="background:var(--s-manut)"></i>Manutenção</span></div>
+            <div class="grafico-box" id="gr-p-gasto"></div>
+            <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="t-gr-gasto"></table></div></details>
+            <p class="hint nao-imprime"><a href="#relatorio">Ver o relatório completo, com indicadores e extrato de cada caminhão</a></p>
+          </figure>
+        </div>
+      </section>
 
       <div class="duas">
         <section class="bloco">
@@ -1093,9 +1135,65 @@ function kmAtual(camId) {
   return km;
 }
 
+/* hodômetro: mais de 3.000 km por dia (ou km para trás) entre duas leituras é erro de digitação;
+   consumo acima de 30 km/l também. Esses trechos ficam fora das contas e vão para "Precisa de atenção". */
+const HOD_KM_DIA_MAX = 3000;
+const HOD_KML_MAX = 30;
+let cacheHod = null;
+const porDataKm = (x, y) => (x.data < y.data ? -1 : x.data > y.data ? 1 : x.km - y.km);
+/* leituras do hodômetro de cada caminhão (abastecimentos e manutenções) viram trechos, por data e km.
+   A leitura que dá trecho impossível com a anterior fica de fora e a conta segue da anterior.
+   shortcut: se a errada for a primeira leitura do caminhão (ou trocarem o hodômetro), as seguintes é que ficam de fora; tratar se acontecer. */
+function hodometro() {
+  if (cacheHod) return cacheHod;
+  const porCam = new Map(), trechos = new Map(), estranhas = [], ids = new Set();
+  const juntar = (camId, x, aba) => { if (x.km > 0 && x.data) { if (!porCam.has(camId)) porCam.set(camId, []); porCam.get(camId).push({ id: x.id, data: x.data, km: x.km, mot: x.motoristaId || '', aba }); } };
+  for (const a of D.abastecimentos.values()) juntar(a.caminhaoId, a, 'abastecer');
+  for (const m of D.manutencoes.values()) if (m.veiculoTipo === 'caminhao') juntar(m.veiculoId, m, 'manutencao');
+  for (const [camId, lista] of porCam) {
+    lista.sort(porDataKm);
+    const tr = [];
+    let ant = null;
+    for (const l of lista) {
+      if (ant) {
+        const km = l.km - ant.km;
+        if (km < 0 || km > HOD_KM_DIA_MAX * Math.max(1, difDias(ant.data, l.data))) { estranhas.push({ camId, data: l.data, km: l.km, aba: l.aba }); ids.add(l.id); continue; }
+        if (!l.mot) l.mot = ant.mot; // manutenção não tem motorista: fica o do abastecimento anterior
+        tr.push({ camId, data: l.data, km, mot: l.mot });
+      }
+      ant = l;
+    }
+    trechos.set(camId, tr);
+  }
+  return (cacheHod = { trechos, estranhas, ids });
+}
+/* trechos do hodômetro que terminam entre ini e fim (o primeiro pode começar antes), dos caminhões sem km do dia lançado */
+function trechosSemDia(dias, ini, fim, filtroCam) {
+  const comDia = new Set(dias.map(r => r.caminhaoId)), out = [];
+  for (const [camId, tr] of hodometro().trechos) if (!comDia.has(camId) && filtroCam(camId)) out.push(...tr.filter(t => t.km > 0 && t.data >= ini && t.data <= fim));
+  return out;
+}
+/* km de cada caminhão: quem tem km do dia lançado no período fica com ele; quem não tem conta pelo hodômetro */
+function kmPorCam(dias, ini, fim, filtroCam) {
+  const res = new Map();
+  dias.forEach(r => res.set(r.caminhaoId, (res.get(r.caminhaoId) || 0) + kmDia(r)));
+  trechosSemDia(dias, ini, fim, filtroCam).forEach(t => res.set(t.camId, (res.get(t.camId) || 0) + t.km));
+  return res;
+}
+const somaKm = m => soma([...m.values()], x => x);
+/* para o gráfico de km por dia: os dias lançados e os trechos do hodômetro (o km entra no dia da leitura) */
+const kmDosDias = (dias, filtroCam) => dias.concat(trechosSemDia(dias, P.ini, P.fim, filtroCam).map(t => ({ data: t.data, caminhaoId: t.camId, kmInicial: 0, kmFinal: t.km })));
+/* semirreboque engatado no caminhão naquele dia, pelas trocas; sem troca registrada, o de agora */
+function semiEm(camId, data) {
+  const tr = todos('trocas').filter(t => t.caminhaoId === camId && (t.semiAnt || '') !== (t.semiNovo || '')).sort((a, b) => (a.data + (a.criadoEm || '') < b.data + (b.criadoEm || '') ? -1 : 1));
+  const antes = tr.filter(t => t.data <= data).pop();
+  return antes ? antes.semiNovo || '' : tr.length ? tr[0].semiAnt || '' : (cam(camId) || {}).semirreboqueId || '';
+}
+
 /* km/l de tanque cheio a tanque cheio, por abastecimento */
 function consumoPorAbastecimento() {
-  const res = new Map();
+  const res = new Map(), estranhas = hodometro().ids;
+  res.estranhos = []; // tanques com km/l impossível: fora da conta, vão para "Precisa de atenção"
   const porCam = new Map();
   for (const a of D.abastecimentos.values()) {
     if (!ehDiesel(a) || !a.km) continue;
@@ -1103,15 +1201,17 @@ function consumoPorAbastecimento() {
     porCam.get(a.caminhaoId).push(a);
   }
   for (const lista of porCam.values()) {
-    lista.sort((x, y) => x.km - y.km || (x.data < y.data ? -1 : 1));
+    lista.sort(porDataKm);
     let base = null, litros = 0;
     const doCam = [];
     for (const a of lista) {
-      if (!base) { if (a.tanqueCheio) { base = a; litros = 0; } continue; }
+      const cheio = a.tanqueCheio && !estranhas.has(a.id); // hodômetro estranho: os litros passam para o próximo tanque cheio
+      if (!base) { if (cheio) { base = a; litros = 0; } continue; }
       litros += a.litros || 0;
-      if (a.tanqueCheio) {
+      if (cheio) {
         const km = a.km - base.km;
-        if (km > 0 && litros > 0) { const r = { km, litros, kml: km / litros }; res.set(a.id, r); doCam.push(r); }
+        if (km > 0 && litros > 0 && km / litros > HOD_KML_MAX) res.estranhos.push({ camId: a.caminhaoId, data: a.data, km: a.km, kml: km / litros, aba: 'abastecer' });
+        else if (km > 0 && litros > 0) { const r = { km, litros, kml: km / litros }; res.set(a.id, r); doCam.push(r); }
         base = a; litros = 0;
       }
     }
@@ -1137,7 +1237,7 @@ function kmlDe(filtro, camId, kmSimples, litrosSimples) {
   const t = consumoTanques(filtro);
   if (t) return t;
   if (consumoTanques(a => !camId || a.caminhaoId === camId)) return null;
-  return litrosSimples && kmSimples ? { km: kmSimples, litros: litrosSimples, kml: kmSimples / litrosSimples, simples: true } : null;
+  return litrosSimples && kmSimples && kmSimples / litrosSimples <= HOD_KML_MAX ? { km: kmSimples, litros: litrosSimples, kml: kmSimples / litrosSimples, simples: true } : null;
 }
 
 /* ---------- período do painel ---------- */
@@ -1252,7 +1352,7 @@ async function api(metodo, caminho, corpo, cabecalhos) {
 async function baixarDoServidor() {
   const d = await api('GET', 'api/dados');
   [...COLS, ...COLS_SERVIDOR].forEach(c => { D[c] = new Map((d[c] || []).filter(x => x && x.id).map(x => [x.id, x])); });
-  cacheKm = new Map(); cacheConsumo = null;
+  cacheKm = new Map(); cacheConsumo = null; cacheHod = null;
 }
 function iniciarServidor() {
   Armazem.modo = 'carregando';
@@ -1278,7 +1378,7 @@ function ouvirServidor() {
       if (op.tipo === 'set' && op.obj && op.obj.id) D[op.col].set(op.obj.id, op.obj);
       else if (op.tipo === 'del') D[op.col].delete(op.id);
     }
-    cacheKm = new Map(); cacheConsumo = null;
+    cacheKm = new Map(); cacheConsumo = null; cacheHod = null;
   };
   const sincronizar = () => {
     fila = [];
@@ -1467,7 +1567,7 @@ async function gravar(col, obj) {
   if (UI.somenteLeitura) throw { code: 'invalid_argument' };
   const antes = D[col].get(obj.id);
   D[col].set(obj.id, obj);
-  cacheKm = new Map(); cacheConsumo = null;
+  cacheKm = new Map(); cacheConsumo = null; cacheHod = null;
   if (Armazem.modo === 'local') {
     if (!gravarLocal()) { if (antes) D[col].set(obj.id, antes); else D[col].delete(obj.id); throw { code: 'local' }; }
     agendarRender();
@@ -1495,7 +1595,7 @@ async function apagar(col, id) {
   if (UI.somenteLeitura) throw { code: 'invalid_argument' };
   const antes = D[col].get(id);
   D[col].delete(id);
-  cacheKm = new Map(); cacheConsumo = null;
+  cacheKm = new Map(); cacheConsumo = null; cacheHod = null;
   if (Armazem.modo === 'local') {
     if (!gravarLocal()) { if (antes) D[col].set(id, antes); throw { code: 'local' }; }
     agendarRender();
@@ -1523,7 +1623,7 @@ async function gravarVarios(ops, aoAvancar) {
     const copia = {};
     COLS.forEach(c => { copia[c] = new Map(D[c]); });
     for (const [tipo, col, x] of ops) { if (tipo === 'set') D[col].set(x.id, x); else D[col].delete(x); }
-    cacheKm = new Map(); cacheConsumo = null;
+    cacheKm = new Map(); cacheConsumo = null; cacheHod = null;
     if (!gravarLocal()) { COLS.forEach(c => { D[c] = copia[c]; }); throw { code: 'local' }; }
     agendarRender();
     return;
@@ -1532,7 +1632,7 @@ async function gravarVarios(ops, aoAvancar) {
     const copia = {};
     COLS.forEach(c => { copia[c] = new Map(D[c]); });
     for (const [tipo, col, x] of ops) { if (tipo === 'set') D[col].set(x.id, x); else D[col].delete(x); }
-    cacheKm = new Map(); cacheConsumo = null;
+    cacheKm = new Map(); cacheConsumo = null; cacheHod = null;
     try { await api('POST', 'api/lote', { ops: ops.map(([tipo, col, x]) => (tipo === 'set' ? { tipo: 'set', col, obj: x } : { tipo: 'del', col, id: x })) }); }
     catch (e) { COLS.forEach(c => { D[c] = copia[c]; }); agendarRender(); throw e; }
     agendarRender();
@@ -1575,7 +1675,7 @@ function agendarRender() {
   requestAnimationFrame(() => { renderPendente = false; render(); });
 }
 function render() {
-  cacheKm = new Map(); cacheConsumo = null;
+  cacheKm = new Map(); cacheConsumo = null; cacheHod = null;
   P = calcPeriodo();
   renderEstado();
   renderAvisos();
@@ -1754,6 +1854,12 @@ function calcAlertas() {
   }
   out.push(...alertasMelhorias()); // cursos dos motoristas e consumo
   out.push(...pneuAlertas()); // sulco no limite e pneu montado sem medição
+  // hodômetro e consumo impossíveis: ficam fora das contas até alguém conferir
+  for (const x of [...hodometro().estranhas, ...consumos().estranhos]) {
+    const c = cam(x.camId);
+    if (!c || c.situacao === 'fora' || !naCat('caminhao', c)) continue;
+    out.push({ nivel: 'aviso', ordem: 0, link: x.aba, txt: `${mostraPlaca(c.placa)}: ${x.kml ? `consumo de ${fKml(x.kml)} no tanque de ${fmtData(x.data)} (${fKm(x.km)})` : `hodômetro estranho em ${fmtData(x.data)} (${fKm(x.km)})`}. Confira o lançamento.` });
+  }
   const atuais = docsAtuais();
   for (const d of D.documentos.values()) {
     if (!atuais.has(d.id) || !d.vencimento) continue;
@@ -1786,7 +1892,7 @@ function resumoPeriodo() {
 function porCategoria(base) {
   const grupos = [...CATEGORIAS, ''].map(c => ({ cat: c, km: 0, litros: 0, comb: 0, manut: 0, cams: new Set() }));
   const g = c => grupos.find(x => x.cat === (CATEGORIAS.includes(c) ? c : ''));
-  base.dias.forEach(r => { const x = g(catVeic('caminhao', cam(r.caminhaoId))); x.km += kmDia(r); x.cams.add(r.caminhaoId); });
+  kmPorCam(base.dias, P.ini, P.fim, camNaCat).forEach((km, id) => { const x = g(catVeic('caminhao', cam(id))); x.km += km; x.cams.add(id); });
   base.abs.forEach(a => { const x = g(catVeic('caminhao', cam(a.caminhaoId))); x.comb += a.valor || 0; if (ehDiesel(a)) x.litros += a.litros || 0; });
   base.mans.forEach(m => { g(catVeic(m.veiculoTipo, m.veiculoTipo === 'caminhao' ? cam(m.veiculoId) : semi(m.veiculoId))).manut += m.valor || 0; });
   todos('caminhoes').filter(c => c.situacao !== 'fora').forEach(c => g(c.categoria).cams.add(c.id));
@@ -1804,11 +1910,12 @@ function resumo(camId, base) {
   const a = camId ? abs.filter(x => x.caminhaoId === camId) : abs;
   const m = camId ? mans.filter(x => x.veiculoTipo === 'caminhao' && x.veiculoId === camId) : mans;
   const dsl = a.filter(ehDiesel);
+  const kms = kmPorCam(d, P.ini, P.fim, camId ? id => id === camId : camNaCat);
   const r = {
-    dias: d, abs: a, mans: m, km: soma(d, kmDia), comb: soma(a, x => x.valor), litros: soma(dsl, x => x.litros),
+    dias: d, abs: a, mans: m, km: somaKm(kms), comb: soma(a, x => x.valor), litros: soma(dsl, x => x.litros),
     gastoDiesel: soma(dsl, x => x.valor), arla: soma(a.filter(x => !ehDiesel(x)), x => x.valor), manut: soma(m, x => x.valor),
     litrosArla: soma(a.filter(x => !ehDiesel(x)), x => x.litros), nAbs: dsl.length,
-    datas: new Set(d.map(x => x.data)).size, cams: new Set(d.map(x => x.caminhaoId)).size,
+    datas: new Set(d.map(x => x.data)).size, cams: [...kms.values()].filter(x => x > 0).length,
   };
   r.tanque = kmlDe(x => noPeriodo(x.data) && (camId ? x.caminhaoId === camId : camNaCat(x.caminhaoId)), camId, r.km, r.litros);
   r.kml = r.tanque ? r.tanque.kml : null;
@@ -1827,14 +1934,27 @@ function kpisHTML(r, frota) {
   const sKml = seloMeta(r.kml, mt.kml, true), sCusto = seloMeta(r.custo, mt.custoKm, false);
   const subKml = (mt.kml ? 'Meta ' + fKml(mt.kml) : 'Do tanque cheio ao tanque cheio') + (frota ? ' · frota ' + fKml(frota.kml) : '');
   const subCusto = (mt.custoKm ? 'Meta ' + fRkm(mt.custoKm) : 'Combustível + manutenção ÷ km') + (frota ? ' · frota ' + fRkm(frota.custo) : '');
-  return [
-    ['Km rodados', `${nf0.format(r.km)}<small>km</small>`, r.datas ? `${plural(r.datas, 'dia', 'dias')} com lançamento${frota ? '' : ' · ' + plural(r.cams, 'caminhão', 'caminhões')}` : 'Nenhum km lançado no período', '', true],
-    ['Litros abastecidos', `${nf0.format(r.litros)}<small>L</small>`, r.litros ? `de diesel em ${plural(r.nAbs, 'abastecimento', 'abastecimentos')}${r.litrosArla ? ' · mais ' + nf0.format(r.litrosArla) + ' L de Arla 32' : ''}` : 'Nenhum abastecimento no período', ''],
-    ['Combustível', fR(r.comb), r.litros ? `Diesel a ${fR(r.precoL)} o litro${r.arla ? ' · Arla ' + fR(r.arla) : ''}` : 'Nenhum abastecimento no período', ''],
-    ['Manutenção', fR(r.manut), r.mans.length ? plural(r.mans.length, 'serviço', 'serviços') : 'Nenhuma manutenção no período', ''],
-    ['Custo por km', r.custo == null ? '—' : fR(r.custo), subCusto, pill(sCusto)],
-    ['Consumo médio', r.kml == null ? '—' : `${nf2.format(r.kml)}<small>km/l</small>`, subKml, pill(sKml)],
-  ].map(([rot, val, sub, extra, dest]) => `<div class="kpi${dest ? ' destaque' : ''}"><span class="kpi-rot">${rot}</span><span class="kpi-val">${val}</span><span class="kpi-sub">${esc(sub)}</span>${extra}</div>`).join('');
+  const subKm = r.km ? (r.datas ? `${plural(r.datas, 'dia', 'dias')} com km lançado` : 'Pelo hodômetro dos lançamentos') + (frota ? '' : ' · ' + plural(r.cams, 'caminhão', 'caminhões')) : 'Nenhum km no período';
+  return cartoesKpi([
+    ['km', 'Km rodados', `${nf0.format(r.km)}<small>km</small>`, subKm, '', true],
+    ['litros', 'Litros abastecidos', `${nf0.format(r.litros)}<small>L</small>`, r.litros ? `de diesel em ${plural(r.nAbs, 'abastecimento', 'abastecimentos')}${r.litrosArla ? ' · mais ' + nf0.format(r.litrosArla) + ' L de Arla 32' : ''}` : 'Nenhum abastecimento no período', ''],
+    ['comb', 'Combustível', fR(r.comb), r.litros ? `Diesel a ${fR(r.precoL)} o litro${r.arla ? ' · Arla ' + fR(r.arla) : ''}` : 'Nenhum abastecimento no período', ''],
+    ['manut', 'Manutenção', fR(r.manut), r.mans.length ? plural(r.mans.length, 'serviço', 'serviços') : 'Nenhuma manutenção no período', ''],
+    ['custo', 'Custo por km', r.custo == null ? '—' : fR(r.custo), subCusto, pill(sCusto)],
+    ['kml', 'Consumo médio', r.kml == null ? '—' : `${nf2.format(r.kml)}<small>km/l</small>`, subKml, pill(sKml)],
+  ]);
+}
+const cartoesKpi = lista => lista.map(([k, rot, val, sub, extra, dest]) => `<div class="kpi${dest ? ' destaque' : ''}" data-k="${k}"><span class="kpi-rot">${rot}</span><span class="kpi-val">${val}</span><span class="kpi-sub">${esc(sub)}</span>${extra}</div>`).join('');
+/* indicadores a mais do Painel: gasto total, preço do litro, abastecimentos e caminhões rodando ou parados */
+function kpisExtrasHTML(r) {
+  const cams = camAtivos(), nSit = s => cams.filter(c => (c.situacao || 'rodando') === s).length;
+  const nArla = r.abs.length - r.nAbs, parados = nSit('parado'), oficina = nSit('oficina');
+  return cartoesKpi([
+    ['gasto', 'Gasto total', fR(r.comb + r.manut), 'Combustível + manutenção', ''],
+    ['preco', 'Preço médio do litro', r.precoL == null ? '—' : fR(r.precoL), r.precoL == null ? 'Nenhum diesel no período' : 'Diesel: valor pago ÷ litros', ''],
+    ['nabs', 'Abastecimentos', nf0.format(r.abs.length), r.abs.length ? `${nf0.format(r.nAbs)} de diesel${nArla ? ' · ' + nf0.format(nArla) + ' de Arla 32' : ''}` : 'Nenhum no período', ''],
+    ['rodando', 'Caminhões rodando', `${nf0.format(nSit('rodando'))}<small>rodando</small>`, [plural(parados, 'parado', 'parados'), oficina ? nf0.format(oficina) + ' na oficina' : ''].filter(Boolean).join(' · '), ''],
+  ]);
 }
 /* uma linha por caminhão: os ativos e os que tiveram lançamento no período */
 function linhasPorCaminhao(base) {
@@ -1857,12 +1977,13 @@ function renderPainel(alertas) {
   const base = resumoPeriodo();
   const { dias, mans } = base;
   const frota = resumo('', base);
-  $('#kpis').innerHTML = kpisHTML(frota);
+  $('#kpis').innerHTML = kpisHTML(frota) + kpisExtrasHTML(frota);
+  $('#btn-painel-pdf').hidden = !!window.claude;
 
   // alertas
   $('#bloco-alertas').hidden = !alertas.length;
   const rotNivel = { vencido: ['bad vencido', 'Vencido'], breve: ['warn', 'Em breve'], estoque: ['warn', 'Estoque'], aviso: ['info', 'Conferir'] };
-  $('#alertas').innerHTML = alertas.map(a => `<li><span class="pill ${rotNivel[a.nivel][0]}">${rotNivel[a.nivel][1]}</span><span>${esc(a.txt)}</span></li>`).join('');
+  $('#alertas').innerHTML = alertas.map(a => `<li><span class="pill ${rotNivel[a.nivel][0]}">${rotNivel[a.nivel][1]}</span><span>${esc(a.txt)}${a.link ? ` <a class="lnk nao-imprime" href="#${a.link}">Abrir ${a.link === 'abastecer' ? 'Abastecer' : 'Manutenção'}</a>` : ''}</span></li>`).join('');
 
   // por categoria (só com "Todas")
   $('#bloco-cat-p').hidden = !!UI.categoria;
@@ -1891,25 +2012,50 @@ function renderPainel(alertas) {
       <td>${Array.from(x.cams).map(id => esc(cam(id) ? mostraPlaca(cam(id).placa) : '')).join(', ')}</td></tr>`),
     null, 'Ninguém rodou no período.');
 
-  // semirreboques
-  const linhasSemi = todos('semirreboques').filter(s => s.situacao !== 'fora' || dias.some(r => r.semirreboqueId === s.id)).sort(porPlaca).map(s => {
+  // semirreboques: o km do dia lançado com eles e o hodômetro do caminhão em que estavam engatados
+  const kmSemi = new Map(), maisKm = (id, km) => { if (id) kmSemi.set(id, (kmSemi.get(id) || 0) + km); };
+  dias.forEach(r => maisKm(r.semirreboqueId, kmDia(r)));
+  trechosSemDia(dias, P.ini, P.fim, camNaCat).forEach(t => maisKm(semiEm(t.camId, t.data), t.km));
+  const linhasSemi = todos('semirreboques').filter(s => s.situacao !== 'fora' || kmSemi.has(s.id)).sort(porPlaca).map(s => {
     const c = camDoSemi(s.id);
     return `<tr><td>${celSemi(s)}</td><td>${c ? placaHTML(c.placa) : '<span class="sem">Desengatado</span>'}</td>
-      <td class="n">${fKm(soma(dias.filter(r => r.semirreboqueId === s.id), kmDia))}</td>
+      <td class="n">${fKm(kmSemi.get(s.id) || 0)}</td>
       <td class="n">${fR(soma(mans.filter(m => m.veiculoTipo === 'semirreboque' && m.veiculoId === s.id), m => m.valor))}</td></tr>`;
   });
   tabela('#t-semis-p', [['Semirreboque'], ['Engatado em'], ['Km', 'n'], ['Manutenção', 'n']], linhasSemi, null, 'Nenhum semirreboque cadastrado.');
 
-  // gráficos
+  // gráficos gerais: mês a mês nos últimos 12 meses (sem olhar o período) e por caminhão no período
+  const mt = metas(), h = hojeISO();
+  const ev = evolucaoMensal('', 12, h);
   const camF = UI.grafCam && cam(UI.grafCam) ? UI.grafCam : '';
-  $('#grafico-hint').textContent = camF ? 'Só o ' + rotuloCam(cam(camF)) + '.' : 'Soma de todos os caminhões.';
-  graficoKmPorDia($('#gr-p-km'), dias.filter(r => !camF || r.caminhaoId === camF), $('#t-grafico'), $('#grafico-titulo'));
+  const evKm = camF ? evolucaoMensal(camF, 12, h) : ev;
+  $('#grafico-hint').textContent = (camF ? 'Só o ' + rotuloCam(cam(camF)) : 'Todos os caminhões') + ', nos últimos 12 meses. Pelo km do dia ou, sem ele, pelo hodômetro.';
+  const litros12 = soma(ev, m => m.litros), preco12 = litros12 ? soma(ev, m => m.gastoDiesel) / litros12 : null;
+  $('#gr-diesel-hint').textContent = 'Litros de diesel nos últimos 12 meses.' + (preco12 ? ' Preço médio do litro: ' + fR(preco12) + '.' : '');
+  const fMil = v => (v >= 1000 ? nf0.format(v / 1000) + ' mil' : nf0.format(v));
+  const comKm = evKm.filter(m => m.km > 0), mediaKm = comKm.length > 1 ? soma(comKm, m => m.km) / comKm.length : 0;
+  graficoColunas($('#gr-p-mes'), { baldes: ev.map(m => ({ curto: m.curto, longo: m.longo, valores: [m.comb, m.manut] })), series: [S_COMB, S_MANUT], fmt: fR, fmtEixo: fMil, larguraMax: 44, titulo: 'Gasto por mês', vazio: 'Nenhum gasto nos últimos 12 meses.' });
+  graficoColunas($('#gr-p-km'), { baldes: evKm.map(m => ({ curto: m.curto, longo: m.longo, valores: [m.km] })), series: [S_KM], fmt: fKm, textoZero: 'Sem km no mês', fmtEixo: fMil, larguraMax: 44, media: mediaKm, rotMedia: `média ${nf0.format(mediaKm)} km/mês`, titulo: 'Km rodados por mês', vazio: 'Nenhum km nos últimos 12 meses.' });
+  graficoColunas($('#gr-p-diesel'), { baldes: ev.map(m => ({ curto: m.curto, longo: m.longo, valores: [m.litros], extra: m.precoL ? fR(m.precoL) + ' o litro' : '' })), series: [S_DIESEL], fmt: fL, fmtEixo: v => nf0.format(v), larguraMax: 44, titulo: 'Diesel por mês', vazio: 'Nenhum abastecimento de diesel nos últimos 12 meses.' });
+  graficoKmlPorCaminhao($('#gr-p-kml'), linhasCam, frota, mt);
+  graficoCustoPorCaminhao($('#gr-p-custo'), linhasCam, frota, mt);
   graficoGastoPorCaminhao($('#gr-p-gasto'), linhasCam);
+  // os números de cada gráfico em tabela
+  const tab = (sel, cab, linhas) => { $(sel).innerHTML = `<thead><tr>${cab.map((t, i) => `<th${i ? ' class="n"' : ''}>${t}</th>`).join('')}</tr></thead><tbody>`
+    + (linhas.length ? linhas.map(l => `<tr>${l.map((v, i) => `<td class="${i ? 'n' : 'd'}">${esc(v)}</td>`).join('')}</tr>`).join('') : `<tr><td class="vazio-txt" colspan="${cab.length}">Nada no período.</td></tr>`) + '</tbody>'; };
+  const placa = r => mostraPlaca(r.c.placa);
+  tab('#t-gr-mes', ['Mês', 'Combustível', 'Manutenção', 'Total'], ev.map(m => [m.longo, fR(m.comb), fR(m.manut), fR(m.comb + m.manut)]));
+  tab('#t-grafico', ['Mês', 'Km rodados'], evKm.map(m => [m.longo, fKm(m.km)]));
+  tab('#t-gr-diesel', ['Mês', 'Litros de diesel', 'Preço médio do litro', 'Valor do diesel'], ev.map(m => [m.longo, fL(m.litros), fR(m.precoL), fR(m.gastoDiesel)]));
+  tab('#t-gr-kml', ['Caminhão', 'Consumo', 'Km', 'Litros'], linhasCam.filter(r => r.kml != null).map(r => [placa(r), fKml(r.kml), fKm(r.tanque.km), fL(r.tanque.litros)]));
+  tab('#t-gr-custo', ['Caminhão', 'Custo por km', 'Gasto', 'Km'], linhasCam.filter(r => r.custo != null).map(r => [placa(r), fRkm(r.custo), fR(r.comb + r.manut), fKm(r.km)]));
+  tab('#t-gr-gasto', ['Caminhão', 'Combustível', 'Manutenção', 'Total'], linhasCam.filter(r => r.comb + r.manut > 0).map(r => [placa(r), fR(r.comb), fR(r.manut), fR(r.comb + r.manut)]));
 }
 function porMotorista(base, camId) {
   const porMot = new Map();
   const pegar = id => { if (!porMot.has(id)) porMot.set(id, { id, datas: new Set(), km: 0, litros: 0, comb: 0, cams: new Set() }); return porMot.get(id); };
   base.dias.filter(r => !camId || r.caminhaoId === camId).forEach(r => { const x = pegar(r.motoristaId || ''); x.datas.add(r.data); x.km += kmDia(r); x.cams.add(r.caminhaoId); });
+  trechosSemDia(base.dias, P.ini, P.fim, camId ? id => id === camId : camNaCat).forEach(t => { const x = pegar(t.mot); x.datas.add(t.data); x.km += t.km; x.cams.add(t.camId); });
   base.abs.filter(a => !camId || a.caminhaoId === camId).forEach(a => { const x = pegar(a.motoristaId || ''); x.comb += a.valor || 0; if (ehDiesel(a)) x.litros += a.litros || 0; });
   const lista = Array.from(porMot.values()).sort((a, b) => b.km - a.km);
   lista.forEach(x => { x.tanque = kmlDe(a => noPeriodo(a.data) && (a.motoristaId || '') === x.id && (camId ? a.caminhaoId === camId : camNaCat(a.caminhaoId)), camId, x.km, x.litros); x.kml = x.tanque ? x.tanque.kml : null; });
@@ -2091,14 +2237,12 @@ function dicaGrafico(e) {
   dica.style.top = Math.max(rm.top - rb.top, 8) + 'px';
 }
 
-/* ---------- gráficos usados no painel e no relatório ---------- */
-function graficoKmPorDia(box, dias, tabelaEl, tituloEl) {
+/* ---------- gráficos usados no painel e no relatório (km por dia: só no relatório) ---------- */
+function graficoKmPorDia(box, dias) {
   const h = hojeISO();
   const fim = P.fim < h ? P.fim : h;
   const porMes = fim >= P.ini && difDias(P.ini, fim) > 62;
-  if (tituloEl) tituloEl.textContent = porMes ? 'Km rodados por mês' : 'Km rodados por dia';
   if (fim < P.ini || difDias(P.ini, fim) < 1) {
-    if (tabelaEl) tabelaEl.innerHTML = '';
     return vazioGraf(box, 'Escolha um período com mais de um dia para ver o gráfico.');
   }
   const baldes = [], idx = new Map();
@@ -2122,8 +2266,6 @@ function graficoKmPorDia(box, dias, tabelaEl, tituloEl) {
   baldes.forEach(b => { b.extra = b.cams.size ? plural(b.cams.size, 'caminhão', 'caminhões') : ''; });
   const comKm = baldes.filter(b => b.valores[0] > 0);
   const media = comKm.length > 1 ? soma(comKm, b => b.valores[0]) / comKm.length : 0;
-  if (tabelaEl) tabelaEl.innerHTML = `<thead><tr><th>${porMes ? 'Mês' : 'Dia'}</th><th class="n">Km rodados</th><th class="n">Caminhões</th></tr></thead><tbody>`
-    + baldes.map(b => `<tr><td class="d">${esc(b.longo)}</td><td class="n">${fKm(b.valores[0])}</td><td class="n">${b.cams.size}</td></tr>`).join('') + '</tbody>';
   graficoColunas(box, {
     baldes, series: [S_KM], fmt: fKm, textoZero: 'Sem km lançado', media, rotMedia: `média ${nf0.format(media)} km${porMes ? '' : '/dia'}`,
     titulo: (porMes ? 'Km rodados por mês' : 'Km rodados por dia') + (media ? ': média de ' + fKm(media) : ''), vazio: 'Nenhum km lançado neste período.',
@@ -2136,25 +2278,42 @@ function graficoGastoPorCaminhao(box, linhas) {
     series: [S_COMB, S_MANUT], fmt: v => brl.format(Math.round(v)).replace(/,00$/, ''), titulo: 'Gasto por caminhão', vazio: 'Nenhum gasto lançado neste período.',
   });
 }
+/* consumo e custo por km de cada caminhão, com a meta ou a média da frota como linha tracejada */
+function graficoKmlPorCaminhao(box, linhas, frota, mt) {
+  graficoBarras(box, {
+    itens: linhas.filter(r => r.kml != null).map(r => ({ rot: mostraPlaca(r.c.placa), longo: rotuloCam(r.c), valores: [r.kml], extra: fKm(r.tanque.km) + ' com ' + fL(r.tanque.litros) + (r.tanque.simples ? '' : ', tanque a tanque') })).sort((a, b) => b.valores[0] - a.valores[0]),
+    series: [S_KM], fmt: v => nf2.format(v) + ' km/l', meta: mt.kml || frota.kml, rotMeta: mt.kml ? 'meta ' + nf2.format(mt.kml) : 'frota ' + nf2.format(frota.kml || 0),
+    status: mt.kml ? v => seloMeta(v, mt.kml, true) : null, titulo: 'Consumo por caminhão', vazio: 'Precisa de km e de abastecimento de diesel no período.',
+  });
+}
+function graficoCustoPorCaminhao(box, linhas, frota, mt) {
+  graficoBarras(box, {
+    itens: linhas.filter(r => r.custo != null).map(r => ({ rot: mostraPlaca(r.c.placa), longo: rotuloCam(r.c), valores: [r.custo], extra: fR(r.comb + r.manut) + ' em ' + fKm(r.km) })).sort((a, b) => b.valores[0] - a.valores[0]),
+    series: [S_MANUT], fmt: v => fR(v), meta: mt.custoKm || frota.custo, rotMeta: mt.custoKm ? 'meta ' + fR(mt.custoKm) : 'frota ' + fR(frota.custo || 0),
+    status: mt.custoKm ? v => seloMeta(v, mt.custoKm, false) : null, titulo: 'Custo por km por caminhão', vazio: 'Precisa de km no período.',
+  });
+}
 function mesesAte(fimISO, n) {
   const lista = [];
   let m = fimISO.slice(0, 7);
   for (let i = 0; i < n; i++) { lista.unshift(m); m = mesAnterior(m + '-01').slice(0, 7); }
   return lista;
 }
-function evolucaoMensal(camId, n) {
+/* n meses até o mês do fim do período (ou até o mês de "ate") */
+function evolucaoMensal(camId, n, ate) {
   const h = hojeISO();
-  const meses = mesesAte(P.fim < h ? P.fim : h, n);
+  const meses = mesesAte(ate || (P.fim < h ? P.fim : h), n);
   return meses.map(m => {
     const doMes = x => x.data && x.data.startsWith(m);
     const dias = todos('dias').filter(r => doMes(r) && (camId ? r.caminhaoId === camId : camNaCat(r.caminhaoId)));
     const abs = todos('abastecimentos').filter(a => doMes(a) && (camId ? a.caminhaoId === camId : camNaCat(a.caminhaoId)));
     const mans = todos('manutencoes').filter(x => doMes(x) && (camId ? x.veiculoTipo === 'caminhao' && x.veiculoId === camId : manutNaCat(x)));
-    const km = soma(dias, kmDia), comb = soma(abs, a => a.valor), litros = soma(abs.filter(ehDiesel), a => a.litros), manut = soma(mans, x => x.valor);
+    const dsl = abs.filter(ehDiesel), gastoDiesel = soma(dsl, a => a.valor);
+    const km = somaKm(kmPorCam(dias, m + '-01', fimDoMes(m + '-01'), camId ? id => id === camId : camNaCat)), comb = soma(abs, a => a.valor), litros = soma(dsl, a => a.litros), manut = soma(mans, x => x.valor);
     const t = kmlDe(a => doMes(a) && (camId ? a.caminhaoId === camId : camNaCat(a.caminhaoId)), camId, km, litros);
     const nome = MESES[Number(m.slice(5)) - 1];
-    const litrosArla = soma(abs.filter(a => !ehDiesel(a)), a => a.litros), nAbs = abs.filter(ehDiesel).length;
-    return { m, curto: nome.slice(0, 3) + '/' + m.slice(2, 4), longo: nomeMes(m + '-01'), km, comb, litros, litrosArla, nAbs, manut, kml: t ? t.kml : null, tanque: t, custo: km ? (comb + manut) / km : null };
+    const litrosArla = soma(abs.filter(a => !ehDiesel(a)), a => a.litros), nAbs = dsl.length;
+    return { m, curto: nome.slice(0, 3) + '/' + m.slice(2, 4), longo: nomeMes(m + '-01'), km, comb, litros, litrosArla, nAbs, manut, gastoDiesel, precoL: litros ? gastoDiesel / litros : null, kml: t ? t.kml : null, tanque: t, custo: km ? (comb + manut) / km : null };
   });
 }
 
@@ -2975,6 +3134,43 @@ async function baixarDocumentosExcel() {
   try { arq = planilhaDocumentos(); } catch (e) { toast('Não consegui montar a planilha.', true); return; }
   if (await baixar('documentos-frota-' + hojeISO() + '.xlsx', arq, XLSX_TIPO)) toast('Planilha do Excel salva.');
 }
+/* relatório do Painel: os números do período, os 12 meses dos gráficos e os motoristas */
+function planilhaPainel() {
+  const base = resumoPeriodo(), frota = resumo('', base), linhas = linhasPorCaminhao(base), ev = evolucaoMensal('', 12, hojeISO());
+  const cat = UI.categoria ? nomeCat(UI.categoria === SEM_CAT ? '' : UI.categoria) : 'Todas';
+  const sub = 'DECONTO · ' + emitido().toLowerCase() + ' · categoria ' + cat;
+  const cab = l => l.map(t => ({ v: t, s: XS.cab }));
+  const ok = v => v != null && isFinite(v);
+  const t = v => ({ v: v == null ? '' : v, s: XS.txt }), f = v => ({ v: v == null ? '' : v, s: XS.forte });
+  const n = v => ({ v: ok(v) ? v : '', s: XS.inteiro }), r = v => ({ v: ok(v) ? Math.round(v * 100) / 100 : '', s: XS.moeda });
+  const d2 = v => ({ v: ok(v) ? Math.round(v * 100) / 100 : '', s: XS.txt });
+  const cams = camAtivos(), nSit = s => cams.filter(c => (c.situacao || 'rodando') === s).length;
+  const painel = [[{ v: 'Painel da frota', s: XS.titulo }], [{ v: sub, s: XS.fraco }], [f('Período'), t(P.nome)], [f('Categoria'), t(cat)], [],
+    cab(['Indicador', 'Valor']), [t('Km rodados'), n(frota.km)], [t('Litros de diesel'), n(frota.litros)], [t('Combustível'), r(frota.comb)], [t('Manutenção'), r(frota.manut)],
+    [t('Gasto total'), r(frota.comb + frota.manut)], [t('Custo por km'), r(frota.custo)], [t('Consumo médio (km/l)'), d2(frota.kml)], [t('Preço médio do litro'), r(frota.precoL)],
+    [t('Abastecimentos'), n(frota.abs.length)], [t('Caminhões rodando'), n(nSit('rodando'))], [t('Caminhões parados'), n(nSit('parado'))], [t('Caminhões na oficina'), n(nSit('oficina'))], []];
+  if (!UI.categoria) painel.push([{ v: 'Por categoria', s: XS.grupo }], cab(['Categoria', 'Caminhões', 'Km rodados', 'Litros de diesel', 'Combustível', 'Manutenção', 'Custo por km']),
+    ...porCategoria(base).map(x => [f(nomeCat(x.cat)), n(x.cams.size), n(x.km), n(x.litros), r(x.comb), r(x.manut), r(x.custo)]), []);
+  painel.push([{ v: 'Caminhões no período', s: XS.grupo }], cab(['Caminhão', 'Categoria', 'Motorista agora', 'Situação', 'Km rodados', 'Litros de diesel', 'Combustível', 'Consumo (km/l)', 'Manutenção', 'Custo por km']),
+    ...linhas.map(x => [f(mostraPlaca(x.c.placa)), t(nomeCat(x.c.categoria)), t(nomeMot(x.c.motoristaId)), t(SIT_CAM[x.c.situacao] || ''), n(x.km), n(x.litros), r(x.comb), d2(x.kml), r(x.manut), r(x.custo)]),
+    [{ v: 'Total da frota', s: XS.intForte }, '', '', '', { v: frota.km, s: XS.intForte }, { v: frota.litros, s: XS.intForte }, { v: frota.comb, s: XS.moedaForte }, d2(frota.kml), { v: frota.manut, s: XS.moedaForte }, r(frota.custo)]);
+  const porMes = [[{ v: 'Mês a mês', s: XS.titulo }], [{ v: sub + ' · últimos 12 meses', s: XS.fraco }], [],
+    cab(['Mês', 'Km rodados', 'Litros de diesel', 'Preço médio do litro', 'Combustível', 'Manutenção', 'Gasto total', 'Consumo (km/l)', 'Custo por km']),
+    ...ev.map(m => [f(m.longo), n(m.km), n(m.litros), r(m.precoL), r(m.comb), r(m.manut), r(m.comb + m.manut), d2(m.kml), r(m.custo)])];
+  const mots = [[{ v: 'Por motorista', s: XS.titulo }], [{ v: sub + ' · ' + P.nome, s: XS.fraco }], [],
+    cab(['Motorista', 'Dias', 'Km rodados', 'Litros de diesel', 'Combustível', 'Consumo (km/l)', 'Caminhões']),
+    ...porMotorista(base).map(x => [f(x.id ? nomeMot(x.id) : 'Sem motorista'), n(x.datas.size), n(x.km), n(x.litros), r(x.comb), d2(x.kml), t(Array.from(x.cams).map(id => cam(id) ? mostraPlaca(cam(id).placa) : '').join(', '))])];
+  return montarXlsx([
+    { nome: 'Painel', linhas: painel, larguras: [24, 26, 20, 16, 14, 14, 14, 14, 14, 14] },
+    { nome: 'Por mês', cabecalho: 3, ultimaLinhaFiltro: porMes.length, linhas: porMes, larguras: [22, 12, 14, 14, 14, 14, 14, 13, 13] },
+    { nome: 'Por motorista', cabecalho: 3, ultimaLinhaFiltro: mots.length, linhas: mots, larguras: [28, 8, 12, 14, 14, 13, 30] },
+  ]);
+}
+async function baixarPainelExcel() {
+  let arq;
+  try { arq = planilhaPainel(); } catch (e) { toast('Não consegui montar a planilha.', true); return; }
+  if (await baixar('painel-frota-' + P.ini + '-a-' + P.fim + '.xlsx', arq, XLSX_TIPO)) toast('Relatório do Painel salvo.');
+}
 
 /* ====================================================================
    PDF montado aqui mesmo, sem biblioteca e sem internet: texto em Helvetica
@@ -3266,8 +3462,6 @@ function relatorioFrota(el) {
   const frota = resumo('', base);
   const linhas = linhasPorCaminhao(base);
   const ev = evolucaoMensal('', 6);
-  const comKml = linhas.filter(r => r.kml != null);
-  const comCusto = linhas.filter(r => r.custo != null);
   el.innerHTML = `
     <header class="rel-cab">
       <div><span class="rel-eyebrow">DECONTO · Relatório da frota${UI.categoria ? ' · categoria ' + esc(nomeCat(UI.categoria === SEM_CAT ? '' : UI.categoria)) : ''}</span><h2 class="rel-titulo">${esc(P.titulo)}</h2>
@@ -3288,7 +3482,7 @@ function relatorioFrota(el) {
         ${figura('gr-r-kml', 'Consumo (km/l)', 'Quanto mais, melhor. ' + (mt.kml ? textoMeta(mt.kml, fKml, 'meta') : 'Linha tracejada: média da frota.'))}
         ${figura('gr-r-custo', 'Custo por km', 'Quanto menos, melhor. Combustível + manutenção ÷ km. ' + (mt.custoKm ? textoMeta(mt.custoKm, fRkm, 'meta') : 'Linha tracejada: média da frota.'))}
         ${figura('gr-r-gasto', 'Gasto por caminhão', 'Combustível e manutenção no período.', [S_COMB, S_MANUT])}
-        ${figura('gr-r-km', 'Km rodados por caminhão', 'Soma dos lançamentos de km do dia.')}
+        ${figura('gr-r-km', 'Km rodados por caminhão', 'Pelo km do dia ou, sem ele, pelo hodômetro dos abastecimentos e manutenções.')}
         ${figura('gr-r-litros', 'Litros abastecidos por caminhão', 'Diesel colocado no período. O Arla 32 aparece ao passar o dedo ou o mouse.')}
         ${figura('gr-r-precocam', 'Preço médio do diesel por caminhão', 'Valor pago ÷ litros. Linha tracejada: média da frota.')}
       </div>
@@ -3308,7 +3502,7 @@ function relatorioFrota(el) {
     <section class="rel-sec">
       <h3>Motoristas e manutenção</h3>
       <div class="graficos">
-        ${figura('gr-r-mot', 'Km por motorista', 'Pelos lançamentos de km do dia.')}
+        ${figura('gr-r-mot', 'Km por motorista', 'Pelo km do dia ou, sem ele, pelo hodômetro dos abastecimentos.')}
         ${figura('gr-r-motlitros', 'Litros abastecidos por motorista', 'Diesel dos abastecimentos lançados com o motorista.')}
         ${figura('gr-r-motkml', 'Consumo por motorista (km/l)', 'De tanque cheio a tanque cheio, nos abastecimentos feitos pelo motorista.')}
         ${figura('gr-r-serv', 'Manutenção por serviço', 'Caminhões e semirreboques.')}
@@ -3329,24 +3523,15 @@ function relatorioFrota(el) {
         <tfoot><tr><td colspan="2">Frota${frota.manut !== soma(linhas, r => r.manut) ? ' <span class="fraco">(manutenção inclui os semirreboques)</span>' : ''}</td><td class="n">${fKm(frota.km)}</td><td class="n">${fL(frota.litros)}</td><td class="n">${fR(frota.comb)}</td><td class="n">${fR(frota.manut)}</td><td class="n">${fKml(frota.kml)}</td><td class="n">${fRkm(frota.custo)}</td><td class="nao-imprime"></td></tr></tfoot>
       </table></div>
     </section>
-    <p class="rodape-rel">DECONTO · ${esc(emitido())}. Consumo = km de um tanque cheio até o outro ÷ litros de diesel colocados (Arla 32 fora). Custo por km = combustível (com Arla) + manutenção, ÷ km rodados.</p>`;
+    <p class="rodape-rel">DECONTO · ${esc(emitido())}. Consumo = km de um tanque cheio até o outro ÷ litros de diesel colocados (Arla 32 fora). Custo por km = combustível (com Arla) + manutenção, ÷ km rodados. Km rodados = km do dia lançado ou, sem ele, a diferença entre as leituras do hodômetro; leitura estranha fica fora.</p>`;
 
-  const kmlFrota = frota.kml, custoFrota = frota.custo;
   if (!UI.categoria) {
     const cats = porCategoria(base);
     graficoBarras($('#gr-r-catgasto'), { itens: cats.map(x => ({ rot: nomeCat(x.cat), valores: [x.comb, x.manut], extra: fKm(x.km) + ' · ' + plural(x.cams.size, 'caminhão', 'caminhões') })), series: [S_COMB, S_MANUT], fmt: v => brl.format(Math.round(v)).replace(/,00$/, ''), titulo: 'Gasto por categoria', vazio: 'Nenhum gasto no período.' });
     graficoBarras($('#gr-r-catcusto'), { itens: cats.filter(x => x.custo != null).map(x => ({ rot: nomeCat(x.cat), valores: [x.custo], extra: fR(x.comb + x.manut) + ' em ' + fKm(x.km) })).sort((a, b) => b.valores[0] - a.valores[0]), series: [S_MANUT], fmt: v => fR(v), meta: mt.custoKm || null, rotMeta: mt.custoKm ? 'meta ' + fR(mt.custoKm) : '', status: mt.custoKm ? v => seloMeta(v, mt.custoKm, false) : null, titulo: 'Custo por km por categoria', vazio: 'Precisa de km lançado no período.' });
   }
-  graficoBarras($('#gr-r-kml'), {
-    itens: comKml.map(r => ({ rot: mostraPlaca(r.c.placa), longo: rotuloCam(r.c), valores: [r.kml], extra: fKm(r.tanque.km) + ' com ' + fL(r.tanque.litros) + (r.tanque.simples ? '' : ', tanque a tanque') })).sort((a, b) => b.valores[0] - a.valores[0]),
-    series: [S_KM], fmt: v => nf2.format(v) + ' km/l', meta: mt.kml || kmlFrota, rotMeta: mt.kml ? 'meta ' + nf2.format(mt.kml) : 'frota ' + nf2.format(kmlFrota || 0),
-    status: mt.kml ? v => seloMeta(v, mt.kml, true) : null, titulo: 'Consumo por caminhão', vazio: 'Precisa de km e de abastecimento de diesel no período.',
-  });
-  graficoBarras($('#gr-r-custo'), {
-    itens: comCusto.map(r => ({ rot: mostraPlaca(r.c.placa), longo: rotuloCam(r.c), valores: [r.custo], extra: fR(r.comb + r.manut) + ' em ' + fKm(r.km) })).sort((a, b) => b.valores[0] - a.valores[0]),
-    series: [S_MANUT], fmt: v => fR(v), meta: mt.custoKm || custoFrota, rotMeta: mt.custoKm ? 'meta ' + fR(mt.custoKm) : 'frota ' + fR(custoFrota || 0),
-    status: mt.custoKm ? v => seloMeta(v, mt.custoKm, false) : null, titulo: 'Custo por km por caminhão', vazio: 'Precisa de km lançado no período.',
-  });
+  graficoKmlPorCaminhao($('#gr-r-kml'), linhas, frota, mt);
+  graficoCustoPorCaminhao($('#gr-r-custo'), linhas, frota, mt);
   graficoGastoPorCaminhao($('#gr-r-gasto'), linhas);
   graficoBarras($('#gr-r-km'), {
     itens: linhas.map(r => ({ rot: mostraPlaca(r.c.placa), longo: rotuloCam(r.c), valores: [r.km], extra: plural(r.datas, 'dia rodado', 'dias rodados') })).sort((a, b) => b.valores[0] - a.valores[0]),
@@ -3360,7 +3545,7 @@ function relatorioFrota(el) {
     itens: linhas.filter(r => r.precoL).map(r => ({ rot: mostraPlaca(r.c.placa), longo: rotuloCam(r.c), valores: [r.precoL], extra: fL(r.litros) + ' por ' + fR(r.gastoDiesel) })).sort((a, b) => b.valores[0] - a.valores[0]),
     series: [S_COMB], fmt: v => fR(v) + '/L', meta: frota.precoL, rotMeta: 'frota ' + fR(frota.precoL || 0), titulo: 'Preço médio do diesel por caminhão', vazio: 'Nenhum abastecimento de diesel no período.',
   });
-  graficoKmPorDia($('#gr-r-dia'), base.dias, null, null);
+  graficoKmPorDia($('#gr-r-dia'), kmDosDias(base.dias, camNaCat));
   graficosMensais(ev, mt);
   const pm = porMotorista(base).filter(x => x.id);
   graficoBarras($('#gr-r-motlitros'), { itens: pm.filter(x => x.litros).map(x => ({ rot: nomeMot(x.id), valores: [x.litros], extra: fR(x.comb) })).sort((a, b) => b.valores[0] - a.valores[0]), series: [S_DIESEL], fmt: fL, titulo: 'Litros abastecidos por motorista', vazio: 'Nenhum abastecimento lançado com motorista no período.' });
@@ -3451,7 +3636,7 @@ function relatorioCaminhao(el, c) {
   const comp = (v, vf, fmt) => [{ rot: mostraPlaca(c.placa), valores: [v || 0], longo: rotuloCam(c) }, { rot: 'Média da frota', valores: [vf || 0] }];
   graficoBarras($('#gr-c-kml'), { itens: comp(r.kml, frota.kml), series: [S_KM], fmt: v => nf2.format(v) + ' km/l', meta: mt.kml || null, rotMeta: mt.kml ? 'meta ' + nf2.format(mt.kml) : '', status: mt.kml ? v => seloMeta(v, mt.kml, true) : null, titulo: 'Consumo', vazio: 'Precisa de km e de abastecimento de diesel no período.' });
   graficoBarras($('#gr-c-custo'), { itens: comp(r.custo, frota.custo), series: [S_MANUT], fmt: v => fR(v), meta: mt.custoKm || null, rotMeta: mt.custoKm ? 'meta ' + fR(mt.custoKm) : '', status: mt.custoKm ? v => seloMeta(v, mt.custoKm, false) : null, titulo: 'Custo por km', vazio: 'Precisa de km lançado no período.' });
-  graficoKmPorDia($('#gr-c-dia'), r.dias, null, null);
+  graficoKmPorDia($('#gr-c-dia'), kmDosDias(r.dias, id => id === c.id));
   graficosMensais(ev, mt);
   graficoBarras($('#gr-c-mot'), { itens: porMotorista(base, c.id).filter(x => x.id).map(x => ({ rot: nomeMot(x.id), valores: [x.km], extra: plural(x.datas.size, 'dia', 'dias') })), series: [S_KM], fmt: fKm, titulo: 'Quem dirigiu', vazio: 'Nenhum km lançado no período.' });
   graficoServicos($('#gr-c-serv'), r.mans);
@@ -3523,10 +3708,10 @@ function restaurarTema() {
   if (temaAntes) document.documentElement.setAttribute('data-theme', temaAntes); else document.documentElement.removeAttribute('data-theme');
   temaAntes = null;
 }
-function imprimirRelatorio() {
+function imprimirRelatorio(soPainel) {
   temaAntes = document.documentElement.getAttribute('data-theme') || '';
   document.documentElement.setAttribute('data-theme', 'light');
-  document.body.classList.add('imprimir-rel');
+  if (!soPainel) document.body.classList.add('imprimir-rel'); // o Painel já imprime só ele pelo @media print
   render();
   setTimeout(() => {
     try { window.print(); } catch (e) { /* sem impressão aqui */ }
@@ -4468,6 +4653,8 @@ function ligarEventos() {
         window.scrollTo(0, 0);
         break;
       case 'imprimir': imprimirRelatorio(); break;
+      case 'painel-pdf': imprimirRelatorio(true); break;
+      case 'painel-excel': baixarPainelExcel(); break;
       case 'docs-excel': baixarDocumentosExcel(); break;
       case 'tudo-excel': baixarTudoExcel(); break;
       case 'preencher-empresas': preencherEmpresas(); break;
