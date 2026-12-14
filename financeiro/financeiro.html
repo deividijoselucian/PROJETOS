@@ -140,6 +140,37 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 .cob-grupo { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--sombra); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cob-grupo h3 { margin: 0; }
 .cob-hist { margin: 0; padding-left: 18px; color: var(--muted); font-size: 0.88rem; overflow-wrap: anywhere; }
+/* aba Máquinas: como as outras, mostra só a sua seção; o gráfico é o SVG dos Relatórios, sem biblioteca */
+#tudo[data-aba="maquinas"] > :not(:first-child):not(.abas):not(#aba-maquinas), #tudo:not([data-aba="maquinas"]) > #aba-maquinas { display: none !important; }
+.graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; }
+.legenda { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.86rem; color: var(--muted); }
+.legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.legenda i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.grafico-box { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 10px 6px; min-height: 90px; }
+.grafico-box svg { display: block; width: 100%; height: auto; overflow: visible; }
+.grafico-box text { fill: var(--muted); font: 500 11px var(--body); font-variant-numeric: tabular-nums; }
+.grafico-box .grade { stroke: var(--line); stroke-width: 1; }
+.grafico-box .base { stroke: var(--muted); stroke-width: 1; }
+.grafico-box .col:hover .marca, .grafico-box .col.ativa .marca { opacity: 0.8; }
+.grafico-box .alvo { fill: transparent; }
+.filtros label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.92rem; min-height: 40px; cursor: pointer; }
+.filtros input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); }
+.so-impressao { display: none; }
+#aba-maquinas .tabela td { white-space: nowrap; } /* na tela a tabela rola para o lado; na impressão quebra a linha para caber na folha */
+#aba-maquinas .tabela td .fraco { white-space: normal; min-width: 160px; }
+/* "Baixar PDF" da aba Máquinas: a impressão do navegador (Salvar como PDF) mostra só o relatório filtrado */
+@media print {
+  body:has(#tudo[data-aba="maquinas"]) .barra, #tudo[data-aba="maquinas"] > :not(#aba-maquinas), #aba-maquinas form, #aba-maquinas .filtros, #aba-maquinas .nao-imprime,
+  #aba-maquinas .acoes, .toast, .dica-graf { display: none !important; }
+  #aba-maquinas .so-impressao { display: block; }
+  body { background: #FFFFFF; }
+  .wrap { padding: 0; max-width: none; }
+  #aba-maquinas .tabela-box { overflow: visible; }
+  #aba-maquinas .tabela td { white-space: normal; }
+  #aba-maquinas .lnk { color: inherit; text-decoration: none; padding: 0; min-height: 0; }
+  .kpi, .grafico-box, .tabela tr { break-inside: avoid; }
+}
+.dica-graf { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 0.84rem; line-height: 1.4; padding: 6px 10px; border-radius: 7px; white-space: nowrap; transform: translate(-50%, calc(-100% - 10px)); font-variant-numeric: tabular-nums; z-index: 3; }
 </style>
 
 <header class="barra">
@@ -166,7 +197,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 
   <div id="tudo" class="bloco" style="gap:20px" hidden>
   <div class="bloco" style="gap:4px"><h1 class="h1">Financeiro</h1><p class="hint">Contas lançadas aqui e as que entram sozinhas: operações do Controle e dias do DECONTO a receber, manutenções, abastecimentos no posto e compras do Estoque (já pagas na data).</p></div>
-  <nav class="abas" aria-label="Seções"><a href="#contas" data-aba="contas">Contas</a><a href="#despesas" data-aba="despesas">Despesas <span class="cont" id="cont-despesas" hidden></span></a><a href="#recorrentes" data-aba="recorrentes">Recorrentes</a><a href="#cobranca" data-aba="cobranca">Cobrança <span class="cont" id="cob-cont" title="Promessas de pagamento vencidas" hidden></span></a></nav>
+  <nav class="abas" aria-label="Seções"><a href="#contas" data-aba="contas">Contas</a><a href="#despesas" data-aba="despesas">Despesas <span class="cont" id="cont-despesas" hidden></span></a><a href="#recorrentes" data-aba="recorrentes">Recorrentes</a><a href="#cobranca" data-aba="cobranca">Cobrança <span class="cont" id="cob-cont" title="Promessas de pagamento vencidas" hidden></span></a><a href="#maquinas" data-aba="maquinas">Máquinas</a></nav>
 
   <section class="bloco" id="bloco-avisos" hidden>
     <h2 class="h2">Contas vencendo</h2>
@@ -296,11 +327,88 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
     </form>
     <div class="grupos" id="cob-lista"></div>
   </section>
+
+  <section class="bloco" id="aba-maquinas" style="gap:20px">
+    <div class="so-impressao"><h1 class="h1" id="mq-imp-titulo"></h1><p class="hint" id="mq-imp-ref"></p></div>
+    <div class="bloco-cab nao-imprime">
+      <div><h2 class="h2">Máquinas por hora</h2><p class="hint">Retroescavadeira e caçambas: cada serviço com as horas, o deslocamento, o desconto e o que já foi pago, sempre separado por máquina. Os dias de atraso contam da data do serviço até o pagamento (ou até hoje).</p></div>
+      <div class="filtros">
+        <select id="mq-ano" aria-label="Ano"></select>
+        <select id="mq-filtro" aria-label="Máquina"></select>
+        <button class="btn ghost small" type="button" data-acao="mq-excel">Baixar Excel</button>
+        <button class="btn ghost small" type="button" data-acao="mq-pdf" title="Abre a impressão só com o relatório filtrado: escolha Salvar como PDF">Baixar PDF</button>
+      </div>
+    </div>
+    <form class="ficha baixa" id="mq-f-receber" novalidate hidden>
+      <h2 class="h2" id="mq-rec-titulo">Receber</h2>
+      <div class="campos">
+        <div class="campo"><label for="mq-rec-data">Recebido em</label><input type="date" id="mq-rec-data"></div>
+        <div class="campo"><label for="mq-rec-valor">Valor recebido (R$)</label><input id="mq-rec-valor" inputmode="decimal" autocomplete="off"><span class="dica">Soma no pagamento do serviço.</span></div>
+      </div>
+      <div class="acoes-linha"><button class="btn" type="submit">Salvar</button><button class="btn ghost" type="button" data-acao="mq-fechar-receber">Fechar</button><span class="f-msg" role="status"></span></div>
+    </form>
+    <div class="bloco">
+      <div><h3 class="h2" id="mq-geral-titulo">Geral</h3><p class="hint">% de inadimplência = saldo a receber ÷ (faturamento − descontos). Prazo médio de atraso = a média das médias de cada mês, como na planilha. Toque no mês para ver os serviços dele.</p></div>
+      <div class="kpis" id="mq-kpis"></div>
+      <div class="tabela-box"><table class="tabela" id="mq-t-meses"></table></div>
+    </div>
+    <div class="bloco">
+      <div><h3 class="h2">Por máquina</h3><p class="hint">O ano todo, todas as máquinas.</p></div>
+      <div class="tabela-box"><table class="tabela" id="mq-t-por-maq"></table></div>
+    </div>
+    <div class="bloco">
+      <div><h3 class="h2">Em aberto</h3><p class="hint" id="mq-aberto-resumo"></p></div>
+      <div class="tabela-box"><table class="tabela" id="mq-t-aberto"></table></div>
+    </div>
+    <div class="bloco">
+      <h3 class="h2">Gráficos</h3>
+      <div class="graficos">
+        <div class="bloco"><p class="hint">Faturamento e recebido de cada mês. Toque numa coluna para ver os valores.</p><div class="legenda"><span><i style="background:var(--accent)"></i>Faturamento</span><span><i style="background:var(--ok)"></i>Recebido</span></div><div class="grafico-box" id="mq-g-meses"></div></div>
+        <div class="bloco"><p class="hint">Faturamento e saldo a receber de cada máquina, no ano.</p><div class="legenda"><span><i style="background:var(--accent)"></i>Faturamento</span><span><i style="background:var(--bad)"></i>Saldo a receber</span></div><div class="grafico-box" id="mq-g-maq"></div></div>
+      </div>
+    </div>
+    <div class="bloco">
+      <div class="bloco-cab"><div><h3 class="h2" id="mq-mes-titulo">Serviços do mês</h3></div><div class="filtros"><input type="month" id="mq-mes" aria-label="Mês dos serviços"><label><input type="checkbox" id="mq-ano-todo"> O ano todo</label></div></div>
+      <div class="tabela-box"><table class="tabela" id="mq-t-servicos"></table></div>
+    </div>
+    <form class="ficha" id="mq-f-servico" novalidate>
+      <div class="bloco-cab"><h2 class="h2" id="mq-sv-titulo">Lançar serviço</h2><button class="btn ghost small" type="button" data-acao="mq-cancelar" hidden>Cancelar a correção</button></div>
+      <div class="campos">
+        <div class="campo"><label for="mq-data">Data</label><input type="date" id="mq-data"></div>
+        <div class="campo"><label for="mq-cliente">Cliente</label><input id="mq-cliente" autocomplete="off" list="mq-clientes"></div>
+        <div class="campo"><label for="mq-maquina">Máquina</label><select id="mq-maquina"></select></div>
+        <div class="campo"><label for="mq-horas">Horas</label><input id="mq-horas" inputmode="decimal" autocomplete="off" placeholder="Ex.: 4,5"></div>
+        <div class="campo"><label for="mq-valor-hora">Valor hora (R$)</label><input id="mq-valor-hora" inputmode="decimal" autocomplete="off"><span class="dica">Vem o último usado nessa máquina.</span></div>
+        <div class="campo"><label for="mq-desloc">Deslocamento (R$)</label><input id="mq-desloc" inputmode="decimal" autocomplete="off"></div>
+        <div class="campo"><label for="mq-desconto">Desconto (R$)</label><input id="mq-desconto" inputmode="decimal" autocomplete="off"></div>
+        <div class="campo"><label for="mq-pagamento">Pagamento (R$)</label><input id="mq-pagamento" inputmode="decimal" autocomplete="off"><span class="dica">O que o cliente já pagou.</span></div>
+        <div class="campo"><label for="mq-data-pag">Data do pagamento</label><input type="date" id="mq-data-pag"></div>
+        <div class="campo largo"><label for="mq-obs">Observação</label><input id="mq-obs" autocomplete="off"></div>
+      </div>
+      <p class="hint" id="mq-calc" aria-live="polite"></p>
+      <div class="acoes-linha"><button class="btn" type="submit">Salvar</button><span class="f-msg" role="status"></span></div>
+    </form>
+    <div class="bloco nao-imprime">
+      <div><h3 class="h2">Máquinas</h3><p class="hint">Máquina com serviço lançado não se apaga.</p></div>
+      <div class="tabela-box"><table class="tabela" id="mq-t-maquinas"></table></div>
+      <form class="ficha" id="mq-f-maquina" novalidate>
+        <div class="bloco-cab"><h2 class="h2" id="mq-maq-titulo">Nova máquina</h2><button class="btn ghost small" type="button" data-acao="mq-maq-cancelar" hidden>Cancelar a correção</button></div>
+        <div class="campos">
+          <div class="campo"><label for="mq-maq-nome">Nome</label><input id="mq-maq-nome" autocomplete="off" placeholder="Ex.: Caçamba 03"></div>
+          <div class="campo"><label for="mq-maq-tipo">Tipo</label><select id="mq-maq-tipo"><option>Retroescavadeira</option><option>Caçamba</option><option>Outro</option></select></div>
+          <div class="campo"><label for="mq-maq-placa">Placa ou nº</label><input id="mq-maq-placa" autocomplete="off"></div>
+          <div class="campo"><label for="mq-maq-obs">Observação</label><input id="mq-maq-obs" autocomplete="off"></div>
+        </div>
+        <div class="acoes-linha"><button class="btn" type="submit">Salvar</button><span class="f-msg" role="status"></span></div>
+      </form>
+    </div>
+  </section>
   </div>
 </main>
 <datalist id="lista-empresas"></datalist>
 <datalist id="lista-categorias"></datalist>
 <datalist id="lista-pessoas"></datalist>
+<datalist id="mq-clientes"></datalist>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script>
@@ -400,6 +508,8 @@ async function lerContas() {
   S.recorrentes = (d.recorrentes || []).filter(x => x && typeof x.id === 'string');
   S.despesas = (d.despesas || []).filter(x => x && typeof x.data === 'string');
   S.cobContatos = d.contatos || []; S.cobRegistros = d.cobrancas || []; // aba Cobrança
+  S.maquinas = (d.maquinas || []).filter(x => x && typeof x.id === 'string').map(x => Object.assign(x, { nome: String(x.nome || '(sem nome)'), placa: String(x.placa || '') }));
+  S.servicos = (d.servicos || []).filter(x => x && typeof x.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.data)); // aba Máquinas
   S.hoje = d.hoje;
   S.porId = new Map(S.contas.map(c => [c.id, c]));
   if (!UI.mes) { UI.mes = d.fluxo.mes; $('#f-mes').value = UI.mes; }
@@ -551,6 +661,7 @@ function render() {
   renderRecor();
   renderDespesas();
   renderCobranca();
+  renderMaq();
 }
 
 /* ---------- conta lançada ---------- */
@@ -718,7 +829,7 @@ function zipar(arquivos) {
   return new Blob([...partes, ...central, new Uint8Array(fim.buffer)], { type: XLSX_TIPO });
 }
 /* estilos da planilha (índices de cellXfs) */
-const XS = { cab: 1, data: 2, moeda: 3, txt: 4, forte: 5, vencido: 6, breve: 7, ok: 8, neutro: 9, titulo: 10, fraco: 11, inteiro: 12, grupo: 13, moedaForte: 14, cinza: 15, dataCinza: 16, moedaCinza: 17, intForte: 18, cabSeg: 19, grupoDoc: 20, grupoSeg: 21 };
+const XS = { cab: 1, data: 2, moeda: 3, txt: 4, forte: 5, vencido: 6, breve: 7, ok: 8, neutro: 9, titulo: 10, fraco: 11, inteiro: 12, grupo: 13, moedaForte: 14, cinza: 15, dataCinza: 16, moedaCinza: 17, intForte: 18, cabSeg: 19, grupoDoc: 20, grupoSeg: 21, pct: 22 };
 const ESTILOS_XLSX = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="&quot;R$&quot; #,##0.00"/></numFmts>
@@ -746,7 +857,7 @@ const ESTILOS_XLSX = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 </fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFD3D9E3"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="22">
+<cellXfs count="23">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top"/></xf>
@@ -769,6 +880,7 @@ const ESTILOS_XLSX = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="0" fontId="1" fillId="8" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="2" fillId="6" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
 <xf numFmtId="0" fontId="2" fillId="7" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
+<xf numFmtId="10" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
@@ -1304,6 +1416,461 @@ document.addEventListener('click', e => {
 $('#cob-f-contato').addEventListener('submit', e => { e.preventDefault(); cobSalvarContato(e.target); });
 $('#cob-f-registro').addEventListener('submit', e => { e.preventDefault(); cobSalvarRegistro(e.target); });
 
+/* ---------- máquinas alugadas por hora (aba Máquinas) ----------
+   Coleções maquinas e servicos, lidas junto com as contas (api/contas). As contas são as da planilha
+   "Controle financeiro retroescavadeira", para os números baterem com ela. Sempre separado por máquina;
+   o filtro também junta por tipo (só as caçambas, só a retroescavadeira). */
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const MQ_TIPOS = ['Caçamba', 'Retroescavadeira', 'Outro']; // a ordem dos tipos no filtro
+const nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+S.maquinas = [];
+S.servicos = [];
+Object.assign(UI, { mqAno: '', mqMes: '', mqAnoTodo: false, mqConfirmar: '', mqMaqConfirmar: '', mqReceber: '' });
+const num0 = v => Number(v) || 0;
+const maiuscula = s => s.charAt(0).toUpperCase() + s.slice(1);
+const mqRot = m => m.nome + (m.placa ? ' · ' + m.placa : '');
+const mqMaq = id => S.maquinas.find(m => m.id === id);
+const mqNome = id => { const m = mqMaq(id); return m ? mqRot(m) : '(máquina apagada)'; };
+const mqTipo = m => m.tipo || 'Outro';
+function mqTipoNome(tipo) {
+  const n = S.maquinas.filter(m => mqTipo(m) === tipo).length;
+  return [{ Caçamba: n === 1 ? 'só a caçamba' : 'só as caçambas', Retroescavadeira: n === 1 ? 'só a retroescavadeira' : 'só as retroescavadeiras' }[tipo] || 'só ' + tipo, n];
+}
+// filtro: '' = todas; 'tipo:<tipo>' = as máquinas desse tipo; senão o id de uma máquina
+const mqFiltroNome = f => (!f ? 'todas as máquinas' : f.startsWith('tipo:') ? mqTipoNome(f.slice(5))[0] : mqNome(f));
+const mqNoFiltro = (x, f) => { if (!f) return true; if (!f.startsWith('tipo:')) return x.s.maquinaId === f; const m = mqMaq(x.s.maquinaId); return !!m && mqTipo(m) === f.slice(5); };
+const mqPct = v => (v == null ? '—' : nf1.format(v * 100) + '%');
+const mqDias = n => (n == null ? '—' : nf1.format(n) + (n === 1 ? ' dia' : ' dias'));
+const mqPill = st => `<span class="pill ${{ Pago: 'ok', Atrasado: 'bad' }[st] || 'warn'}">${esc(st)}</span>`;
+const mqPorData = (a, b) => a.s.data.localeCompare(b.s.data) || String(a.s.cliente).localeCompare(String(b.s.cliente), 'pt-BR');
+// as contas da planilha: total, falta receber, dias de atraso (até o pagamento, ou até hoje) e status
+function mqConta(s) {
+  const total = r2(num0(s.horas) * num0(s.valorHora) + num0(s.deslocamento));
+  const falta = Math.max(0, r2(total - num0(s.desconto) - num0(s.pagamento)));
+  const dias = Math.max(0, cobDias(s.data, s.dataPagamento || hojeISO()));
+  return { s, total, falta, dias, status: falta === 0 ? 'Pago' : dias > 0 ? 'Atrasado' : 'Em aberto' };
+}
+function mqResumo(l) {
+  const soma = f => r2(l.reduce((t, x) => t + f(x), 0));
+  const r = { n: l.length, horas: soma(x => num0(x.s.horas)), desloc: soma(x => num0(x.s.deslocamento)), fat: soma(x => x.total), desc: soma(x => num0(x.s.desconto)), rec: soma(x => num0(x.s.pagamento)), saldo: soma(x => x.falta) };
+  const base = r2(r.fat - r.desc);
+  r.pctRec = base > 0 ? r.rec / base : null;
+  r.pctInad = base > 0 ? r.saldo / base : null;
+  r.media = l.length ? l.reduce((t, x) => t + x.dias, 0) / l.length : null;
+  r.max = l.length ? Math.max(...l.map(x => x.dias)) : null;
+  return r;
+}
+// tudo o que a aba, a planilha e o PDF mostram, com os filtros de ano e máquina
+function mqMontar() {
+  const ano = UI.mqAno || hojeISO().slice(0, 4), filtro = $('#mq-filtro').value, mes = UI.mqMes || hojeISO().slice(0, 7);
+  const todos = S.servicos.map(mqConta), doAno = todos.filter(x => x.s.data.startsWith(ano + '-'));
+  const sel = doAno.filter(x => mqNoFiltro(x, filtro));
+  const meses = MESES.map((nome, i) => { const m = ano + '-' + String(i + 1).padStart(2, '0'), l = sel.filter(x => x.s.data.startsWith(m)).sort(mqPorData); return { m, nome, l, r: mqResumo(l) }; });
+  const tot = mqResumo(sel), comServ = meses.filter(x => x.r.n);
+  tot.prazo = comServ.length ? comServ.reduce((t, x) => t + x.r.media, 0) / comServ.length : null; // a média das médias de cada mês, como na planilha
+  const ids = [...S.maquinas.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(m => m.id), ...unicos(doAno.map(x => x.s.maquinaId)).filter(id => !mqMaq(id))];
+  const porMaq = ids.map(id => ({ id, r: mqResumo(doAno.filter(x => x.s.maquinaId === id)) }));
+  const abertos = sel.filter(x => x.falta > 0).sort(mqPorData);
+  const outros = r2(todos.filter(x => x.falta > 0 && !x.s.data.startsWith(ano + '-') && mqNoFiltro(x, filtro)).reduce((t, x) => t + x.falta, 0));
+  const lista = (UI.mqAnoTodo ? sel : todos.filter(x => x.s.data.startsWith(mes + '-') && mqNoFiltro(x, filtro))).sort(mqPorData);
+  return { ano, filtro, nomeFiltro: mqFiltroNome(filtro), mes, todos, sel, meses, tot, porMaq, totMaq: mqResumo(doAno), abertos, totAberto: mqResumo(abertos), outros, lista };
+}
+const mqCels = r => [r.n, nf.format(r.horas), fR(r.desloc), fR(r.fat), fR(r.desc), fR(r.rec), fR(r.saldo), mqPct(r.pctRec)];
+const mqTds = l => l.map(v => `<td class="n">${esc(v)}</td>`).join('');
+const mqVazias = n => '<td class="n">0</td>' + '<td class="n fraco">—</td>'.repeat(n - 1);
+function renderMaq() {
+  if (!UI.mqAno && S.hoje) { UI.mqAno = S.hoje.slice(0, 4); UI.mqMes = S.hoje.slice(0, 7); }
+  const anos = unicos([...S.servicos.map(s => s.data.slice(0, 4)), UI.mqAno || hojeISO().slice(0, 4)]).reverse();
+  trocarOpcoes($('#mq-ano'), anos.map(a => `<option value="${a}">${a}</option>`).join(''));
+  const maqs = S.maquinas.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')), opc = maqs.map(m => `<option value="${esc(m.id)}">${esc(mqRot(m))}</option>`).join('');
+  const ordem = t => MQ_TIPOS.indexOf(t) + 1 || 99, tipos = unicos(S.maquinas.map(mqTipo)).sort((a, b) => ordem(a) - ordem(b));
+  const opTipos = tipos.map(t => { const [nome, n] = mqTipoNome(t); return `<option value="tipo:${esc(t)}">${esc(maiuscula(nome))} (${n})</option>`; }).join('');
+  trocarOpcoes($('#mq-filtro'), '<option value="">Todas as máquinas</option>' + opTipos + (opc ? `<optgroup label="Uma máquina">${opc}</optgroup>` : ''));
+  trocarOpcoes($('#mq-maquina'), '<option value="">Escolha a máquina</option>' + opc);
+  $('#mq-clientes').innerHTML = unicos(S.servicos.map(s => s.cliente)).slice(0, 300).map(c => `<option value="${esc(c)}">`).join('');
+  const M = mqMontar(), t = M.tot;
+
+  // título da impressão (Baixar PDF)
+  $('#mq-imp-titulo').textContent = `Controle financeiro das máquinas — ${maiuscula(M.nomeFiltro)} — ${M.ano}`;
+  $('#mq-imp-ref').textContent = 'Data de referência: ' + fmtData(hojeISO());
+
+  // geral: os cartões e a tabela de cada mês
+  $('#mq-geral-titulo').textContent = `Geral de ${M.ano} · ${M.nomeFiltro}`;
+  $('#mq-kpis').innerHTML = [['horas', 'Total de horas', nf.format(t.horas), ''], ['fat', 'Faturamento', fR(t.fat), ''], ['rec', 'Recebido', fR(t.rec), 'ok'], ['saldo', 'Saldo a receber', fR(t.saldo), t.saldo > 0 ? 'bad' : ''],
+    ['inad', '% inadimplência', mqPct(t.pctInad), ''], ['prazo', 'Prazo médio de atraso', mqDias(t.prazo), '']].map(([k, rot, v, cls]) => `<div class="kpi ${cls}" data-k="${k}"><span>${esc(rot)}</span><strong>${esc(v)}</strong></div>`).join('');
+  const cabMes = '<thead><tr><th>Mês</th><th class="n">Serviços</th><th class="n">Horas</th><th class="n">Deslocamento</th><th class="n">Faturamento</th><th class="n">Descontos</th><th class="n">Recebido</th><th class="n">Saldo</th><th class="n">% recebido</th><th class="n">Média dias atraso</th><th class="n">Máx dias atraso</th></tr></thead>';
+  $('#mq-t-meses').innerHTML = cabMes + '<tbody>' + M.meses.map(x => `<tr data-mes="${x.m}"><td><button class="lnk" type="button" data-acao="mq-ver-mes" data-mes="${x.m}">${esc(x.nome)}</button></td>`
+    + (x.r.n ? mqTds([...mqCels(x.r), nf1.format(x.r.media), x.r.max]) : mqVazias(10)) + '</tr>').join('') + '</tbody>'
+    + `<tfoot><tr><td>Total</td>${t.n ? mqTds([...mqCels(t), nf1.format(t.prazo), Math.max(...M.meses.filter(x => x.r.n).map(x => x.r.max))]) : mqVazias(10)}</tr></tfoot>`;
+
+  // por máquina: o ano todo, sem o filtro de máquina
+  const cabMaq = '<thead><tr><th>Máquina</th><th class="n">Serviços</th><th class="n">Horas</th><th class="n">Deslocamento</th><th class="n">Faturamento</th><th class="n">Descontos</th><th class="n">Recebido</th><th class="n">Saldo</th><th class="n">% recebido</th></tr></thead>';
+  $('#mq-t-por-maq').innerHTML = cabMaq + '<tbody>' + (M.porMaq.length ? M.porMaq.map(x => `<tr data-maq="${esc(x.id)}"><td class="forte">${esc(mqNome(x.id))}</td>${x.r.n ? mqTds(mqCels(x.r)) : mqVazias(8)}</tr>`).join('')
+    : '<tr><td colspan="9" class="vazio-txt">Nenhuma máquina cadastrada. Cadastre lá embaixo, em Máquinas.</td></tr>') + '</tbody>'
+    + (M.totMaq.n ? `<tfoot><tr><td>Total</td>${mqTds(mqCels(M.totMaq))}</tr></tfoot>` : '');
+
+  // em aberto: o que falta receber, pela data
+  const ta = M.totAberto;
+  $('#mq-aberto-resumo').textContent = (ta.n ? `${plural(ta.n, 'serviço', 'serviços')} · ${fR(ta.saldo)} a receber em ${M.ano}, ${M.nomeFiltro}.` : `Nada a receber em ${M.ano}, ${M.nomeFiltro}.`)
+    + (M.outros ? ` Também há ${fR(M.outros)} em aberto de outros anos: escolha o ano para ver.` : '');
+  const cabAb = '<thead><tr><th>Mês</th><th>Data</th><th>Cliente</th><th>Máquina</th><th class="n">Horas</th><th class="n">Valor total</th><th class="n">Saldo</th><th class="n">Dias de atraso</th><th>Situação</th><th class="n acoes"></th></tr></thead>';
+  $('#mq-t-aberto').innerHTML = cabAb + '<tbody>' + (M.abertos.length ? M.abertos.map(x => `<tr data-sv="${esc(x.s.id)}"><td>${esc(MESES[+x.s.data.slice(5, 7) - 1])}</td><td class="d">${esc(fmtData(x.s.data))}</td><td class="forte">${esc(x.s.cliente)}</td><td>${esc(mqNome(x.s.maquinaId))}</td>
+      <td class="n">${esc(nf.format(num0(x.s.horas)))}</td><td class="n">${esc(fR(x.total))}</td><td class="n forte">${esc(fR(x.falta))}</td><td class="n">${x.dias}</td><td>${mqPill(x.status)}</td>
+      <td class="acoes"><button class="lnk" type="button" data-acao="mq-receber" data-sv="${esc(x.s.id)}">Receber</button></td></tr>`).join('')
+    : '<tr><td colspan="10" class="vazio-txt">Nenhum serviço em aberto.</td></tr>') + '</tbody>'
+    + (ta.n ? `<tfoot><tr><td colspan="4">Total</td><td class="n">${esc(nf.format(ta.horas))}</td><td class="n">${esc(fR(ta.fat))}</td><td class="n">${esc(fR(ta.saldo))}</td><td colspan="3"></td></tr></tfoot>` : '');
+
+  // gráficos
+  mqGrafico($('#mq-g-meses'), { titulo: `Faturamento e recebido de cada mês de ${M.ano}, ${M.nomeFiltro}`, vazio: 'Nenhum serviço neste ano.', series: [['Faturamento', 'var(--accent)'], ['Recebido', 'var(--ok)']],
+    baldes: M.meses.map(x => ({ curto: x.nome.slice(0, 3), longo: x.nome + ' de ' + M.ano, valores: [x.r.fat, x.r.rec] })) });
+  mqGrafico($('#mq-g-maq'), { titulo: `Faturamento e saldo a receber de cada máquina em ${M.ano}`, vazio: 'Nenhum serviço neste ano.', series: [['Faturamento', 'var(--accent)'], ['Saldo a receber', 'var(--bad)']],
+    baldes: M.porMaq.map(x => { const nome = (mqMaq(x.id) || { nome: '(apagada)' }).nome; return { curto: nome.length > 16 ? nome.slice(0, 15) + '…' : nome, longo: mqNome(x.id), valores: [x.r.fat, x.r.saldo] }; }) });
+
+  // serviços do mês escolhido (ou do ano todo)
+  if ($('#mq-mes').value !== M.mes) $('#mq-mes').value = M.mes;
+  $('#mq-mes').disabled = UI.mqAnoTodo;
+  $('#mq-ano-todo').checked = UI.mqAnoTodo;
+  $('#mq-mes-titulo').textContent = (UI.mqAnoTodo ? `Serviços de ${M.ano} (todos os meses)` : 'Serviços de ' + nomeMes(M.mes)) + (M.filtro ? ' · ' + M.nomeFiltro : '');
+  const tm = mqResumo(M.lista);
+  const cabSv = '<thead><tr><th>Data</th><th>Cliente</th><th>Máquina</th><th class="n">Horas</th><th class="n">Valor hora</th><th class="n">Deslocamento</th><th class="n">Total</th><th class="n">Desconto</th><th class="n">Pagamento</th><th>Data pagto</th><th class="n">Falta receber</th><th class="n">Dias de atraso</th><th>Status</th><th class="n acoes"></th></tr></thead>';
+  $('#mq-t-servicos').innerHTML = cabSv + '<tbody>' + (M.lista.length ? M.lista.map(x => {
+    const s = x.s, b = (acao, txt, perigo) => `<button class="lnk${perigo ? ' perigo' : ''}" type="button" data-acao="${acao}" data-sv="${esc(s.id)}">${txt}</button>`;
+    const acoes = UI.mqConfirmar === s.id ? b('mq-apagar-sim', 'Apagar mesmo', true) + b('mq-apagar-nao', 'Não') : b('mq-editar', 'Editar') + (x.falta > 0 ? b('mq-receber', 'Receber') : '') + b('mq-apagar', 'Apagar', true);
+    return `<tr data-sv="${esc(s.id)}"><td class="d">${esc(fmtData(s.data))}</td><td><span class="forte">${esc(s.cliente)}</span>${s.obs ? `<div class="fraco">${esc(s.obs)}</div>` : ''}</td><td>${esc(mqNome(s.maquinaId))}</td>
+      <td class="n">${esc(nf.format(num0(s.horas)))}</td><td class="n">${esc(fR(num0(s.valorHora)))}</td><td class="n">${esc(fR(num0(s.deslocamento)))}</td><td class="n forte">${esc(fR(x.total))}</td><td class="n">${esc(fR(num0(s.desconto)))}</td>
+      <td class="n">${esc(fR(num0(s.pagamento)))}</td><td class="d">${esc(fmtData(s.dataPagamento))}</td><td class="n forte">${esc(fR(x.falta))}</td><td class="n">${x.dias}</td><td>${mqPill(x.status)}</td><td class="acoes">${acoes}</td></tr>`;
+  }).join('') : `<tr><td colspan="14" class="vazio-txt">Nenhum serviço ${UI.mqAnoTodo ? 'neste ano' : 'neste mês'}.</td></tr>`) + '</tbody>'
+    + (M.lista.length ? `<tfoot><tr><td colspan="3">Total</td><td class="n">${esc(nf.format(tm.horas))}</td><td></td><td class="n">${esc(fR(tm.desloc))}</td><td class="n">${esc(fR(tm.fat))}</td><td class="n">${esc(fR(tm.desc))}</td><td class="n">${esc(fR(tm.rec))}</td><td></td><td class="n">${esc(fR(tm.saldo))}</td><td colspan="3"></td></tr></tfoot>` : '');
+
+  // cadastro das máquinas
+  const usos = id => S.servicos.filter(s => s.maquinaId === id).length;
+  $('#mq-t-maquinas').innerHTML = '<thead><tr><th>Máquina</th><th>Tipo</th><th>Placa ou nº</th><th class="n">Serviços</th><th>Observação</th><th class="n"></th></tr></thead><tbody>' + (maqs.length ? maqs.map(m => {
+    const b = (acao, txt, perigo) => `<button class="lnk${perigo ? ' perigo' : ''}" type="button" data-acao="${acao}" data-maq="${esc(m.id)}">${txt}</button>`;
+    const acoes = UI.mqMaqConfirmar === m.id ? b('mq-maq-apagar-sim', 'Apagar mesmo', true) + b('mq-maq-apagar-nao', 'Não') : b('mq-maq-editar', 'Editar') + b('mq-maq-apagar', 'Apagar', true);
+    return `<tr data-maq="${esc(m.id)}"><td class="forte">${esc(m.nome)}</td><td>${esc(mqTipo(m))}</td><td>${esc(m.placa)}</td><td class="n">${usos(m.id)}</td><td>${esc(m.obs)}</td><td class="acoes">${acoes}</td></tr>`;
+  }).join('') : '<tr><td colspan="6" class="vazio-txt">Nenhuma máquina cadastrada. Cadastre a retroescavadeira e as caçambas aqui embaixo.</td></tr>') + '</tbody>';
+}
+
+/* gráfico de colunas lado a lado (faturamento ao lado do recebido): o SVG dos Relatórios, sem biblioteca */
+function passoBonito(bruto) {
+  if (!(bruto > 0)) return 1;
+  const pot = Math.pow(10, Math.floor(Math.log10(bruto))), f = bruto / pot;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * pot;
+}
+function barraCima(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+function mqGrafico(box, o) {
+  const r1 = n => Math.round(n * 10) / 10, k = o.series.length;
+  const max = Math.max(0, ...o.baldes.flatMap(b => b.valores));
+  if (!(max > 0)) { box.innerHTML = `<p class="vazio-txt">${esc(o.vazio)}</p>`; return; }
+  const W = Math.max(280, Math.round((box.clientWidth || 680) - 22)), H = W < 520 ? 210 : 240;
+  const passo = passoBonito(max / 4), topo = Math.max(passo, Math.ceil(max / passo - 1e-9) * passo);
+  const mE = Math.max(40, nf0.format(topo).length * 6.6 + 12), mD = 10, mT = 20, mB = 24, pw = W - mE - mD, ph = H - mT - mB;
+  const y = v => r1(mT + ph - (v / topo) * ph), n = o.baldes.length, col = pw / n;
+  const bw = Math.max(2, Math.min(18, (col * 0.8) / k - 2)), cada = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(pw / 50))));
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.titulo)}"><title>${esc(o.titulo)}</title>`;
+  for (let v = 0; v <= topo + 1e-9; v += passo) s += `<line x1="${mE}" x2="${W - mD}" y1="${y(v)}" y2="${y(v)}" class="grade"/><text x="${mE - 6}" y="${y(v) + 4}" text-anchor="end">${esc(nf0.format(v))}</text>`;
+  o.baldes.forEach((b, i) => {
+    const cx = mE + col * i + col / 2, x0 = cx - (bw * k + 2 * (k - 1)) / 2;
+    s += '<g class="col">';
+    b.valores.forEach((v, j) => { if (v > 0) s += `<path class="marca" fill="${o.series[j][1]}" d="${barraCima(r1(x0 + j * (bw + 2)), y(v), r1(bw), Math.max(0.6, r1(mT + ph - y(v))), 3)}"/>`; });
+    const dica = [b.longo, ...o.series.map((se, j) => se[0] + ': ' + fR(b.valores[j] || 0))].join('\n');
+    s += `<rect class="alvo" x="${r1(mE + col * i)}" y="${mT}" width="${r1(col)}" height="${ph + mB}" data-dica="${esc(dica)}"/></g>`;
+    if (i % cada === 0) s += `<text x="${r1(cx)}" y="${H - 6}" text-anchor="middle">${esc(b.curto)}</text>`;
+  });
+  box.innerHTML = s + `<line x1="${mE}" x2="${W - mD}" y1="${mT + ph}" y2="${mT + ph}" class="base"/></svg>`;
+}
+function dicaGrafico(e) {
+  const alvo = e.target && e.target.closest ? e.target.closest('.grafico-box [data-dica]') : null;
+  $$('.grafico-box .col.ativa').forEach(g => { if (!alvo || !g.contains(alvo)) g.classList.remove('ativa'); });
+  $$('.grafico-box .dica-graf').forEach(d => { if (!alvo || !d.parentNode.contains(alvo)) d.hidden = true; });
+  if (!alvo) return;
+  const box = alvo.closest('.grafico-box');
+  let dica = box.querySelector('.dica-graf');
+  if (!dica) { dica = document.createElement('div'); dica.className = 'dica-graf'; box.appendChild(dica); }
+  const g = alvo.closest('.col');
+  if (g) g.classList.add('ativa');
+  const linhas = alvo.getAttribute('data-dica').split('\n');
+  dica.innerHTML = '<b>' + esc(linhas[0]) + '</b>' + linhas.slice(1).map(l => '<br>' + esc(l)).join('');
+  dica.hidden = false;
+  const rb = box.getBoundingClientRect(), marca = g && g.querySelector('.marca'), rm = (marca || alvo).getBoundingClientRect();
+  const cx = rm.left + rm.width / 2 - rb.left, larg = dica.offsetWidth;
+  dica.style.left = Math.min(Math.max(cx, larg / 2 + 4), rb.width - larg / 2 - 4) + 'px';
+  dica.style.top = Math.max(rm.top - rb.top, 8) + 'px';
+}
+document.addEventListener('pointermove', dicaGrafico);
+document.addEventListener('pointerdown', dicaGrafico);
+document.addEventListener('pointerleave', () => dicaGrafico({ target: null }));
+// o gráfico desenhado com a aba escondida não sabe a largura: desenha de novo ao abrir a aba
+window.addEventListener('hashchange', () => { if (UI.aba === 'maquinas') renderMaq(); });
+
+/* ---------- lançar, corrigir, receber e apagar serviços; cadastro das máquinas ---------- */
+const mqGravar = (col, obj) => api('PUT', `api/dados/${col}/${encodeURIComponent(obj.id)}`, obj).then(pedirContas);
+const mqApagar = (col, id) => api('DELETE', `api/dados/${col}/${encodeURIComponent(id)}`).then(pedirContas);
+const MQ_VALORES = [['#mq-horas', 'horas', 'as horas'], ['#mq-valor-hora', 'valorHora', 'o valor hora'], ['#mq-desloc', 'deslocamento', 'o deslocamento'], ['#mq-desconto', 'desconto', 'o desconto'], ['#mq-pagamento', 'pagamento', 'o pagamento']];
+function mqDoForm() {
+  const o = { data: $('#mq-data').value, cliente: $('#mq-cliente').value.trim(), maquinaId: $('#mq-maquina').value, dataPagamento: $('#mq-data-pag').value, obs: $('#mq-obs').value.trim() };
+  MQ_VALORES.forEach(([sel, k]) => { o[k] = lerNumero($(sel).value); });
+  return o;
+}
+function mqCalc() {
+  const o = mqDoForm(), x = mqConta(Object.assign({}, o, { data: o.data || hojeISO() }));
+  $('#mq-calc').textContent = x.total > 0 ? `Total: ${fR(x.total)} · Falta receber: ${fR(x.falta)}` : '';
+}
+function mqLimpar() {
+  const f = $('#mq-f-servico');
+  delete f.dataset.editando;
+  f.classList.remove('editando');
+  $('#mq-sv-titulo').textContent = 'Lançar serviço';
+  $('#mq-f-servico [data-acao="mq-cancelar"]').hidden = true;
+  ['#mq-cliente', '#mq-maquina', '#mq-horas', '#mq-valor-hora', '#mq-desloc', '#mq-desconto', '#mq-pagamento', '#mq-data-pag', '#mq-obs'].forEach(s => { $(s).value = ''; });
+  delete $('#mq-valor-hora').dataset.auto;
+  $('#mq-data').value = hojeISO();
+  msgForm(f, '', '');
+  mqCalc();
+}
+function mqEditar(s) {
+  const f = $('#mq-f-servico');
+  mqLimpar();
+  f.dataset.editando = s.id;
+  f.classList.add('editando');
+  $('#mq-sv-titulo').textContent = `Corrigir serviço de ${s.cliente} (${fmtData(s.data)})`;
+  $('#mq-f-servico [data-acao="mq-cancelar"]').hidden = false;
+  [['#mq-data', s.data], ['#mq-cliente', s.cliente], ['#mq-maquina', s.maquinaId], ['#mq-data-pag', s.dataPagamento], ['#mq-obs', s.obs]].forEach(([sel, v]) => { $(sel).value = v || ''; });
+  MQ_VALORES.forEach(([sel, k]) => { $(sel).value = num0(s[k]) ? (k === 'horas' ? nf.format(s[k]) : nf2.format(s[k])) : ''; });
+  mqCalc();
+  f.scrollIntoView({ block: 'start' });
+  $('#mq-cliente').focus({ preventScroll: true });
+}
+// o valor hora do serviço mais recente da máquina
+function mqUltimoValor(id) {
+  const l = S.servicos.filter(s => s.maquinaId === id && num0(s.valorHora) > 0).sort((a, b) => (a.data + (a.criadoEm || '')).localeCompare(b.data + (b.criadoEm || '')));
+  return l.length ? num0(l[l.length - 1].valorHora) : 0;
+}
+async function mqSalvar(f) {
+  if (f.dataset.salvando) return;
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const editando = f.dataset.editando, antigo = editando ? S.servicos.find(s => s.id === editando) : null, o = mqDoForm();
+  if (editando && !antigo) { msgForm(f, 'Esse serviço não existe mais.', 'erro'); return; }
+  if (!o.data) return erroCampo(f, '#mq-data', 'Escolha a data do serviço.');
+  if (!o.cliente) return erroCampo(f, '#mq-cliente', 'Escreva o cliente.');
+  if (!mqMaq(o.maquinaId)) return erroCampo(f, '#mq-maquina', 'Escolha a máquina.');
+  for (const [sel, k, nome] of MQ_VALORES) {
+    if (o[k] != null && !(o[k] >= 0)) return erroCampo(f, sel, `Confira ${nome}: só números, como 1.500,00.`);
+    o[k] = r2(o[k] || 0);
+  }
+  if (!(mqConta(o).total > 0)) return erroCampo(f, '#mq-horas', 'O total precisa ser maior que zero: escreva as horas e o valor hora (ou o deslocamento).');
+  if (o.pagamento > 0 && !o.dataPagamento) return erroCampo(f, '#mq-data-pag', 'Escolha a data do pagamento.');
+  f.dataset.salvando = '1';
+  renderEstado();
+  try {
+    const agora = new Date().toISOString();
+    await mqGravar('servicos', Object.assign({}, antigo || { id: novoId('sv'), criadoEm: agora }, o, { alteradoEm: agora }));
+    toast(antigo ? `Serviço de ${o.cliente} corrigido.` : `Serviço salvo: ${o.cliente}, ${mqNome(o.maquinaId)}, ${fR(mqConta(o).total)}.`);
+    UI.mqMes = o.data.slice(0, 7); // a lista do mês mostra o que acabou de salvar
+    mqLimpar();
+  } catch (e) { msgForm(f, msgErro(e), 'erro'); }
+  finally { delete f.dataset.salvando; renderEstado(); }
+}
+function mqAbrirReceber(s) {
+  const f = $('#mq-f-receber'), x = mqConta(s);
+  UI.mqReceber = s.id;
+  f.hidden = false;
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  $('#mq-rec-titulo').textContent = `Receber: ${s.cliente} · ${mqNome(s.maquinaId)} · ${fmtData(s.data)} (falta ${fR(x.falta)})`;
+  $('#mq-rec-data').value = hojeISO();
+  $('#mq-rec-valor').value = nf2.format(x.falta);
+  msgForm(f, '', '');
+  f.scrollIntoView({ block: 'start' });
+  $('#mq-rec-valor').focus({ preventScroll: true });
+}
+function mqFecharReceber() { UI.mqReceber = ''; $('#mq-f-receber').hidden = true; }
+async function mqSalvarReceber(f) {
+  if (f.dataset.salvando || !UI.mqReceber) return;
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const s = S.servicos.find(x => x.id === UI.mqReceber);
+  if (!s) { msgForm(f, 'Esse serviço não existe mais.', 'erro'); return; }
+  const data = $('#mq-rec-data').value, v = lerNumero($('#mq-rec-valor').value), falta = mqConta(s).falta;
+  if (!data) return erroCampo(f, '#mq-rec-data', 'Escolha a data.');
+  if (!(v > 0)) return erroCampo(f, '#mq-rec-valor', 'Escreva o valor, como 1.500,00.');
+  if (r2(v) > falta) return erroCampo(f, '#mq-rec-valor', `O valor passa do que falta receber (${fR(falta)}).`);
+  f.dataset.salvando = '1';
+  renderEstado();
+  try {
+    await mqGravar('servicos', Object.assign({}, s, { pagamento: r2(num0(s.pagamento) + v), dataPagamento: data, alteradoEm: new Date().toISOString() }));
+    toast(`Recebido: ${s.cliente}, ${fR(v)}.`);
+    mqFecharReceber();
+  } catch (e) { msgForm(f, msgErro(e), 'erro'); }
+  finally { delete f.dataset.salvando; renderEstado(); }
+}
+function mqMaqLimpar() {
+  const f = $('#mq-f-maquina');
+  delete f.dataset.editando;
+  f.classList.remove('editando');
+  $('#mq-maq-titulo').textContent = 'Nova máquina';
+  $('#mq-f-maquina [data-acao="mq-maq-cancelar"]').hidden = true;
+  ['#mq-maq-nome', '#mq-maq-placa', '#mq-maq-obs'].forEach(s => { $(s).value = ''; });
+  $('#mq-maq-tipo').value = 'Retroescavadeira';
+  msgForm(f, '', '');
+}
+function mqMaqEditar(m) {
+  const f = $('#mq-f-maquina');
+  mqMaqLimpar();
+  f.dataset.editando = m.id;
+  f.classList.add('editando');
+  $('#mq-maq-titulo').textContent = 'Corrigir ' + mqRot(m);
+  $('#mq-f-maquina [data-acao="mq-maq-cancelar"]').hidden = false;
+  [['#mq-maq-nome', m.nome], ['#mq-maq-tipo', mqTipo(m)], ['#mq-maq-placa', m.placa], ['#mq-maq-obs', m.obs]].forEach(([sel, v]) => { $(sel).value = v || ''; });
+  f.scrollIntoView({ block: 'start' });
+  $('#mq-maq-nome').focus({ preventScroll: true });
+}
+async function mqMaqSalvar(f) {
+  if (f.dataset.salvando) return;
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const editando = f.dataset.editando, antigo = editando ? mqMaq(editando) : null, nome = $('#mq-maq-nome').value.trim();
+  if (editando && !antigo) { msgForm(f, 'Essa máquina não existe mais.', 'erro'); return; }
+  if (!nome) return erroCampo(f, '#mq-maq-nome', 'Escreva o nome da máquina.');
+  f.dataset.salvando = '1';
+  renderEstado();
+  try {
+    const obj = Object.assign({}, antigo || { id: novoId('maq'), criadoEm: new Date().toISOString() }, { nome, tipo: $('#mq-maq-tipo').value, placa: $('#mq-maq-placa').value.trim(), obs: $('#mq-maq-obs').value.trim() });
+    await mqGravar('maquinas', obj);
+    toast(`Máquina salva: ${mqRot(obj)}.`);
+    mqMaqLimpar();
+  } catch (e) { msgForm(f, msgErro(e), 'erro'); }
+  finally { delete f.dataset.salvando; renderEstado(); }
+}
+
+/* ---------- planilha das máquinas: a aba Gerencial e uma aba por mês, como a planilha de antes ---------- */
+function mqPlanilha() {
+  const M = mqMontar(), t = M.tot, ta = M.totAberto, maxAno = t.n ? Math.max(...M.meses.filter(x => x.r.n).map(x => x.r.max)) : null;
+  const xI = v => ({ v: v == null ? '' : v, s: XS.txt }), xP = v => ({ v: v == null ? '' : v, s: XS.pct }), xD = v => xI(v == null ? '' : Math.round(v * 10) / 10);
+  const cab = l => l.map(c => ({ v: c, s: XS.cab })), titulo = txt => [{ v: txt, s: XS.grupo }];
+  const cels = r => [xI(r.n), xI(r.horas), xR(r.desloc), xR(r.fat), xR(r.desc), xR(r.rec), xR(r.saldo), xP(r.pctRec)];
+  const forte = l => l.map(c => (c.s === XS.moeda ? { v: c.v, s: XS.moedaForte } : c.s === XS.txt ? { v: c.v, s: XS.intForte } : c));
+  const gerencial = { nome: 'Gerencial', larguras: [28, 14, 12, 26, 15, 15, 15, 15, 12, 14, 14], linhas: [
+    [{ v: `CONTROLE FINANCEIRO — MÁQUINAS ${M.ano}`, s: XS.titulo }],
+    [{ v: 'Data de referência', s: XS.forte }, { d: hojeISO(), s: XS.data }],
+    [{ v: 'Máquinas: ' + M.nomeFiltro, s: XS.forte }],
+    [],
+    cab(['Total de horas', 'Faturamento', 'Recebido', 'Saldo a receber', '% inadimplência', 'Prazo médio de atraso (dias)']),
+    [xI(t.horas), xR(t.fat), xR(t.rec), xR(t.saldo), xP(t.pctInad), xD(t.prazo)],
+    [], titulo('Por mês'),
+    cab(['Mês', 'Serviços', 'Horas', 'Deslocamento', 'Faturamento', 'Descontos', 'Recebido', 'Saldo', '% recebido', 'Média dias atraso', 'Máx dias atraso']),
+    ...M.meses.map(x => [xF(x.nome), ...cels(x.r), xD(x.r.media), xI(x.r.max)]),
+    [{ v: 'Total', s: XS.grupo }, ...forte([...cels(t), xD(t.prazo), xI(maxAno)])],
+    [], titulo('Por máquina (o ano todo, todas as máquinas)'),
+    cab(['Máquina', 'Serviços', 'Horas', 'Deslocamento', 'Faturamento', 'Descontos', 'Recebido', 'Saldo', '% recebido']),
+    ...M.porMaq.map(x => [xF(mqNome(x.id)), ...cels(x.r)]),
+    [{ v: 'Total', s: XS.grupo }, ...forte(cels(M.totMaq))],
+    [], titulo('Em aberto'),
+    cab(['Mês', 'Data', 'Cliente', 'Máquina', 'Horas', 'Valor total', 'Saldo', 'Dias de atraso', 'Situação']),
+    ...M.abertos.map(x => [xT(MESES[+x.s.data.slice(5, 7) - 1]), { d: x.s.data, s: XS.data }, xF(x.s.cliente), xT(mqNome(x.s.maquinaId)), xI(num0(x.s.horas)), xR(x.total), xR(x.falta), xI(x.dias), xT(x.status)]),
+    [{ v: 'Total', s: XS.grupo }, ...forte([xI(''), xI(''), xI(''), xI(ta.horas), xR(ta.fat), xR(ta.saldo)])],
+  ] };
+  const abasMes = M.meses.filter(x => x.r.n).map(x => {
+    const r = x.r, kpi = [maiuscula(M.nomeFiltro), plural(r.n, 'serviço', 'serviços'), 'Horas: ' + nf.format(r.horas), 'Faturamento: ' + fR(r.fat), 'Recebido: ' + fR(r.rec), 'Saldo a receber: ' + fR(r.saldo), '% inadimplência: ' + mqPct(r.pctInad), 'Média de dias de atraso: ' + nf1.format(r.media)].join(' · ');
+    const linhas = x.l.map(({ s, total, falta, dias, status }) => [{ d: s.data, s: XS.data }, xF(s.cliente), xT(mqNome(s.maquinaId)), xI(num0(s.horas)), xR(num0(s.valorHora)), xR(num0(s.deslocamento)), xR(total), xR(num0(s.desconto)), xR(num0(s.pagamento)), { d: s.dataPagamento, s: XS.data }, xR(falta), xI(dias), xT(status), xT(s.obs)]);
+    return { nome: x.nome, cabecalho: 3, ultimaLinhaFiltro: linhas.length + 4, larguras: [12, 26, 26, 11, 13, 14, 14, 13, 14, 12, 14, 12, 11, 28], linhas: [
+      [{ v: `CONTROLE FINANCEIRO E DIAS DE ATRASO — ${x.nome.toUpperCase()} / ${M.ano}`, s: XS.titulo }], [{ v: kpi, s: XS.fraco }], [],
+      cab(['Data', 'Cliente', 'Máquina', 'Qtde horas', 'Valor hora', 'Deslocamento', 'Total', 'Desconto', 'Pagamento', 'Data pagto', 'Falta receber', 'Dias de atraso', 'Status', 'Observação']),
+      ...linhas,
+      [{ v: 'Total', s: XS.grupo }, xI(''), xI(''), ...forte([xI(r.horas), xI(''), xR(r.desloc), xR(r.fat), xR(r.desc), xR(r.rec), xI(''), xR(r.saldo)])],
+    ] };
+  });
+  // o nome do arquivo diz o filtro: todas, cacambas, retroescavadeira, ou a placa (o nome) da máquina
+  const f = M.filtro, m = f && !f.startsWith('tipo:') ? mqMaq(f) : null;
+  const parte = !f ? 'todas' : m ? m.placa || m.nome : f.startsWith('tipo:') ? M.nomeFiltro.replace(/^só (as |a )?/, '') : 'maquina';
+  const nome = parte.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'maquina';
+  return { arq: montarXlsx([gerencial, ...abasMes]), nome: `maquinas-${M.ano}-${nome}.xlsx` };
+}
+function mqBaixarExcel() {
+  let p;
+  try { p = mqPlanilha(); } catch (e) { toast('Não consegui montar a planilha.', true); return; }
+  const url = URL.createObjectURL(p.arq), a = document.createElement('a');
+  a.href = url; a.download = p.nome; a.rel = 'noopener';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2000);
+  toast('Planilha salva.');
+}
+// "Baixar PDF": a impressão do navegador, no tema claro; a folha @media print mostra só o relatório (como no DECONTO)
+let mqTemaAntes = null;
+function mqRestaurarTema() {
+  if (mqTemaAntes === null) return;
+  if (mqTemaAntes) document.documentElement.setAttribute('data-theme', mqTemaAntes); else document.documentElement.removeAttribute('data-theme');
+  mqTemaAntes = null;
+}
+function mqImprimir() {
+  mqTemaAntes = document.documentElement.getAttribute('data-theme') || '';
+  document.documentElement.setAttribute('data-theme', 'light');
+  renderMaq();
+  setTimeout(() => {
+    try { window.print(); } catch (e) { /* sem impressão aqui */ }
+    setTimeout(mqRestaurarTema, 500);
+  }, 60);
+}
+window.addEventListener('afterprint', mqRestaurarTema);
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-acao^="mq-"]');
+  if (!b) return;
+  const s = S.servicos.find(x => x.id === b.dataset.sv), m = mqMaq(b.dataset.maq), erro = er => toast(msgErro(er), true);
+  switch (b.dataset.acao) {
+    case 'mq-excel': mqBaixarExcel(); break;
+    case 'mq-pdf': mqImprimir(); break;
+    case 'mq-ver-mes': UI.mqMes = b.dataset.mes; UI.mqAnoTodo = false; renderMaq(); $('#mq-mes').scrollIntoView({ block: 'center' }); break;
+    case 'mq-editar': if (s) mqEditar(s); break;
+    case 'mq-cancelar': mqLimpar(); break;
+    case 'mq-receber': if (s) mqAbrirReceber(s); break;
+    case 'mq-fechar-receber': mqFecharReceber(); break;
+    case 'mq-apagar': UI.mqConfirmar = b.dataset.sv; renderMaq(); break;
+    case 'mq-apagar-nao': UI.mqConfirmar = ''; renderMaq(); break;
+    case 'mq-apagar-sim':
+      UI.mqConfirmar = '';
+      if (!s) break;
+      if ($('#mq-f-servico').dataset.editando === s.id) mqLimpar();
+      mqApagar('servicos', s.id).then(() => toast(`Serviço de ${s.cliente} (${fmtData(s.data)}) apagado.`), erro);
+      break;
+    case 'mq-maq-editar': if (m) mqMaqEditar(m); break;
+    case 'mq-maq-cancelar': mqMaqLimpar(); break;
+    case 'mq-maq-apagar': case 'mq-maq-apagar-sim': {
+      if (!m) break;
+      const n = S.servicos.filter(x => x.maquinaId === m.id).length;
+      UI.mqMaqConfirmar = '';
+      if (n) { renderMaq(); toast(`${mqRot(m)} tem ${plural(n, 'serviço lançado', 'serviços lançados')}: não dá para apagar.`, true); break; }
+      if (b.dataset.acao === 'mq-maq-apagar') { UI.mqMaqConfirmar = m.id; renderMaq(); break; }
+      mqApagar('maquinas', m.id).then(() => toast(`Máquina apagada: ${mqRot(m)}.`), erro);
+      break;
+    }
+    case 'mq-maq-apagar-nao': UI.mqMaqConfirmar = ''; renderMaq(); break;
+  }
+});
+function mqTrocarMes(v) { if (/^\d{4}-(0[1-9]|1[0-2])$/.test(v) && v !== UI.mqMes) { UI.mqMes = v; renderMaq(); } }
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.id === 'mq-ano') { UI.mqAno = el.value; UI.mqMes = el.value + (UI.mqMes || hojeISO()).slice(4, 7); renderMaq(); }
+  else if (el.id === 'mq-filtro') renderMaq();
+  else if (el.id === 'mq-mes') mqTrocarMes(el.value);
+  else if (el.id === 'mq-ano-todo') { UI.mqAnoTodo = el.checked; renderMaq(); }
+  else if (el.id === 'mq-maquina') {
+    const vh = $('#mq-valor-hora'), u = mqUltimoValor(el.value);
+    if (!vh.value || vh.value === vh.dataset.auto) { vh.value = u ? nf2.format(u) : ''; vh.dataset.auto = vh.value; }
+    mqCalc();
+  }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'mq-mes') mqTrocarMes(e.target.value);
+  else if (e.target.closest && e.target.closest('#mq-f-servico')) mqCalc();
+});
+$('#mq-f-servico').addEventListener('submit', e => { e.preventDefault(); mqSalvar(e.target); });
+$('#mq-f-receber').addEventListener('submit', e => { e.preventDefault(); mqSalvarReceber(e.target); });
+$('#mq-f-maquina').addEventListener('submit', e => { e.preventDefault(); mqMaqSalvar(e.target); });
+mqLimpar();
+mqMaqLimpar();
+
 function iniciar() {
   const formas ='<option value="">—</option>' + FORMAS.map(x => `<option>${esc(x)}</option>`).join('');
   $('#c-forma').innerHTML = formas;
@@ -1313,6 +1880,7 @@ function iniciar() {
   render();
   if (!PAINEL) return;
   $('#quem').hidden = false;
+  $('[data-acao="mq-pdf"]').hidden = !!window.claude; // dentro do Claude a impressão não abre
   $('#quem-nome').textContent = PAINEL.nome || PAINEL.usuario || '';
   ouvirServidor();
 }
