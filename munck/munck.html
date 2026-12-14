@@ -273,6 +273,20 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .grafico-box .alvo { fill: transparent; }
 .dica-graf { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 0.84rem; line-height: 1.4; padding: 6px 10px; border-radius: 7px; white-space: nowrap; transform: translate(-50%, calc(-100% - 10px)); font-variant-numeric: tabular-nums; z-index: 3; }
 .dica-graf b { font-weight: 700; }
+.legenda { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.86rem; color: var(--muted); }
+.legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.legenda i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+details.tabela-dados > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 0.92rem; padding: 6px 0; min-height: 36px; }
+/* Painel impresso (Baixar PDF ou Ctrl+P no Painel): só os indicadores, os gráficos e as tabelas; sem barra, botões e formulários */
+@media print {
+  body:has(#v-painel:not([hidden])) :is(.barra, .faixa-aviso, .toast, .nao-imprime, form, .dica-graf), body:has(#v-painel:not([hidden]))::before,
+  #v-painel > :not(#indicadores), #indicadores details > summary { display: none !important; }
+  body:has(#v-painel:not([hidden])) { background: #FFFFFF; }
+  body:has(#v-painel:not([hidden])) .wrap { padding: 0; max-width: none; }
+  #indicadores .graf, #indicadores .kpi, #indicadores .tabela tr { break-inside: avoid; }
+  #indicadores .tabela-box { overflow: visible; }
+  #indicadores .tabela { font-size: 9pt; }
+}
 
 /* Relatório */
 button.seg { border: 0; background: transparent; }
@@ -393,6 +407,40 @@ button.seg { border: 0; background: transparent; }
         <button class="btn ghost" type="button" data-acao="novo-km">Lançar operação</button>
       </div>
     </div>
+    <!-- dono: os gráficos sempre em cima -->
+    <section class="bloco" id="indicadores">
+      <div class="bloco-cab">
+        <div><h2 class="h2">Indicadores</h2><p class="hint" id="ind-per"></p></div>
+        <div class="filtros nao-imprime">
+          <select id="ind-periodo" aria-label="Período"><option value="mes">Este mês</option><option value="mesant">Mês passado</option><option value="12m">Últimos 12 meses</option><option value="ano">Este ano</option></select>
+          <select id="ind-cam" data-lista="filtro-caminhoes" data-vazio="Todos os caminhões" aria-label="Caminhão"></select>
+          <button class="btn small" type="button" data-acao="ind-excel">Baixar relatório (Excel)</button>
+          <button class="btn small ghost" type="button" data-acao="ind-pdf">Baixar PDF</button>
+        </div>
+      </div>
+      <div class="kpis" id="ind-kpis"></div>
+      <div class="graficos">
+        <figure class="graf"><figcaption><strong>Faturamento e recebido por mês</strong><span><span class="ind-sub-12"></span>. A coluna inteira é o faturado; a parte de baixo, o que já foi recebido.</span></figcaption><div class="grafico-box" id="ind-g-mes"></div>
+          <div class="legenda"><span><i style="background:var(--m-atividade)"></i>Recebido</span><span><i style="background:var(--m-atrasada)"></i>A receber</span></div>
+          <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="ind-t-mes"></table></div></details></figure>
+        <figure class="graf"><figcaption><strong>Operações por mês</strong><span class="ind-sub-12"></span></figcaption><div class="grafico-box" id="ind-g-ops"></div>
+          <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="ind-t-ops"></table></div></details></figure>
+        <figure class="graf"><figcaption><strong>Faturamento por caminhão</strong><span class="ind-sub-per"></span></figcaption><div class="grafico-box" id="ind-g-cam"></div>
+          <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="ind-t-cam"></table></div></details></figure>
+        <figure class="graf"><figcaption><strong>Os 10 clientes que mais faturaram</strong><span class="ind-sub-per"></span></figcaption><div class="grafico-box" id="ind-g-cli"></div>
+          <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="ind-t-cli"></table></div></details></figure>
+        <figure class="graf"><figcaption><strong>Operações por motorista</strong><span class="ind-sub-per"></span></figcaption><div class="grafico-box" id="ind-g-mot"></div>
+          <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="ind-t-mot"></table></div></details></figure>
+        <figure class="graf"><figcaption><strong id="ind-g-kmdia-tit">Km por dia</strong><span class="ind-sub-per"></span></figcaption><div class="grafico-box" id="ind-g-kmdia"></div>
+          <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="ind-t-kmdia"></table></div></details></figure>
+        <figure class="graf"><figcaption><strong>Km por caminhão</strong><span class="ind-sub-per"></span></figcaption><div class="grafico-box" id="ind-g-kmcam"></div>
+          <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="ind-t-kmcam"></table></div></details></figure>
+        <figure class="graf"><figcaption><strong>Os 10 clientes com mais km</strong><span class="ind-sub-per"></span></figcaption><div class="grafico-box" id="ind-g-kmcli"></div>
+          <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="ind-t-kmcli"></table></div></details></figure>
+        <figure class="graf"><figcaption><strong>Manutenção por caminhão</strong><span class="ind-sub-per"></span></figcaption><div class="grafico-box" id="ind-g-man"></div>
+          <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="ind-t-man"></table></div></details></figure>
+      </div>
+    </section>
     <div class="kpis" id="painel-kpis"></div>
     <section class="bloco" id="bloco-alertas" hidden>
       <div class="bloco-cab"><div><h2 class="h2">Precisa de atenção</h2><p class="hint">Serviços marcados no mesmo horário, operação que falta lançar e vencimento dos documentos de motoristas e caminhões.</p></div></div>
@@ -998,11 +1046,12 @@ function proximos(camId, dia, n) { return todos('agenda').filter(a => a.caminhao
 
 const UI = { aba: 'painel', semana: '', confirmar: null, somenteLeitura: false, ignorarHash: false, periodo: 'mes', pIni: '', pFim: '' };
 let P = { ini: '', fim: '', nome: '', titulo: '' };
-function calcPeriodo() {
+function calcPeriodo(periodo = UI.periodo) {
   const h = hojeISO();
   const mai = t => t.charAt(0).toUpperCase() + t.slice(1);
   const fimMes = i => { const d = dataDe(i); d.setMonth(d.getMonth() + 1); d.setDate(0); return iso(d); };
-  switch (UI.periodo) {
+  switch (periodo) {
+    case '12m': { const d = dataDe(h.slice(0, 8) + '01'); d.setMonth(d.getMonth() - 11); const i = iso(d); return { ini: i, fim: fimMes(h.slice(0, 8) + '01'), nome: 'Últimos 12 meses: ' + nomeMesAno(i) + ' a ' + nomeMesAno(h), titulo: 'Últimos 12 meses' }; }
     case 'mesant': { const i = mesAnterior(h); return { ini: i, fim: fimMes(i), nome: 'Mês passado: ' + nomeMesAno(i), titulo: mai(nomeMesAno(i)) }; }
     case '30d': return { ini: somaDias(h, -29), fim: h, nome: 'Últimos 30 dias: ' + fmtDataCurta(somaDias(h, -29)) + ' a ' + fmtData(h), titulo: 'Últimos 30 dias' };
     case 'ano': return { ini: h.slice(0, 4) + '-01-01', fim: h.slice(0, 4) + '-12-31', nome: 'Ano de ' + h.slice(0, 4), titulo: 'Ano de ' + h.slice(0, 4) };
@@ -1412,7 +1461,7 @@ function render() {
   cm.hidden = !vencidas;
   cm.textContent = vencidas;
   cm.title = vencidas ? plural(vencidas, 'manutenção vencida', 'manutenções vencidas') : '';
-  if (UI.aba === 'painel') renderPainel(alertas);
+  if (UI.aba === 'painel') { renderPainel(alertas); renderIndicadores(); }
   else if (UI.aba === 'agenda') { renderQuadro(); renderListaAgenda(); calcAg(); }
   else if (UI.aba === 'operacao') { renderListaKm(); calcKm(); }
   else if (UI.aba === 'documento') renderDocumentos();
@@ -2273,7 +2322,7 @@ function graficoColunas(box, o) {
   const W = larguraDe(box), H = W < 520 ? 210 : 240;
   const fe = o.fmtEixo || (v => nf0.format(v));
   const max = Math.max(...o.baldes.map(tot), o.meta || 0);
-  const passo = passoBonito(max / 4), topo = Math.max(passo, Math.ceil(max / passo - 1e-9) * passo);
+  const passo = o.inteiro ? Math.max(1, Math.ceil(passoBonito(max / 4))) : passoBonito(max / 4), topo = Math.max(passo, Math.ceil(max / passo - 1e-9) * passo);
   const mE = Math.max(40, fe(topo).length * 6.6 + 12), mD = 10, mT = 20, mB = 24;
   const pw = W - mE - mD, ph = H - mT - mB;
   const y = v => r2(mT + ph - (v / topo) * ph);
@@ -2495,17 +2544,17 @@ function porClienteRel(R) {
   return [...mapa.values()].sort((a, b) => b.valor - a.valor || b.km - a.km);
 }
 /* km por dia (ou por mês, em períodos longos); lançamento antigo de vários dias é dividido pelos dias dele */
-function baldesKm(R) {
+function baldesKm(R, per = P) {
   const fim = R.ate;
-  if (fim < P.ini) return [];
-  if (difDias(P.ini, fim) > 62) {
+  if (fim < per.ini) return [];
+  if (difDias(per.ini, fim) > 62) {
     const meses = new Map();
-    for (let m = P.ini.slice(0, 7); m <= fim.slice(0, 7); m = (() => { const d = dataDe(m + '-01'); d.setMonth(d.getMonth() + 1); return iso(d).slice(0, 7); })()) meses.set(m, 0);
+    for (let m = per.ini.slice(0, 7); m <= fim.slice(0, 7); m = (() => { const d = dataDe(m + '-01'); d.setMonth(d.getMonth() + 1); return iso(d).slice(0, 7); })()) meses.set(m, 0);
     R.km.forEach(r => { const m = r.data.slice(0, 7); if (meses.has(m)) meses.set(m, meses.get(m) + kmDe(r)); });
     return [...meses].map(([m, v]) => ({ curto: MESES[Number(m.slice(5)) - 1].slice(0, 3), longo: nomeMesAno(m), valores: [v] }));
   }
   const dias = new Map();
-  for (let d = P.ini; d <= fim; d = somaDias(d, 1)) dias.set(d, 0);
+  for (let d = per.ini; d <= fim; d = somaDias(d, 1)) dias.set(d, 0);
   R.km.forEach(r => { const ds = diasDe(r); ds.forEach(d => { if (dias.has(d)) dias.set(d, dias.get(d) + kmDe(r) / ds.length); }); });
   return [...dias].map(([d, v]) => ({ curto: fmtDataCurta(d), longo: diaSem(d) + ', ' + fmtData(d), valores: [Math.round(v)] }));
 }
@@ -2565,6 +2614,115 @@ function renderRelatorio() {
   graficoBarras($('#g-km-cli'), { titulo: 'Km por cliente', series: [S_KM], fmt: fKm, vazio: 'Nenhuma operação neste período.', itens: po.slice(0, 10).map(x => ({ rot: x.nome, valores: [x.km], extra: plural(x.n, 'operação', 'operações') })) });
   tabela('#t-extrato', [['Data'], ['Lançamento'], ['Cliente ou serviço'], ['Detalhe'], ['Km', 'n'], ['Valor', 'n']], linhas.map(l => `<tr>${l.html}</tr>`),
     linhas.length ? `<tr><td colspan="4">Total no período</td><td class="n">${esc(fKm(kmT))}</td><td class="n">${esc(fR(manut))}</td></tr>` : '', 'Nada lançado para este caminhão no período.');
+}
+
+/* ====================================================================
+   PAINEL: indicadores do período (as mesmas contas do Relatório) e gráficos
+   ==================================================================== */
+const S_REC = { nome: 'Recebido', cor: 'var(--m-atividade)' };
+const S_ARE = { nome: 'A receber', cor: 'var(--m-atrasada)' };
+const S_FAT = { nome: 'Faturamento', cor: 'var(--s-km)' };
+const S_OPS = { nome: 'Operações', cor: 'var(--s-km)' };
+const PRAZO_RECEBER = 30; // o mesmo do Financeiro (painel/servidor/financeiro.js): a operação vence 30 dias depois
+const usouMunck = r => (r.usouMunck != null ? r.usouMunck === true : r.horimetroInicial != null); // como o formulário lê o registro antigo
+const mesLongo = m => nomeMesAno(m).replace(/^./, l => l.toUpperCase());
+const rotCamGraf = c => (c ? mostraPlaca(c.placa) + (c.apelido ? ' ' + c.apelido : '') : '(apagado)');
+const fOps = n => plural(n, 'operação', 'operações');
+/* faturado = soma dos valores; a receber = os não pagos (como no Relatório) */
+function contasOps(ops) {
+  return { n: ops.length, fat: soma(ops, r => r.valor), pago: soma(ops.filter(r => r.pago === true), r => r.valor), rec: soma(ops.filter(r => r.pago !== true), r => r.valor) };
+}
+function calcInd() {
+  const per = calcPeriodo($('#ind-periodo').value), camId = $('#ind-cam').value, h = hojeISO();
+  const doCam = x => !camId || x.caminhaoId === camId;
+  const R = dadosRel(per, camId);
+  // atrasado: a receber que passou do vencimento do Financeiro (a operação do contrato mensal é cobrada no contrato)
+  const atrasado = soma(R.km.filter(r => r.pago !== true && r.valor > 0 && !ctrDaOperacao(r) && somaDias(r.data, PRAZO_RECEBER) < h), r => r.valor);
+  const orcs = todos('orcamentos').filter(o => { const d = o.criadoEm ? iso(new Date(o.criadoEm)) : o.data || ''; return doCam(o) && d >= per.ini && d <= per.fim; });
+  const mots = new Map();
+  for (const r of R.km) {
+    const nome = nomeMot(r.motoristaId) || '(sem motorista)', m = mots.get(nome) || { nome, n: 0, fat: 0 };
+    m.n++; m.fat += r.valor || 0; mots.set(nome, m);
+  }
+  const meses = [];
+  for (let m = h.slice(0, 7), i = 0; i < 12; i++, m = mesAnterior(m + '-01').slice(0, 7)) meses.unshift(Object.assign({ mes: m }, contasOps(todos('km').filter(r => doCam(r) && r.data.slice(0, 7) === m))));
+  return {
+    per, c: camId ? cam(camId) : null, R, T: contasOps(R.km), atrasado, meses,
+    comValor: R.km.filter(r => r.valor > 0).length, usou: R.km.filter(usouMunck).length,
+    km: soma(R.km, kmDe), horas: soma(R.km, horasDe), manut: soma(R.mans, m => m.valor),
+    enviados: orcs.filter(o => ['enviado', 'aprovado', 'recusado'].includes(o.situacao)).length, aprovados: orcs.filter(o => o.situacao === 'aprovado').length,
+    pc: porCaminhaoRel(R).filter(x => !camId || x.id === camId).map(x => Object.assign(x, contasOps(R.km.filter(r => r.caminhaoId === x.id)))),
+    clientes: porClienteRel(R).filter(x => x.valor > 0).slice(0, 10),
+    mots: [...mots.values()].sort((a, b) => b.n - a.n || b.fat - a.fat),
+  };
+}
+function renderIndicadores() {
+  const I = calcInd(), T = I.T, camTxt = I.c ? rotuloCam(I.c) : 'Todos os caminhões';
+  $('[data-acao="ind-pdf"]').hidden = !!window.claude; // no claude.ai não há impressão
+  $('#ind-per').textContent = I.per.nome + ' · ' + camTxt + '.';
+  $$('.ind-sub-12').forEach(el => { el.textContent = 'Últimos 12 meses · ' + camTxt; });
+  $$('.ind-sub-per').forEach(el => { el.textContent = I.per.nome; });
+  const kpi = (k, rot, val, sub) => `<div class="kpi" data-k="${k}"><span class="kpi-rot">${esc(rot)}</span><span class="kpi-val">${val}</span><span class="kpi-sub">${sub}</span></div>`;
+  $('#ind-kpis').innerHTML = [
+    kpi('ops', 'Operações', nf0.format(T.n), esc(plural(new Set(I.R.km.map(clienteDe).filter(Boolean)).size, 'cliente', 'clientes'))),
+    kpi('fat', 'Faturamento', esc(fR(T.fat)), esc(plural(I.comValor, 'operação com valor', 'operações com valor'))),
+    kpi('pago', 'Recebido', esc(fR(T.pago)), esc(T.fat ? fPct(T.pago / T.fat) + ' do faturamento' : 'nada faturado')),
+    kpi('rec', 'A receber', esc(fR(T.rec)), I.atrasado ? `<span class="pill bad" title="Passou de ${PRAZO_RECEBER} dias da operação sem receber">${esc(fR(I.atrasado))} atrasado</span>` : T.rec ? 'nada atrasado' : 'tudo pago'),
+    kpi('km', 'Km rodados', `${nf0.format(I.km)}<small>km</small>`, 'nas operações'),
+    kpi('horas', 'Horas de munck', I.horas ? `${nf1.format(I.horas)}<small>h</small>` : '—', I.horas ? 'pelo horímetro' : 'nenhuma lançada'),
+    kpi('ticket', 'Ticket médio', I.comValor ? esc(fR(T.fat / I.comValor)) : '—', 'por operação com valor'),
+    kpi('munck', 'Uso do munck', T.n ? fPct(I.usou / T.n) : '—', esc(nf0.format(I.usou) + ' de ' + fOps(T.n))),
+    kpi('manut', 'Manutenção', esc(fR(I.manut)), esc(plural(I.R.mans.length, 'serviço', 'serviços'))),
+    kpi('orc', 'Orçamentos aprovados', I.enviados ? fPct(I.aprovados / I.enviados) : '—', esc(I.enviados ? nf0.format(I.aprovados) + ' de ' + plural(I.enviados, 'enviado', 'enviados') : 'nenhum enviado no período')),
+  ].join('');
+
+  const baldes = f => I.meses.map(m => ({ curto: MESES[Number(m.mes.slice(5)) - 1].slice(0, 3), longo: mesLongo(m.mes), valores: f(m) }));
+  graficoColunas($('#ind-g-mes'), { titulo: 'Faturamento e recebido por mês', series: [S_REC, S_ARE], fmt: fR, baldes: baldes(m => [m.pago, m.rec]), vazio: 'Nenhuma operação com valor nos últimos 12 meses.' });
+  graficoColunas($('#ind-g-ops'), { titulo: 'Operações por mês', series: [S_OPS], fmt: fOps, inteiro: true, baldes: baldes(m => [m.n]), vazio: 'Nenhuma operação nos últimos 12 meses.' });
+  const pcFat = I.pc.filter(x => x.fat > 0).sort((a, b) => b.fat - a.fat), pcMan = I.pc.filter(x => x.manut > 0).sort((a, b) => b.manut - a.manut);
+  graficoBarras($('#ind-g-cam'), { titulo: 'Faturamento por caminhão', series: [S_FAT], fmt: fR, vazio: 'Nenhuma operação com valor neste período.', itens: pcFat.map(x => ({ rot: rotCamGraf(x.c), valores: [x.fat], extra: fOps(x.n) })) });
+  graficoBarras($('#ind-g-cli'), { titulo: 'Os 10 clientes que mais faturaram', series: [S_FAT], fmt: fR, vazio: 'Nenhuma operação com valor neste período.', itens: I.clientes.map(x => ({ rot: x.nome, valores: [x.valor], extra: fOps(x.n) })) });
+  graficoBarras($('#ind-g-mot'), { titulo: 'Operações por motorista', series: [S_OPS], fmt: fOps, vazio: 'Nenhuma operação neste período.', itens: I.mots.map(m => ({ rot: m.nome, valores: [m.n] })) });
+  // os mesmos gráficos de km do Relatório
+  const kmDia = baldesKm(I.R, I.per), titKm = difDias(I.per.ini, I.R.ate) > 62 ? 'Km por mês' : 'Km por dia';
+  const pcKm = I.pc.filter(x => x.km > 0).sort((a, b) => b.km - a.km), cliKm = porClienteRel(I.R).filter(x => x.km > 0).sort((a, b) => b.km - a.km).slice(0, 10);
+  $('#ind-g-kmdia-tit').textContent = titKm;
+  graficoColunas($('#ind-g-kmdia'), { titulo: titKm, series: [S_KM], fmt: fKm, baldes: kmDia, vazio: 'Nenhum km lançado neste período.' });
+  graficoBarras($('#ind-g-kmcam'), { titulo: 'Km por caminhão', series: [S_KM], fmt: fKm, vazio: 'Nenhum km lançado neste período.', itens: pcKm.map(x => ({ rot: rotCamGraf(x.c), valores: [x.km], extra: plural(x.dias, 'dia trabalhado', 'dias trabalhados') })) });
+  graficoBarras($('#ind-g-kmcli'), { titulo: 'Os 10 clientes com mais km', series: [S_KM], fmt: fKm, vazio: 'Nenhum km lançado neste período.', itens: cliKm.map(x => ({ rot: x.nome, valores: [x.km], extra: fOps(x.n) })) });
+  graficoBarras($('#ind-g-man'), { titulo: 'Manutenção por caminhão', series: [S_MANUT], fmt: fR, vazio: 'Nenhuma manutenção neste período.', itens: pcMan.map(x => ({ rot: rotCamGraf(x.c), valores: [x.manut], extra: plural(x.nMan, 'serviço', 'serviços') })) });
+
+  const r = v => `<td class="n">${esc(fR(v))}</td>`, n = v => `<td class="n">${nf0.format(v)}</td>`;
+  const tot = (f, ...cols) => `<tr><td>Total</td>${cols.map(c => f(soma(I.meses, m => m[c]))).join('')}</tr>`;
+  tabela('#ind-t-mes', [['Mês'], ['Faturamento', 'n'], ['Recebido', 'n'], ['A receber', 'n']], I.meses.map(m => `<tr><td>${esc(mesLongo(m.mes))}</td>${r(m.fat)}${r(m.pago)}${r(m.rec)}</tr>`), tot(r, 'fat', 'pago', 'rec'), '');
+  tabela('#ind-t-ops', [['Mês'], ['Operações', 'n']], I.meses.map(m => `<tr><td>${esc(mesLongo(m.mes))}</td>${n(m.n)}</tr>`), tot(n, 'n'), '');
+  tabela('#ind-t-cam', [['Caminhão'], ['Operações', 'n'], ['Faturamento', 'n'], ['Recebido', 'n'], ['A receber', 'n']], I.pc.filter(x => x.n).map(x => `<tr><td>${celCam(x.c)}</td>${n(x.n)}${r(x.fat)}${r(x.pago)}${r(x.rec)}</tr>`), '', 'Nenhuma operação neste período.');
+  tabela('#ind-t-cli', [['Cliente'], ['Operações', 'n'], ['Faturamento', 'n'], ['A receber', 'n']], I.clientes.map(x => `<tr><td>${esc(x.nome)}</td>${n(x.n)}${r(x.valor)}${r(x.receber)}</tr>`), '', 'Nenhuma operação com valor neste período.');
+  tabela('#ind-t-mot', [['Motorista'], ['Operações', 'n'], ['Faturamento', 'n']], I.mots.map(m => `<tr><td>${esc(m.nome)}</td>${n(m.n)}${r(m.fat)}</tr>`), '', 'Nenhuma operação neste período.');
+  const k = v => `<td class="n">${esc(fKm(v))}</td>`;
+  tabela('#ind-t-kmdia', [[titKm === 'Km por mês' ? 'Mês' : 'Dia'], ['Km', 'n']], kmDia.map(b => `<tr><td>${esc(b.longo)}</td>${k(b.valores[0])}</tr>`), `<tr><td>Total</td>${k(soma(kmDia, b => b.valores[0]))}</tr>`, 'Nenhum km lançado neste período.');
+  tabela('#ind-t-kmcam', [['Caminhão'], ['Km', 'n'], ['Horas', 'n'], ['Dias trabalhados', 'n']], pcKm.map(x => `<tr><td>${celCam(x.c)}</td>${k(x.km)}<td class="n">${esc(fH(x.horas))}</td>${n(x.dias)}</tr>`), '', 'Nenhum km lançado neste período.');
+  tabela('#ind-t-kmcli', [['Cliente'], ['Operações', 'n'], ['Km', 'n']], cliKm.map(x => `<tr><td>${esc(x.nome)}</td>${n(x.n)}${k(x.km)}</tr>`), '', 'Nenhum km lançado neste período.');
+  tabela('#ind-t-man', [['Caminhão'], ['Serviços', 'n'], ['Manutenção', 'n']], pcMan.map(x => `<tr><td>${celCam(x.c)}</td>${n(x.nMan)}${r(x.manut)}</tr>`), '', 'Nenhuma manutenção neste período.');
+}
+function planilhaInd(I) {
+  const camTxt = I.c ? rotuloCam(I.c) : 'Todos os caminhões', sub = NOME_APP + ' · ' + emitido().toLowerCase();
+  const linha = (rot, v, s) => [{ v: rot, s: XS.forte }, { v, s }];
+  const pct = (a, b) => (b ? Math.round(a / b * 100) : '');
+  return montarXlsx([
+    { nome: 'Indicadores', larguras: [30, 16, 11, 14, 14, 14, 14, 11], linhas: [
+      [{ v: 'Indicadores do Controle de Operação', s: XS.titulo }], [{ v: sub, s: XS.fraco }], [],
+      linha('Período', I.per.nome, XS.txt), linha('Caminhão', camTxt, XS.txt), [],
+      linha('Operações', I.T.n, XS.inteiro), linha('Faturamento', I.T.fat, XS.moeda), linha('Recebido', I.T.pago, XS.moeda), linha('A receber', I.T.rec, XS.moeda),
+      linha('Atrasado (mais de ' + PRAZO_RECEBER + ' dias)', I.atrasado, XS.moeda), linha('Km rodados', I.km, XS.intForte), linha('Horas de munck', I.horas || '', XS.txt),
+      linha('Ticket médio', I.comValor ? Math.round(I.T.fat / I.comValor * 100) / 100 : '', XS.moeda), linha('Uso do munck (%)', pct(I.usou, I.T.n), XS.inteiro), linha('Manutenção', I.manut, XS.moeda),
+      linha('Orçamentos enviados', I.enviados, XS.inteiro), linha('Orçamentos aprovados', I.aprovados, XS.inteiro), linha('Taxa de conversão (%)', pct(I.aprovados, I.enviados), XS.inteiro),
+      [], [{ v: 'Por caminhão', s: XS.forte }], ['Placa', 'Apelido', 'Operações', 'Faturamento', 'Recebido', 'A receber', 'Manutenção', 'Km rodados'].map(c => ({ v: c, s: XS.cab })),
+      ...I.pc.map(x => [xF(x.c ? mostraPlaca(x.c.placa) : '(apagado)'), xT(x.c ? x.c.apelido : ''), xN(x.n), { v: x.fat, s: XS.moeda }, { v: x.pago, s: XS.moeda }, { v: x.rec, s: XS.moeda }, { v: x.manut, s: XS.moeda }, xN(x.km)]),
+    ] },
+    abaSimples('Por mês', 'Por mês: últimos 12 meses', sub + ' · ' + camTxt, ['Mês', 'Operações', 'Faturamento', 'Recebido', 'A receber'], [20, 11, 14, 14, 14],
+      I.meses.map(m => [xT(mesLongo(m.mes)), xN(m.n), { v: m.fat, s: XS.moeda }, { v: m.pago, s: XS.moeda }, { v: m.rec, s: XS.moeda }])),
+  ]);
 }
 
 /* ====================================================================
@@ -3190,6 +3348,7 @@ async function baixarExcel(qual, id) {
   let arq, nome;
   try {
     if (qual === 'rel') { arq = planilhaRel(); const c = cam($('#rel-cam').value); nome = 'relatorio-munck-' + (c ? c.placa.toLowerCase() + '-' : '') + P.ini + '-a-' + P.fim + '.xlsx'; }
+    else if (qual === 'ind') { const I = calcInd(); arq = planilhaInd(I); nome = 'indicadores-operacao-' + (I.c ? I.c.placa.toLowerCase() + '-' : '') + I.per.ini + '-a-' + I.per.fim + '.xlsx'; }
     else { arq = planilhaTudo(); nome = 'controle-operacao-' + hojeISO() + '.xlsx'; }
   } catch (e) { toast('Não consegui montar a planilha.', true); return; }
   if (await baixar(nome, arq, XLSX_TIPO)) toast('Planilha salva.');
@@ -3276,6 +3435,21 @@ function ligarEventos() {
     window.scrollTo(0, 0);
   });
   document.addEventListener('pointermove', dicaGrafico);
+  // no papel (Baixar PDF ou Ctrl+P no Painel): tema claro e as tabelas dos gráficos abertas; depois volta como estava
+  let antesDeImprimir = null;
+  window.addEventListener('beforeprint', () => {
+    if (UI.aba !== 'painel' || antesDeImprimir) return;
+    antesDeImprimir = { tema: document.documentElement.getAttribute('data-theme'), fechados: $$('#indicadores details:not([open])') };
+    document.documentElement.setAttribute('data-theme', 'light');
+    antesDeImprimir.fechados.forEach(d => { d.open = true; });
+  });
+  window.addEventListener('afterprint', () => {
+    const a = antesDeImprimir;
+    if (!a) return;
+    antesDeImprimir = null;
+    if (a.tema == null) document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', a.tema);
+    a.fechados.forEach(d => { d.open = false; });
+  });
   document.addEventListener('pointerdown', dicaGrafico);
   document.addEventListener('click', e => {
     const per = e.target.closest('[data-periodo]');
@@ -3320,6 +3494,8 @@ function ligarEventos() {
         break;
       }
       case 'rel-excel': baixarExcel('rel'); break;
+      case 'ind-excel': baixarExcel('ind'); break;
+      case 'ind-pdf': try { window.print(); } catch (er) { /* sem impressão aqui */ } break;
       case 'rel-ver-cam': $('#rel-cam').value = b.dataset.cam; render(); window.scrollTo(0, 0); break;
       case 'nova-man': {
         const m = D.manutencoes.get(alvo[1]);
@@ -3356,7 +3532,7 @@ function ligarEventos() {
       if (row && el.classList.contains('p-origem') && el.value === 'comprada' && m && !$('.p-nome', row).value) $('.p-nome', row).value = m.nome;
       calcMan(); calcPecas(); return;
     }
-    if (['fa-quando', 'fa-cam', 'fa-cliente', 'fk-cam', 'fk-cliente', 'fk-pago', 'fk-mes', 'fm-cam', 'fm-mes', 'rel-cam'].includes(el.id)) { UI.confirmar = null; render(); }
+    if (['fa-quando', 'fa-cam', 'fa-cliente', 'fk-cam', 'fk-cliente', 'fk-pago', 'fk-mes', 'fm-cam', 'fm-mes', 'rel-cam', 'ind-periodo', 'ind-cam'].includes(el.id)) { UI.confirmar = null; render(); }
     else if (el.id === 'p-ini' || el.id === 'p-fim') { UI.pIni = $('#p-ini').value; UI.pFim = $('#p-fim').value; render(); }
     else if (el.id === 'arquivo-copia') { const a = el.files && el.files[0]; el.value = ''; if (a) carregarCopia(a); }
   });
