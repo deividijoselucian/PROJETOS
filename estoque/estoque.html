@@ -10,6 +10,7 @@
   --accent: #4D7C0F; --accent-hover: #3F6212; --accent-ink: #FFFFFF; --accent-soft: #E7F0D8;
   --ok: #0B7550; --ok-soft: #DBF2E7; --warn: #8A5300; --warn-soft: #FBEDD3; --bad: #BA2E29; --bad-soft: #FBE2E0;
   --barra: #1A1D17; --barra-ink: #F3F5F0; --barra-muted: #ABB2A3; --barra-line: #2F3529; --faixa: #F2C230;
+  --chart-grid: #E1E6DA; --chart-base: #9AA391; --chart-meta: #171A14; --s-ent: #2a78d6; --s-sai: #eb6834; --realce: brightness(0.82);
   --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
   --body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --sombra: 0 1px 2px rgba(23, 26, 20, 0.06), 0 6px 18px rgba(23, 26, 20, 0.05);
@@ -21,6 +22,7 @@
     --accent: #A3D977; --accent-hover: #BDE89A; --accent-ink: #10120E; --accent-soft: #26331A;
     --ok: #4FCB96; --ok-soft: #12372A; --warn: #F1B65C; --warn-soft: #3A2A0F; --bad: #FF8F87; --bad-soft: #421D1C;
     --barra: #0B0C09; --barra-line: #24291F; --sombra: none; color-scheme: dark;
+    --chart-grid: #2A3024; --chart-base: #4D5546; --chart-meta: #ECEFE7; --s-ent: #3987e5; --s-sai: #d95926; --realce: brightness(1.22);
   }
 }
 :root[data-theme="dark"] {
@@ -28,6 +30,7 @@
   --accent: #A3D977; --accent-hover: #BDE89A; --accent-ink: #10120E; --accent-soft: #26331A;
   --ok: #4FCB96; --ok-soft: #12372A; --warn: #F1B65C; --warn-soft: #3A2A0F; --bad: #FF8F87; --bad-soft: #421D1C;
   --barra: #0B0C09; --barra-line: #24291F; --sombra: none; color-scheme: dark;
+  --chart-grid: #2A3024; --chart-base: #4D5546; --chart-meta: #ECEFE7; --s-ent: #3987e5; --s-sai: #d95926; --realce: brightness(1.22);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -51,6 +54,7 @@ h1, h2, h3, p { margin: 0; }
 .estado[data-modo="erro"]::before { background: #FF8F87; }
 @media (max-width: 520px) { .estado { font-size: 0; gap: 0; padding: 7px; } .marca-sub, .quem #quem-nome, .quem .longo { display: none; } }
 .wrap { padding-block: 20px 64px; display: flex; flex-direction: column; gap: 20px; }
+#tudo { display: flex; flex-direction: column; gap: 20px; } /* o mesmo espaço do .wrap entre os blocos */
 .h1 { font-family: var(--display); font-weight: 700; font-size: 1.9rem; line-height: 1.1; }
 .h2 { font-family: var(--display); font-weight: 600; font-size: 1.35rem; line-height: 1.15; }
 .hint { color: var(--muted); font-size: 0.92rem; }
@@ -120,6 +124,44 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 .f-msg.erro { color: var(--bad); }
 .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 20; background: var(--ink); color: var(--bg); font-weight: 600; padding: 11px 18px; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.22); max-width: calc(100% - 32px); width: max-content; }
 .toast.erro { background: var(--bad); color: #FFFFFF; }
+/* indicadores e gráficos (o mesmo SVG do DECONTO, desenhado aqui, sem biblioteca) */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; container-type: inline-size; box-shadow: var(--sombra); }
+.kpi-rot { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.kpi-val { font-family: var(--display); font-weight: 700; font-size: 2rem; font-size: min(2rem, 15cqi); line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kpi-sub { font-size: 0.86rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 16px; }
+.graf { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.graf figcaption { display: flex; flex-direction: column; gap: 2px; }
+.graf figcaption strong { font-family: var(--display); font-size: 1.2rem; font-weight: 600; line-height: 1.15; }
+.graf figcaption span { font-size: 0.86rem; color: var(--muted); }
+.graf select { width: auto; max-width: 100%; align-self: flex-start; min-height: 40px; padding: 7px 10px; font-size: 0.92rem; background: var(--surface); }
+.legenda { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.86rem; color: var(--muted); }
+.legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.legenda i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.grafico-box { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 10px 6px; min-height: 90px; }
+.grafico-box svg { display: block; width: 100%; height: auto; overflow: visible; }
+.grafico-box text { fill: var(--muted); font: 500 11px var(--body); font-variant-numeric: tabular-nums; }
+.grafico-box text.rot-cat { fill: var(--ink); font-weight: 600; font-size: 12px; }
+.grafico-box text.val { fill: var(--ink); font-weight: 600; font-size: 12px; }
+.grafico-box .grade { stroke: var(--chart-grid); stroke-width: 1; }
+.grafico-box .base { stroke: var(--chart-base); stroke-width: 1; }
+.grafico-box .ref { stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; stroke: var(--chart-meta); }
+.grafico-box text.ref-rot { font-weight: 700; fill: var(--chart-meta); }
+.grafico-box text.val, .grafico-box text.ref-rot { paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+.grafico-box .col:hover .marca, .grafico-box .col.ativa .marca { filter: var(--realce); }
+.grafico-box .alvo { fill: transparent; }
+.dica-graf { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 0.84rem; line-height: 1.4; padding: 6px 10px; border-radius: 7px; white-space: nowrap; transform: translate(-50%, calc(-100% - 10px)); font-variant-numeric: tabular-nums; z-index: 3; }
+details.tabela-dados > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 0.92rem; padding: 6px 0; min-height: 36px; }
+/* Baixar PDF: imprime indicadores, gráficos e saldo; sem barra, formulários e botões */
+@media print {
+  .barra, .ficha, .filtros, #bloco-movs, .toast, .dica-graf, details.tabela-dados, button, select { display: none !important; }
+  body { background: #FFFFFF; }
+  .wrap { padding: 0; max-width: none; }
+  .graficos { grid-template-columns: 1fr; }
+  .kpi, .graf, .tanque, .tabela tr { break-inside: avoid; }
+  .tabela-box { overflow: visible; }
+}
 @media (pointer: coarse) { .lnk { min-height: 44px; padding: 10px 8px; } .btn.small, .filtros select, .filtros input { min-height: 44px; } }
 @media (max-width: 560px) { .h1 { font-size: 1.6rem; } .ficha { padding: 14px; } .tabela th, .tabela td { padding: 8px; } }
 </style>
@@ -158,6 +200,38 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
   <section class="bloco" id="bloco-tanques" hidden>
     <h2 class="h2">Tanques</h2>
     <div class="tanques" id="tanques"></div>
+  </section>
+
+  <section class="bloco" id="bloco-ind" hidden>
+    <div class="bloco-cab">
+      <div><h2 class="h2">Indicadores</h2><p class="hint" id="ind-periodo-txt"></p></div>
+      <div class="filtros">
+        <select id="ind-periodo" aria-label="Período"><option value="mes">Este mês</option><option value="passado">Mês passado</option><option value="12m">Últimos 12 meses</option><option value="ano">Este ano</option></select>
+        <button class="btn ghost small" type="button" data-acao="ind-excel">Baixar relatório (Excel)</button>
+        <button class="btn ghost small" type="button" data-acao="ind-pdf">Baixar PDF</button>
+      </div>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="graficos">
+      <figure class="graf" id="g-mes"><figcaption><strong>Entradas e saídas por mês</strong><span id="g-mes-sub"></span></figcaption>
+        <select id="ind-mat" aria-label="Material do gráfico de entradas e saídas"></select>
+        <div class="legenda"><span><i style="background:var(--s-ent)"></i>Entradas</span><span><i style="background:var(--s-sai)"></i>Saídas</span></div>
+        <div class="grafico-box" id="gr-mes"></div>
+        <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="tb-mes"></table></div></details></figure>
+      <figure class="graf" id="g-diesel"><figcaption><strong>Diesel do tanque por mês</strong><span>Litros comprados e litros que saíram (abastecimentos no DECONTO e saídas avulsas), últimos 12 meses.</span></figcaption>
+        <div class="legenda"><span><i style="background:var(--s-ent)"></i>Comprado</span><span><i style="background:var(--s-sai)"></i>Saiu do tanque</span></div>
+        <div class="grafico-box" id="gr-diesel"></div>
+        <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="tb-diesel"></table></div></details></figure>
+      <figure class="graf" id="g-nivel"><figcaption><strong>Nível do tanque</strong><span>Litros no tanque no fim de cada mês (o mês atual é agora).</span></figcaption>
+        <div class="grafico-box" id="gr-nivel"></div>
+        <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="tb-nivel"></table></div></details></figure>
+      <figure class="graf" id="g-top"><figcaption><strong>Materiais que mais saíram</strong><span id="g-top-sub"></span></figcaption>
+        <div class="grafico-box" id="gr-top"></div>
+        <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="tb-top"></table></div></details></figure>
+      <figure class="graf" id="g-min"><figcaption><strong>Saldo atual × mínimo</strong><span>Quanto tem de cada material perto do mínimo dele. A linha tracejada é o mínimo; a barra vai até 3 vezes o mínimo.</span></figcaption>
+        <div class="grafico-box" id="gr-min"></div>
+        <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="tb-min"></table></div></details></figure>
+    </div>
   </section>
 
   <form class="ficha" id="f-mov" novalidate>
@@ -392,7 +466,7 @@ function renderSaldo() {
   const cat = sel.value, busca = $('#busca').value.trim().toLowerCase();
   const lista = S.materiais.filter(m => (!cat || m.categoria === cat) && (!busca || [m.nome, m.local, m.categoria].join(' ').toLowerCase().includes(busca)))
     .sort((a, b) => (a.ativo === false) - (b.ativo === false) || a.nome.localeCompare(b.nome, 'pt-BR'));
-  const valor = ativos().reduce((t, m) => t + (m.saldo > 0 && m.precoMedio ? m.saldo * m.precoMedio : 0), 0);
+  const valor = valorEstoque();
   $('#saldo-resumo').textContent = S.materiais.length ? `${plural(ativos().length, 'material', 'materiais')} · ${fR(valor)} em estoque pelo preço médio` : '';
   const cab = '<thead><tr><th>Material</th><th>Categoria</th><th class="n">Saldo</th><th class="n">Mínimo</th><th>Situação</th><th class="n">Preço médio</th><th class="n"></th></tr></thead>';
   if (!lista.length) { $('#t-saldo').innerHTML = cab + `<tbody><tr><td colspan="7" class="vazio-txt">${S.materiais.length ? 'Nada com esse filtro.' : 'Nenhum material cadastrado. Comece por “Cadastrar material ou tanque”.'}</td></tr></tbody>`; return; }
@@ -453,6 +527,7 @@ function render() {
   renderListas();
   renderAvisos();
   renderTanques();
+  renderIndicadores();
   renderSaldo();
   renderMovs();
 }
@@ -708,14 +783,270 @@ function planilhaEstoque() {
     abaSimples('Movimentos', 'Entradas e saídas', sub, ['Data', 'Material', 'O quê', 'Quantidade', 'Unidade', 'Valor unitário', 'Detalhe', 'Conta no saldo'], [12, 30, 26, 12, 9, 13, 40, 30], movs),
   ]);
 }
-async function baixarExcel() {
+async function baixarExcel(montar = planilhaEstoque, nome = 'estoque') {
   let arq;
-  try { arq = planilhaEstoque(); } catch (e) { toast('Não consegui montar a planilha.', true); return; }
+  try { arq = montar(); } catch (e) { toast('Não consegui montar a planilha.', true); return; }
   const url = URL.createObjectURL(arq), a = document.createElement('a');
-  a.href = url; a.download = 'estoque-' + hojeISO() + '.xlsx'; a.rel = 'noopener';
+  a.href = url; a.download = nome + '-' + hojeISO() + '.xlsx'; a.rel = 'noopener';
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2000);
   toast('Planilha salva.');
+}
+
+/* ---------- gráficos de colunas e de barras (copiados do DECONTO; "lado" põe as séries lado a lado em vez de empilhar) ---------- */
+function passoBonito(bruto) {
+  if (!(bruto > 0)) return 1;
+  const pot = Math.pow(10, Math.floor(Math.log10(bruto)));
+  const f = bruto / pot;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * pot;
+}
+function barraCima(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+function barraDireita(x, y, w, h, r) {
+  r = Math.min(r, h / 2, w);
+  return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
+}
+function larguraDe(box) { return Math.max(280, Math.round((box.clientWidth || 680) - 22)); }
+const vazioGraf = (box, txt) => { box.innerHTML = `<p class="vazio-txt">${esc(txt)}</p>`; };
+const r2 = n => Math.round(n * 10) / 10;
+const nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+function graficoColunas(box, o) {
+  const series = o.series;
+  const tot = b => b.valores.reduce((t, v) => t + (v || 0), 0), alto = o.lado ? b => Math.max(0, ...b.valores) : tot;
+  if (!o.baldes.length || !o.baldes.some(b => tot(b) > 0)) return vazioGraf(box, o.vazio || 'Nada lançado neste período.');
+  const W = larguraDe(box), H = W < 520 ? 210 : 240;
+  const fe = o.fmtEixo || (v => nf0.format(v));
+  const max = Math.max(...o.baldes.map(alto), o.meta || 0);
+  const passo = passoBonito(max / 4), topo = Math.max(passo, Math.ceil(max / passo - 1e-9) * passo);
+  const mE = Math.max(40, fe(topo).length * 6.6 + 12), mD = 10, mT = 20, mB = 24;
+  const pw = W - mE - mD, ph = H - mT - mB;
+  const y = v => r2(mT + ph - (v / topo) * ph);
+  const n = o.baldes.length, col = pw / n;
+  const bw = Math.max(2, Math.min(o.larguraMax || 30, col - 3, col * 0.72));
+  const cada = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(pw / 50))));
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.titulo || '')}">`;
+  for (let v = 0; v <= topo + 1e-9; v += passo) s += `<line x1="${mE}" x2="${W - mD}" y1="${y(v)}" y2="${y(v)}" class="grade"/><text x="${mE - 6}" y="${y(v) + 4}" text-anchor="end">${esc(fe(v))}</text>`;
+  o.baldes.forEach((b, i) => {
+    const cx = mE + col * i + col / 2, x0 = r2(cx - bw / 2);
+    const ultimo = b.valores.reduce((u, v, k) => (v > 0 ? k : u), -1);
+    let base = 0;
+    s += '<g class="col">';
+    b.valores.forEach((v, k) => {
+      if (!(v > 0)) return;
+      if (o.lado) { const w = bw / series.length; s += `<path class="marca" fill="${series[k].cor}" d="${barraCima(r2(x0 + k * w), y(v), r2(w - 1), r2(y(0) - y(v)), 3)}"/>`; return; }
+      const yT = y(base + v), yB = y(base);
+      const gT = k === ultimo ? 0 : 1, gB = base > 0 ? 1 : 0;
+      const h = Math.max(0.6, yB - yT - gT - gB);
+      s += k === ultimo
+        ? `<path class="marca" fill="${series[k].cor}" d="${barraCima(x0, yT + gT, r2(bw), h, 4)}"/>`
+        : `<rect class="marca" fill="${series[k].cor}" x="${x0}" y="${yT + gT}" width="${r2(bw)}" height="${r2(h)}"/>`;
+      base += v;
+    });
+    const linhas = [b.longo];
+    if (series.length > 1) { series.forEach((se, k) => linhas.push(se.nome + ': ' + o.fmt(b.valores[k] || 0))); if (!o.lado) linhas.push('Total: ' + o.fmt(tot(b))); }
+    else linhas.push(o.fmt(tot(b)));
+    s += `<rect class="alvo" x="${r2(mE + col * i)}" y="${mT}" width="${r2(col)}" height="${ph + mB}" data-dica="${esc(linhas.join('\n'))}"/></g>`;
+    if (i % cada === 0) s += `<text x="${r2(cx)}" y="${H - 6}" text-anchor="middle">${esc(b.curto)}</text>`;
+  });
+  s += `<line x1="${mE}" x2="${W - mD}" y1="${mT + ph}" y2="${mT + ph}" class="base"/>`;
+  if (o.meta) s += `<line x1="${mE}" x2="${W - mD}" y1="${y(o.meta)}" y2="${y(o.meta)}" class="ref"/><text class="ref-rot" x="${W - mD}" y="${Math.max(11, y(o.meta) - 5)}" text-anchor="end">${esc(o.rotMeta)}</text>`;
+  box.innerHTML = s + '</svg>';
+}
+/* barras na horizontal, uma por item, com o valor escrito na ponta (item.txt e item.cor mudam o texto e a cor; "todos" mostra também os zerados) */
+function graficoBarras(box, o) {
+  const series = o.series;
+  const tot = it => it.valores.reduce((t, v) => t + (v || 0), 0);
+  const itens = o.todos ? o.itens : o.itens.filter(it => tot(it) > 0);
+  if (!itens.length) return vazioGraf(box, o.vazio || 'Nada lançado neste período.');
+  const W = larguraDe(box);
+  const corta = t => (t.length > 25 ? t.slice(0, 24) + '…' : t);
+  const mE = Math.min(176, Math.max(62, Math.max(...itens.map(it => corta(it.rot).length)) * 6.9 + 12));
+  const textos = itens.map(it => it.txt || o.fmt(tot(it)));
+  const mD = Math.min(190, Math.max(...textos.map(t => t.length * 6.7)) + 12);
+  const linha = 30, esp = 16, mT = o.meta ? 22 : 6, mB = 6;
+  const H = mT + itens.length * linha + mB;
+  const pw = Math.max(60, W - mE - mD);
+  const max = Math.max(...itens.map(tot), o.meta || 0) || 1;
+  const x = v => r2(mE + (v / max) * pw);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.titulo || '')}">`;
+  s += `<line x1="${mE}" x2="${mE}" y1="${mT - 2}" y2="${H - mB}" class="base"/>`;
+  if (o.meta) {
+    const xm = x(o.meta);
+    const anc = xm > W - 90 ? 'end' : xm < mE + 60 ? 'start' : 'middle';
+    s += `<line x1="${xm}" x2="${xm}" y1="${mT - 4}" y2="${H - mB}" class="ref"/><text class="ref-rot" x="${xm}" y="${mT - 8}" text-anchor="${anc}">${esc(o.rotMeta)}</text>`;
+  }
+  itens.forEach((it, i) => {
+    const yc = mT + i * linha + linha / 2, y0 = yc - esp / 2;
+    const ultimo = it.valores.reduce((u, v, k) => (v > 0 ? k : u), -1);
+    let base = 0;
+    s += '<g class="col">';
+    s += `<text class="rot-cat" x="${mE - 8}" y="${yc + 4}" text-anchor="end">${esc(corta(it.rot))}</text>`;
+    it.valores.forEach((v, k) => {
+      if (!(v > 0)) return;
+      const xa = x(base) + (base > 0 ? 1 : 0), xb = x(base + v) - (k === ultimo ? 0 : 1);
+      const w = Math.max(0.6, xb - xa), cor = it.cor || series[k].cor;
+      s += k === ultimo
+        ? `<path class="marca" fill="${cor}" d="${barraDireita(xa, y0, r2(w), esp, 4)}"/>`
+        : `<rect class="marca" fill="${cor}" x="${xa}" y="${y0}" width="${r2(w)}" height="${esp}"/>`;
+      base += v;
+    });
+    s += `<text class="val" x="${x(tot(it)) + 6}" y="${yc + 4}">${esc(textos[i])}</text>`;
+    s += `<rect class="alvo" data-eixo="h" x="0" y="${mT + i * linha}" width="${W}" height="${linha}" data-dica="${esc([it.rot, textos[i]].join('\n'))}"/></g>`;
+  });
+  box.innerHTML = s + '</svg>';
+}
+function dicaGrafico(e) {
+  const alvo = e.target && e.target.closest ? e.target.closest('.grafico-box [data-dica]') : null;
+  $$('.grafico-box .col.ativa').forEach(g => { if (!alvo || !g.contains(alvo)) g.classList.remove('ativa'); });
+  $$('.grafico-box .dica-graf').forEach(d => { if (!alvo || !d.parentNode.contains(alvo)) d.hidden = true; });
+  if (!alvo) return;
+  const box = alvo.closest('.grafico-box');
+  let dica = box.querySelector('.dica-graf');
+  if (!dica) { dica = document.createElement('div'); dica.className = 'dica-graf'; box.appendChild(dica); }
+  const g = alvo.closest('.col');
+  if (g) g.classList.add('ativa');
+  const linhas = alvo.getAttribute('data-dica').split('\n');
+  dica.innerHTML = '<b>' + esc(linhas[0]) + '</b>' + linhas.slice(1).map(l => '<br>' + esc(l)).join('');
+  dica.hidden = false;
+  const rb = box.getBoundingClientRect();
+  const marca = g && g.querySelector('.marca');
+  const rm = (marca || alvo).getBoundingClientRect();
+  const cx = alvo.dataset.eixo === 'h' ? (e.clientX || rm.right) - rb.left : rm.left + rm.width / 2 - rb.left;
+  const larg = dica.offsetWidth;
+  dica.style.left = Math.min(Math.max(cx, larg / 2 + 4), rb.width - larg / 2 - 4) + 'px';
+  dica.style.top = Math.max(rm.top - rb.top, 8) + 'px';
+}
+
+/* ---------- indicadores: tudo sai dos saldos e movimentos que o servidor já calculou ---------- */
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const PERIODOS = { mes: 'Este mês', passado: 'Mês passado', '12m': 'Últimos 12 meses', ano: 'Este ano' };
+const S_ENT = { nome: 'Entradas', cor: 'var(--s-ent)' }, S_SAI = { nome: 'Saídas', cor: 'var(--s-sai)' };
+const soma = (l, f) => l.reduce((t, x) => t + f(x), 0);
+const valorEstoque = () => ativos().reduce((t, m) => t + (m.saldo > 0 && m.precoMedio ? m.saldo * m.precoMedio : 0), 0);
+const mesLongo = k => MESES[+k.slice(5, 7) - 1] + ' de ' + k.slice(0, 4);
+const fimDoMes = k => iso(new Date(+k.slice(0, 4), +k.slice(5, 7), 0));
+const ehSaida = x => x.tipo !== 'medicao' && x.qtd < 0;
+function ultimos12Meses() { const d = new Date(); return Array.from({ length: 12 }, (_, i) => iso(new Date(d.getFullYear(), d.getMonth() - 11 + i, 1)).slice(0, 7)); }
+function periodo(p) {
+  const d = new Date(), mes = hojeISO().slice(0, 7);
+  if (p === 'passado') { const k = iso(new Date(d.getFullYear(), d.getMonth() - 1, 1)).slice(0, 7); return [k + '-01', fimDoMes(k)]; }
+  if (p === '12m') return [ultimos12Meses()[0] + '-01', fimDoMes(mes)];
+  if (p === 'ano') return [d.getFullYear() + '-01-01', d.getFullYear() + '-12-31'];
+  return [mes + '-01', fimDoMes(mes)];
+}
+// compra pelo valor dela; saída (e compra sem valor) pelo preço médio de agora
+function valorMov(x) {
+  const m = S.porId.get(x.materialId), pu = x.tipo === 'entrada' && x.valorUnit != null ? x.valorUnit : m && m.precoMedio;
+  return pu == null ? 0 : Math.abs(x.qtd) * pu;
+}
+/* nível no fim de cada mês: a mesma conta do saldo (a medição vale como verdade, o resto soma),
+   com os movimentos na ordem do servidor, que vêm do mais novo para o mais antigo */
+function nivelPorMes(ids, meses) {
+  const asc = S.movimentos.filter(x => ids.has(x.materialId)).reverse(), saldo = new Map();
+  let i = 0;
+  return meses.map(k => {
+    for (; i < asc.length && asc[i].data.slice(0, 7) <= k; i++) { const x = asc[i]; saldo.set(x.materialId, x.tipo === 'medicao' ? x.qtd : (saldo.get(x.materialId) || 0) + x.qtd); }
+    return Math.round(soma([...saldo.values()], v => v) * 1000) / 1000;
+  });
+}
+function tabelaHTML(cab, linhas) {
+  const cel = (tag, c, i) => `<${tag}${tag === 'th' ? ' scope="col"' : ''}${i ? ' class="n"' : ''}>${esc(c)}</${tag}>`;
+  return '<thead><tr>' + cab.map((c, i) => cel('th', c, i)).join('') + '</tr></thead><tbody>' + linhas.map(l => '<tr>' + l.map((c, i) => cel('td', c, i)).join('') + '</tr>').join('') + '</tbody>';
+}
+let IND = null; // o que está na tela, para a planilha
+function renderIndicadores() {
+  const mats = ativos();
+  $('#bloco-ind').hidden = !mats.length;
+  if (!mats.length) return;
+  const per = $('#ind-periodo').value, [de, ate] = periodo(per);
+  const periodoTxt = `${PERIODOS[per]}: ${fmtData(de)} a ${fmtData(ate)}`;
+  $('#ind-periodo-txt').textContent = periodoTxt;
+  const noPeriodo = S.movimentos.filter(x => x.tipo !== 'medicao' && x.data >= de && x.data <= ate);
+  const ent = noPeriodo.filter(x => x.tipo === 'entrada'), sai = noPeriodo.filter(ehSaida);
+  const temCusto = mats.some(m => m.precoMedio != null), comMin = mats.filter(m => m.minimo != null);
+  const tqs = mats.filter(m => m.tanque && !/arla/i.test(m.combustivel || '')), tqIds = new Set(tqs.map(t => t.id));
+  const fL = v => fQ(v, 'L');
+
+  const kpis = [];
+  if (temCusto) kpis.push(['Valor em estoque', fR(valorEstoque()), 'pelo preço médio']);
+  if (comMin.length) kpis.push(['No mínimo ou abaixo', nf.format(comMin.filter(m => m.saldo <= m.minimo).length), `de ${plural(comMin.length, 'material com mínimo', 'materiais com mínimo')}`]);
+  kpis.push(['Entradas no período', temCusto ? fR(soma(ent, valorMov)) : nf.format(ent.length), temCusto ? plural(ent.length, 'compra', 'compras') : ent.length === 1 ? 'compra' : 'compras']);
+  kpis.push(['Saídas no período', temCusto ? fR(soma(sai, valorMov)) : nf.format(sai.length), temCusto ? plural(sai.length, 'saída', 'saídas') + ' pelo preço médio' : sai.length === 1 ? 'saída' : 'saídas']);
+  if (tqs.length) {
+    // a mesma conta do servidor (dias = saldo ÷ média diária dos últimos 30 dias), com os tanques somados
+    const litros = soma(tqs, t => t.saldo), porDia = soma(tqs, t => t.consumo30 || 0) / 30;
+    kpis.push(['Diesel no tanque agora', fL(litros), 'de ' + fL(soma(tqs, t => t.capacidade || 0))]);
+    kpis.push(['Dias que ainda dá', porDia > 0 ? nf.format(Math.max(0, Math.floor(litros / porDia))) : '—', porDia > 0 ? `gastando ~${fL(porDia)} por dia (média dos últimos 30 dias)` : 'sem consumo nos últimos 30 dias']);
+  }
+  $('#kpis').innerHTML = kpis.map(([r, v, s]) => `<div class="kpi"><span class="kpi-rot">${esc(r)}</span> <span class="kpi-val">${esc(v)}</span> <span class="kpi-sub">${esc(s)}</span></div>`).join('');
+
+  const meses = ultimos12Meses(), porMes = (l, f) => meses.map(k => soma(l.filter(x => x.data.slice(0, 7) === k), f));
+  const baldes = (...series) => meses.map((k, i) => ({ curto: MESES[+k.slice(5, 7) - 1].slice(0, 3), longo: mesLongo(k), valores: series.map(se => se[i]) }));
+  // a) entradas e saídas: em R$ (todos os materiais) ou na quantidade de um material
+  const selMat = $('#ind-mat');
+  trocarOpcoes(selMat, (temCusto ? '<option value="">Todos os materiais (em R$)</option>' : '') + mats.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(m => `<option value="${esc(m.id)}">${esc(m.nome)} (${esc(m.unidade)})</option>`).join(''));
+  const mSel = S.porId.get(selMat.value), fA = mSel ? x => Math.abs(x.qtd) : valorMov, fmtA = mSel ? v => fQ(v, mSel.unidade) : fR;
+  const doA = S.movimentos.filter(x => !mSel || x.materialId === mSel.id);
+  const serieEnt = porMes(doA.filter(x => x.tipo === 'entrada'), fA), serieSai = porMes(doA.filter(ehSaida), fA);
+  $('#g-mes-sub').textContent = mSel ? `Quantidade de ${mSel.nome} nos últimos 12 meses.` : 'Em R$, nos últimos 12 meses. As saídas pelo preço médio.';
+  graficoColunas($('#gr-mes'), { titulo: 'Entradas e saídas por mês', series: [S_ENT, S_SAI], lado: true, larguraMax: 36, baldes: baldes(serieEnt, serieSai), fmt: fmtA, fmtEixo: mSel ? v => nf0.format(v) : v => 'R$ ' + nf0.format(v), vazio: 'Nenhuma entrada ou saída nos últimos 12 meses.' });
+  $('#tb-mes').innerHTML = tabelaHTML(['Mês', 'Entradas', 'Saídas'], meses.map((k, i) => [mesLongo(k), fmtA(serieEnt[i]), fmtA(serieSai[i])]));
+  // b) e c) diesel do tanque
+  $('#g-diesel').hidden = $('#g-nivel').hidden = !tqs.length;
+  const doTq = S.movimentos.filter(x => tqIds.has(x.materialId));
+  const comprado = porMes(doTq.filter(x => x.tipo === 'entrada'), x => x.qtd), saiu = porMes(doTq.filter(ehSaida), x => -x.qtd), nivel = nivelPorMes(tqIds, meses);
+  if (tqs.length) {
+    graficoColunas($('#gr-diesel'), { titulo: 'Diesel do tanque por mês', series: [{ nome: 'Comprado', cor: 'var(--s-ent)' }, { nome: 'Saiu do tanque', cor: 'var(--s-sai)' }], lado: true, larguraMax: 36, baldes: baldes(comprado, saiu), fmt: fL, vazio: 'Nenhuma compra nem abastecimento do tanque nos últimos 12 meses.' });
+    $('#tb-diesel').innerHTML = tabelaHTML(['Mês', 'Comprado', 'Saiu do tanque'], meses.map((k, i) => [mesLongo(k), fL(comprado[i]), fL(saiu[i])]));
+    const minimo = soma(tqs, t => t.minimo || 0);
+    graficoColunas($('#gr-nivel'), { titulo: 'Nível do tanque no fim de cada mês', series: [{ nome: 'No tanque', cor: 'var(--accent)' }], baldes: baldes(nivel), fmt: fL, meta: minimo, rotMeta: 'mínimo ' + fL(minimo), vazio: 'Sem medição nem compra do tanque nos últimos 12 meses.' });
+    $('#tb-nivel').innerHTML = tabelaHTML(['Mês', 'No tanque'], meses.map((k, i) => [mesLongo(k), fL(nivel[i])]));
+  }
+  // d) o que mais saiu no período, sem os tanques (o diesel tem os gráficos dele)
+  const agg = new Map();
+  for (const x of sai) {
+    const m = S.porId.get(x.materialId);
+    if (!m || m.tanque) continue;
+    const a = agg.get(m.id) || agg.set(m.id, { m, q: 0, v: 0 }).get(m.id);
+    a.q -= x.qtd; a.v += valorMov(x);
+  }
+  const porValor = temCusto && [...agg.values()].every(a => a.v > 0);
+  const top = [...agg.values()].sort((a, b) => (porValor ? b.v - a.v : b.q - a.q)).slice(0, 10);
+  $('#g-top-sub').textContent = `${PERIODOS[per]}, ${porValor ? 'pelo valor (preço médio)' : 'pela quantidade'}. O diesel fica nos gráficos dele.`;
+  graficoBarras($('#gr-top'), { titulo: 'Materiais que mais saíram', series: [S_SAI], itens: top.map(a => ({ rot: a.m.nome, valores: [porValor ? a.v : a.q], txt: porValor ? fR(a.v) : fQ(a.q, a.m.unidade) })), fmt: fR, vazio: 'Nenhuma saída de material neste período.' });
+  $('#tb-top').innerHTML = tabelaHTML(['Material', 'Quantidade', 'Valor'], top.map(a => [a.m.nome, fQ(a.q, a.m.unidade), a.v ? fR(a.v) : '—']));
+  // e) saldo × mínimo, em % do mínimo para dar para comparar unidades diferentes; os 15 mais perto do mínimo
+  const perto = mats.filter(m => m.minimo > 0).map(m => ({ m, pct: (Math.max(0, m.saldo) / m.minimo) * 100 })).sort((a, b) => a.pct - b.pct).slice(0, 15);
+  $('#g-min').hidden = !perto.length;
+  if (perto.length) {
+    graficoBarras($('#gr-min'), { titulo: 'Saldo atual × mínimo', series: [{ nome: 'Saldo', cor: 'var(--ok)' }], todos: true, meta: 100, rotMeta: 'mínimo', fmt: v => nf0.format(v) + '%',
+      itens: perto.map(a => ({ rot: a.m.nome, valores: [Math.min(300, a.pct)], cor: `var(--${(SITUACAO[a.m.situacao] || ['ok'])[0]})`, txt: `${fQ(a.m.saldo, a.m.unidade)} · mín. ${fQ(a.m.minimo, a.m.unidade)}` })) });
+    $('#tb-min').innerHTML = tabelaHTML(['Material', 'Saldo', 'Mínimo', 'Situação'], perto.map(a => [a.m.nome, fQ(a.m.saldo, a.m.unidade), fQ(a.m.minimo, a.m.unidade), (SITUACAO[a.m.situacao] || [, ''])[1]]));
+  }
+  IND = { periodoTxt, kpis, meses, serieEnt, serieSai, rotA: mSel ? `${mSel.nome}, ${mSel.unidade}` : '', tanque: tqs.length > 0, comprado, saiu, nivel };
+}
+function planilhaIndicadores() {
+  const I = IND, d = new Date(), sub = I.periodoTxt + ' · emitido em ' + fmtData(iso(d)) + ' às ' + agoraHM();
+  const mats = ativos().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const cab = l => l.map(c => ({ v: c, s: XS.cab }));
+  const indicadores = { nome: 'Indicadores', larguras: [30, 16, 10, 11, 11, 12, 13, 16], linhas: [
+    [{ v: 'Indicadores do estoque', s: XS.titulo }], [{ v: sub, s: XS.fraco }], [],
+    cab(['Indicador', 'Valor', 'Detalhe']), ...I.kpis.map(([r, v, s]) => [xF(r), xT(v), s]), [],
+    cab(['Material', 'Categoria', 'Unidade', 'Saldo', 'Mínimo', 'Situação', 'Preço médio', 'Valor em estoque']),
+    ...mats.map(m => [xF(m.nome), xT(m.categoria), xT(m.unidade), xN(m.saldo), xN(m.minimo), xT((SITUACAO[m.situacao] || [, ''])[1]), xR(m.precoMedio), xR(m.saldo > 0 && m.precoMedio ? m.saldo * m.precoMedio : '')]),
+  ] };
+  const rot = I.rotA ? ` (${I.rotA})` : ' (R$)', vA = I.rotA ? xN : xR;
+  const colunas = ['Mês', 'Entradas' + rot, 'Saídas' + rot, ...(I.tanque ? ['Diesel comprado (L)', 'Diesel que saiu (L)', 'Diesel no fim do mês (L)'] : [])];
+  const linhas = I.meses.map((k, i) => [xT(mesLongo(k)), vA(I.serieEnt[i]), vA(I.serieSai[i]), ...(I.tanque ? [xN(I.comprado[i]), xN(I.saiu[i]), xN(I.nivel[i])] : [])]);
+  return montarXlsx([indicadores, abaSimples('Por mês', 'Últimos 12 meses', sub, colunas, [20, 22, 22, 20, 20, 24], linhas)]);
+}
+function imprimir() {
+  const raiz = document.documentElement, antes = raiz.getAttribute('data-theme');
+  raiz.setAttribute('data-theme', 'light'); // papel branco, mesmo no tema escuro
+  window.addEventListener('afterprint', () => { if (antes) raiz.setAttribute('data-theme', antes); else raiz.removeAttribute('data-theme'); }, { once: true });
+  window.print();
 }
 
 /* ---------- eventos ---------- */
@@ -745,6 +1076,8 @@ function ligarEventos() {
       case 'apagar-mov-nao': UI.confirmar = ''; renderMovs(); break;
       case 'apagar-mov-sim': UI.confirmar = ''; apagar('movimentos', b.dataset.id).then(() => toast('Apagado.'), er => toast(msgErro(er), true)); break;
       case 'excel': baixarExcel(); break;
+      case 'ind-excel': baixarExcel(planilhaIndicadores, 'estoque-indicadores'); break;
+      case 'ind-pdf': imprimir(); break;
     }
   });
   document.addEventListener('change', e => {
@@ -752,7 +1085,11 @@ function ligarEventos() {
     if (el.id === 'mov-tipo' || el.id === 'mov-mat') ajustarMov();
     else if (el.id === 'mat-cat') ajustarMat();
     else if (el.id === 'f-cat') renderSaldo();
+    else if (el.id === 'ind-periodo' || el.id === 'ind-mat') renderIndicadores();
   });
+  document.addEventListener('pointermove', dicaGrafico);
+  document.addEventListener('pointerdown', dicaGrafico);
+  document.addEventListener('pointerleave', () => dicaGrafico({ target: null }));
   document.addEventListener('input', e => { e.target.removeAttribute('aria-invalid'); if (e.target.id === 'busca') renderSaldo(); });
   document.addEventListener('submit', e => {
     e.preventDefault();
@@ -765,6 +1102,7 @@ function iniciar() {
   $('#mat-cat').innerHTML = CATEGORIAS.map(c => `<option>${esc(c)}</option>`).join('');
   $('#mat-un').innerHTML = UNIDADES.map(c => `<option>${esc(c)}</option>`).join('');
   $('#mat-comb').innerHTML = COMBUSTIVEIS.map(c => `<option>${esc(c)}</option>`).join('');
+  $('[data-acao="ind-pdf"]').hidden = !!window.claude; // dentro do Claude não há impressão
   ligarEventos();
   limparMov(false);
   render();
