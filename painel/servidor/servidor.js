@@ -978,6 +978,7 @@ async function rotear(req, res) {
     r.despesas = banco.lista('despesas'); // a aba Despesas: a lista e o acerto do mês, junto com as contas (os reembolsos)
     r.recorrentes = banco.lista('recorrentes'); // a aba Recorrentes (as contas de cada mês já estão em r.contas)
     r.contatos = banco.lista('contatos'); r.cobrancas = banco.lista('cobrancas'); // a aba Cobrança, junto com as contas vencidas
+    r.maquinas = banco.lista('maquinas'); r.servicos = banco.lista('servicos'); // a aba Máquinas
     return json(res, 200, r);
   }
   // "Receber" uma operação do Controle: grava pago na própria operação, que avisa o Controle e o Financeiro
