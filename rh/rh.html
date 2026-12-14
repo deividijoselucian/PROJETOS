@@ -9,13 +9,15 @@
   --accent: #0B7550; --accent-hover: #08583C; --accent-ink: #FFFFFF; --ok: #0B7550; --bad: #BA2E29; --warn: #8A5300;
   --ok-bg: #DBF2E7; --bad-bg: #FBE2E0; --warn-bg: #FBEDD3;
   --barra: #171C24; --barra-ink: #F3F5F8; --barra-muted: #A9B2C1; --barra-line: #2C3441; --faixa: #F2C230;
+  --chart-grid: #E1E6EE; --chart-base: #9AA4B5; --chart-bar: #3A4456; --s-azul: #2a78d6; --s-laranja: #eb6834; --realce: brightness(0.82);
   --display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif; --body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg: #0E1117; --surface: #161B24; --sunk: #1D2430; --ink: #E7EBF2; --muted: #9CA6B8; --line: #2B3443;
     --accent: #4FCB96; --accent-hover: #7AD9AF; --accent-ink: #0E1117; --ok: #4FCB96; --bad: #FF8F87; --warn: #F2B860;
-    --ok-bg: #12352A; --bad-bg: #3D1C1B; --warn-bg: #3A2A10; --barra: #0A0D12; --barra-line: #232A35; color-scheme: dark; }
+    --ok-bg: #12352A; --bad-bg: #3D1C1B; --warn-bg: #3A2A10; --barra: #0A0D12; --barra-line: #232A35; color-scheme: dark;
+    --chart-grid: #252E3B; --chart-base: #4A5568; --chart-bar: #A8B3C6; --s-azul: #3987e5; --s-laranja: #d95926; --realce: brightness(1.22); }
 }
 body { background: var(--bg); color: var(--ink); font: 16px/1.5 var(--body); min-height: 100vh; }
 h1, h2, p { margin: 0; }
@@ -115,6 +117,34 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
   .tabela { font-size: 10pt; } .tabela th, .tabela td { padding: 3px 6px; }
   .rolar { overflow: visible; }
 }
+/* Painel: indicadores e gráficos (o SVG do DECONTO, desenhado aqui, sem biblioteca) */
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 165px), 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; container-type: inline-size; }
+.kpi-rot { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.kpi-val { font-family: var(--display); font-weight: 700; font-size: 1.8rem; font-size: min(1.8rem, 14cqi); line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kpi-val.neg { color: var(--bad); }
+.kpi-sub { font-size: 0.84rem; color: var(--muted); }
+#p-impressao { display: none; }
+#p-atencao { display: flex; flex-direction: column; gap: 10px; }
+.p-grupo ul { margin: 4px 0 0; padding-left: 20px; }
+#p-t-func th.num { white-space: normal; } /* seis colunas: o título quebra a linha em vez de passar da folha */
+.grafico-box { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 10px 6px; min-height: 90px; }
+.grafico-box svg { display: block; width: 100%; height: auto; overflow: visible; }
+.grafico-box text { fill: var(--muted); font: 500 11px var(--body); font-variant-numeric: tabular-nums; }
+.grafico-box text.rot-cat, .grafico-box text.val { fill: var(--ink); font-weight: 600; font-size: 12px; }
+.grafico-box .grade { stroke: var(--chart-grid); stroke-width: 1; }
+.grafico-box .base { stroke: var(--chart-base); stroke-width: 1; }
+.grafico-box .col:hover .marca, .grafico-box .col.ativa .marca { filter: var(--realce); }
+.grafico-box .alvo { fill: transparent; }
+.dica-graf { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 0.84rem; line-height: 1.4; padding: 6px 10px; border-radius: 7px; white-space: nowrap; transform: translate(-50%, calc(-100% - 10px)); font-variant-numeric: tabular-nums; z-index: 3; }
+details.tabela-dados summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+/* na aba Painel, a impressão (Baixar PDF) leva só o Painel, no lugar do relatório */
+@media print {
+  body:has(#v-painel:not([hidden])) #v-relatorio { display: none !important; }
+  #v-painel details.tabela-dados, #v-painel .dica-graf { display: none !important; }
+  #p-impressao { display: block; }
+  #v-painel .bloco, #v-painel .kpi { break-inside: avoid; }
+}
 /* Férias */
 .fe-avisos ul { margin: 4px 0 0; padding-left: 20px; }
 @media print { #v-ferias { display: none !important; } }
@@ -135,6 +165,7 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
     <p class="hint">Ponto pelo celular, com foto e local, para conferência do RH. Ainda não é o ponto oficial: o REP-P (Portaria 671/2021) fica para outra fase.</p>
   </div>
   <nav class="abas" aria-label="Seções">
+    <a href="#painel" data-aba="painel">Painel</a>
     <a href="#registros" data-aba="registros">Registros</a>
     <a href="#funcionarios" data-aba="funcionarios">Funcionários</a>
     <a href="#relatorio" data-aba="relatorio">Relatório do mês</a>
@@ -147,7 +178,53 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
     <a href="#multas" data-aba="multas">Multas</a>
   </nav>
 
-  <section id="v-registros" aria-label="Registros">
+  <section id="v-painel" aria-label="Painel">
+    <div class="filtros">
+      <label>Mês <input type="month" id="p-mes"></label>
+      <label>Funcionário <select id="p-func"><option value="">Todos</option></select></label>
+      <div class="botoes"><button class="btn" type="button" data-acao="painel-excel">Baixar relatório (Excel)</button><button class="btn sec" type="button" data-acao="imprimir">Baixar PDF</button></div>
+    </div>
+    <p id="p-impressao"></p>
+    <p class="hint">Os números do mês com as contas das outras abas: horas e horas extras como no Relatório do mês, saldo como no Banco de horas. Falta é o dia de trabalho da jornada do cadastro sem nenhum registro (sem férias, feriado ou atestado), do primeiro registro do funcionário até ontem. O filtro de funcionário vale para os números, os gráficos por mês e a tabela; os avisos são de todos.</p>
+    <div class="kpis" id="p-kpis"></div>
+    <section class="bloco">
+      <h2>Horas trabalhadas e horas extras</h2>
+      <p class="hint">Últimos 12 meses. A coluna inteira é o que foi trabalhado; a parte de cima é a hora extra (acima da jornada do dia). Toque numa coluna para ver os números.</p>
+      <div class="legenda"><span><i style="background:var(--s-azul)"></i>Horas normais</span><span><i style="background:var(--s-laranja)"></i>Horas extras</span></div>
+      <div class="grafico-box" id="p-g-horas"></div>
+      <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="rolar"><table class="tabela" id="p-t-horas"></table></div></details>
+    </section>
+    <section class="bloco">
+      <h2 id="p-titulo-extras">Horas extras por funcionário</h2>
+      <p class="hint">Do mês escolhido, da maior para a menor.</p>
+      <div class="grafico-box" id="p-g-extras"></div>
+      <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="rolar"><table class="tabela" id="p-t-extras"></table></div></details>
+    </section>
+    <section class="bloco">
+      <h2>Faltas e atestados</h2>
+      <p class="hint">Últimos 12 meses, em dias. Atestado conta os dias corridos de atestado, licença e falta justificada.</p>
+      <div class="legenda"><span><i style="background:var(--s-laranja)"></i>Faltas</span><span><i style="background:var(--s-azul)"></i>Atestados</span></div>
+      <div class="grafico-box" id="p-g-faltas"></div>
+      <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="rolar"><table class="tabela" id="p-t-faltas"></table></div></details>
+    </section>
+    <section class="bloco">
+      <h2 id="p-titulo-saldo">Saldo do banco de horas</h2>
+      <p class="hint">O saldo acumulado de cada funcionário, como no Banco de horas: para a direita as horas a favor, para a esquerda as que ele deve.</p>
+      <div class="legenda"><span><i style="background:var(--s-azul)"></i>A favor</span><span><i style="background:var(--s-laranja)"></i>Deve</span></div>
+      <div class="grafico-box" id="p-g-saldo"></div>
+      <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="rolar"><table class="tabela" id="p-t-saldo"></table></div></details>
+    </section>
+    <section class="bloco">
+      <h2>Multas por mês</h2>
+      <p class="hint">Últimos 12 meses, pela data da infração, sem as canceladas. O valor está na tabela e ao tocar na coluna.</p>
+      <div class="grafico-box" id="p-g-multas"></div>
+      <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="rolar"><table class="tabela" id="p-t-multas"></table></div></details>
+    </section>
+    <section class="bloco"><h2>Precisa de atenção</h2><div id="p-atencao"></div></section>
+    <section class="bloco"><h2>Por funcionário</h2><div class="rolar"><table class="tabela" id="p-t-func"></table></div></section>
+  </section>
+
+  <section id="v-registros" aria-label="Registros" hidden>
     <div class="filtros">
       <label>Dia <input type="date" id="r-dia"></label>
       <label>Funcionário <select id="r-func"><option value="">Todos</option></select></label>
@@ -1326,15 +1403,20 @@ function devidoNoDia(f, data) {
 }
 const diaSeguinte = d => new Date(Date.parse(d + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10);
 const lancamentosDoMes = mes => todos('bancohoras').filter(l => String(l.data).startsWith(mes)).sort((a, b) => String(a.data).localeCompare(String(b.data)) || String(a.em).localeCompare(String(b.em)));
-// quem aparece no mês é quem aparece no Relatório do mês (relatorioMes)
-function bancoDeHoras(mes) {
-  const troca = trocas(), hoje = hojeISO(), fimMes = diasDoMes(mes).pop(), ini = new Map(), fim = new Map();
+// o primeiro e o último dia com registro que vale de cada funcionário: o banco de horas (e as faltas do Painel) contam dele
+function limitesPonto(troca) {
+  const ini = new Map(), fim = new Map();
   for (const p of D.pontos.values()) {
     if (!p.data || p.anulado || troca.has(p.id)) continue;
     const k = p.funcionarioId;
     if (!ini.has(k) || p.data < ini.get(k)) ini.set(k, p.data);
     if (!fim.has(k) || p.data > fim.get(k)) fim.set(k, p.data);
   }
+  return { ini, fim };
+}
+// quem aparece no mês é quem aparece no Relatório do mês (relatorioMes)
+function bancoDeHoras(mes) {
+  const troca = trocas(), hoje = hojeISO(), fimMes = diasDoMes(mes).pop(), { ini, fim } = limitesPonto(troca);
   const lancs = todos('bancohoras');
   return relatorioMes(mes).map(({ f }) => {
     const x = { f, trabalhadas: 0, devidas: 0, lancamentos: 0, acumulado: 0 };
@@ -2067,6 +2149,254 @@ document.addEventListener('click', e => {
 // o DECONTO e o Controle: lidos ao abrir e a cada 5 minutos, como o DECONTO lê o Controle
 if (window.PAINEL) { mulLerOutros(); setInterval(mulLerOutros, 300000); }
 
+/* ---------- Painel: indicadores e gráficos do mês ----------
+   As contas são as das outras abas: horas e acima da jornada do diaDe (as do Relatório do mês), o saldo do bancoDeHoras
+   e os avisos de cada aba. Falta: dia que deve jornada no Banco de horas (devidoNoDia: sem férias, feriado nem atestado),
+   sem registro nenhum, do primeiro registro do funcionário até ontem (desligado: até o último registro). Atestado: dias
+   corridos de atestado, licença ou falta justificada (a declaração de horas não conta dia). */
+const S_NORMAIS = { nome: 'Horas normais', cor: 'var(--s-azul)' }, S_EXTRAS = { nome: 'Horas extras', cor: 'var(--s-laranja)' };
+const S_FALTAS = { nome: 'Faltas', cor: 'var(--s-laranja)' }, S_ATESTADOS = { nome: 'Atestados', cor: 'var(--s-azul)' }, S_MULTAS = { nome: 'Multas', cor: 'var(--chart-bar)' };
+const nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+const mai = s => s.charAt(0).toUpperCase() + s.slice(1);
+const mesCurto = m => MESES[+m.slice(5, 7) - 1].slice(0, 3) + '/' + m.slice(2, 4);
+// os n meses que terminam em mes, do mais antigo ao mais novo
+const mesesAte = (mes, n) => Array.from({ length: n }, (_, i) => new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7) - n + i, 1)).toISOString().slice(0, 7));
+// cada funcionário no mês: horas e acima da jornada (diaDe), dias com registro, faltas e dias de atestado
+function painelMes(mes, troca, lim, hoje) {
+  const dias = diasDoMes(mes);
+  return todos('funcionarios').sort(porNome).map(f => {
+    const x = { f, minutos: 0, extra: 0, dias: 0, faltas: 0, atestados: 0 }, ini = lim.ini.get(f.id), ate = f.situacao === 'desligado' ? lim.fim.get(f.id) : hoje;
+    for (const d of dias) {
+      const r = diaDe(f.id, d, troca);
+      x.minutos += r.minutos;
+      x.extra += r.extra;
+      if (r.marcas.length) x.dias++;
+      else if (ini <= d && d <= ate && d < hoje && devidoNoDia(f, d) > 0) x.faltas++;
+      if (atfAtestados(f.id, d).some(a => a.tipo !== 'horas')) x.atestados++;
+    }
+    return x;
+  });
+}
+let PJ = null, pedidoPJ = 0, esperaPJ = null; // os alertas da jornada do mês do Painel: a conta é do servidor (api/jornada)
+function painelDados(mes, fid) {
+  const troca = trocas(), lim = limitesPonto(troca), hoje = hojeISO(), L = limitesBanco(), multas = mulTodas().filter(m => m.situacao !== 'cancelada');
+  const soma = (l, k) => l.reduce((t, x) => t + x[k], 0), doFiltro = l => l.filter(x => !fid || x.f.id === fid);
+  let linhas = [];
+  const meses = mesesAte(mes, 12).map(m => {
+    const l = painelMes(m, troca, lim, hoje), sel = doFiltro(l), ml = multas.filter(x => String(x.data).startsWith(m));
+    if (m === mes) linhas = l;
+    return { mes: m, minutos: soma(sel, 'minutos'), extra: soma(sel, 'extra'), faltas: soma(sel, 'faltas'), atestados: soma(sel, 'atestados'), multas: ml.length, valorMultas: ml.reduce((t, x) => t + (Number(x.valor) || 0), 0) };
+  });
+  // quem aparece é quem aparece no Relatório do mês e no Banco de horas, e quem teve falta ou atestado
+  const banco = new Map(bancoDeHoras(mes).map(x => [x.f.id, x.acumulado]));
+  linhas = linhas.filter(x => banco.has(x.f.id) || x.faltas || x.atestados).map(x => Object.assign(x, { banco: banco.get(x.f.id) || 0 }));
+  const avisos = [
+    ['registros', 'Registros', pendentes(troca).map(x => `${x.f.nome}: entrada sem saída em ${dataBR(x.data)}.`)],
+    ['exames', 'Exames', asoAvisos(hoje)],
+    ['ferias', 'Férias', avisosFerias()],
+    ['epi', 'EPI', avisosEpi(hoje).map(a => a.rotulo + ': ' + a.txt)],
+    ['bancohoras', 'Banco de horas', linhas.filter(x => foraDoLimite(x.banco, L)).map(x => `${x.f.nome}: saldo de ${fmtSaldo(x.banco)} (o aviso é acima de +${fmtHoras(L.acima)} ou abaixo de -${fmtHoras(L.abaixo)}).`)],
+    ['jornada', 'Jornada', PJ && PJ.mes === mes ? PJ.alertas.map(([nome, n]) => `${nome}: ${n === 1 ? '1 alerta' : n + ' alertas'} de jornada em ${nomeMes(mes)}.`) : []],
+    ['multas', 'Multas', mulAvisos()],
+  ].filter(a => a[2].length);
+  const sel = doFiltro(linhas);
+  return { meses, linhas, sel, t: meses[meses.length - 1], avisos, L, banco: soma(sel, 'banco'), pendencias: avisos.reduce((t, a) => t + a[2].length, 0),
+    ativos: todos('funcionarios').filter(f => f.situacao !== 'desligado').length, filtro: fid ? nomeFuncionario(fid) : 'Todos os funcionários' };
+}
+function pedirJornadaPainel(mes) {
+  clearTimeout(esperaPJ);
+  esperaPJ = setTimeout(async () => {
+    const n = ++pedidoPJ;
+    let d;
+    try { d = await buscarJornada(mes); } catch (e) { return; } // sem conexão: o aviso do topo já diz
+    if (n !== pedidoPJ) return;
+    const novo = { mes, alertas: d.motoristas.filter(m => m.mes.alertas).map(m => [m.nome, m.mes.alertas]) }, mudou = JSON.stringify(novo) !== JSON.stringify(PJ);
+    PJ = novo;
+    if (mudou && abaAtual() === 'painel') render(); // o render pede de novo; a resposta igual não desenha
+  }, 250);
+}
+const tabelaHtml = (cab, linhas, total) => `<thead><tr>${cab.map((c, i) => `<th${i ? ' class="num"' : ''}>${esc(c)}</th>`).join('')}</tr></thead><tbody>`
+  + (linhas.map(l => `<tr>${l.map((c, i) => `<td${i ? ' class="num"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cab.length}" class="vazio">Nenhum funcionário.</td></tr>`)
+  + (total ? `<tr class="total">${total.map((c, i) => `<td${i ? ' class="num"' : ''}>${esc(c)}</td>`).join('')}</tr>` : '') + '</tbody>';
+function renderPainel() {
+  if (!$('#p-mes').value) $('#p-mes').value = hojeISO().slice(0, 7);
+  const sel = $('#p-func'), v = sel.value;
+  sel.innerHTML = '<option value="">Todos</option>' + todos('funcionarios').sort(porNome).map(f => `<option value="${esc(f.id)}">${esc(f.nome)}${f.situacao === 'desligado' ? ' (desligado)' : ''}</option>`).join('');
+  sel.value = D.funcionarios.has(v) ? v : '';
+  const mes = $('#p-mes').value, P = painelDados(mes, sel.value), t = P.t, meses = P.meses, nm = nomeMes(mes);
+  pedirJornadaPainel(mes);
+  $('#p-impressao').innerHTML = `<strong>Deconto · Painel do RH · ${nm} · ${esc(P.filtro)}</strong> · ${emitido()} · controle interno, não é o ponto oficial (REP-P)`;
+  const pessoas = n => (n === 1 ? '1 funcionário' : n + ' funcionários'), fora = P.sel.filter(x => foraDoLimite(x.banco, P.L)).length, comExtra = P.sel.filter(x => x.extra).length;
+  const kpi = (k, rot, val, sub, neg) => `<div class="kpi" data-k="${k}"><span class="kpi-rot">${rot}</span><span class="kpi-val${neg ? ' neg' : ''}">${esc(val)}</span><span class="kpi-sub">${esc(sub)}</span></div>`;
+  $('#p-kpis').innerHTML = [
+    kpi('ativos', 'Funcionários ativos', P.ativos, P.linhas.filter(x => x.dias).length + ' com registro no mês'),
+    kpi('horas', 'Horas trabalhadas', fmtHoras(t.minutos), 'a soma do Relatório do mês'),
+    kpi('extras', 'Horas extras', fmtHoras(t.extra), comExtra ? 'acima da jornada, de ' + pessoas(comExtra) : 'ninguém passou da jornada'),
+    kpi('faltas', 'Faltas (dias)', t.faltas, 'dias de trabalho sem registro, até ontem'),
+    kpi('atestados', 'Atestados (dias)', t.atestados, 'atestado, licença ou falta justificada'),
+    kpi('banco', 'Saldo do banco de horas', fmtSaldo(P.banco), fora ? pessoas(fora) + ' além do limite do aviso' : 'acumulado até ontem', P.banco < 0),
+    kpi('pendencias', 'Pendências', P.pendencias, P.avisos.map(([, nome, l]) => nome + ' ' + l.length).join(' · ') || 'nada pendente'),
+  ].join('');
+  $('#p-atencao').innerHTML = P.avisos.map(([aba, nome, l]) => `<div class="p-grupo" data-aviso="${aba}"><strong>${nome}</strong> · <a href="#${aba}">Ver em ${nome}</a><ul>`
+    + l.slice(0, 5).map(x => `<li>${esc(x)}</li>`).join('') + (l.length > 5 ? `<li>e mais ${l.length - 5} na aba ${nome}.</li>` : '') + '</ul></div>').join('')
+    || '<p class="vazio">Nada pendente: registros, exames, férias, EPI, banco de horas, jornada e multas em dia.</p>';
+  const balde = (x, valores, extra) => ({ curto: mesCurto(x.mes), longo: mai(nomeMes(x.mes)), valores, extra });
+  graficoColunas($('#p-g-horas'), { titulo: 'Horas trabalhadas e horas extras dos últimos 12 meses', series: [S_NORMAIS, S_EXTRAS], fmt: v => fmtHoras(Math.round(v * 60)), fmtEixo: v => nf0.format(v) + ' h', passoMin: 1,
+    vazio: 'Nenhuma hora registrada nestes 12 meses.', baldes: meses.map(x => balde(x, [(x.minutos - x.extra) / 60, x.extra / 60])) });
+  $('#p-t-horas').innerHTML = tabelaHtml(['Mês', 'Horas trabalhadas', 'Horas extras'], meses.map(x => [mai(nomeMes(x.mes)), fmtHoras(x.minutos), fmtHoras(x.extra)]));
+  const porExtra = P.linhas.slice().sort((a, b) => b.extra - a.extra || porNome(a.f, b.f));
+  $('#p-titulo-extras').textContent = 'Horas extras por funcionário em ' + nm;
+  graficoBarras($('#p-g-extras'), { titulo: 'Horas extras por funcionário em ' + nm, fmt: fmtHoras, cor: S_EXTRAS.cor, vazio: 'Ninguém fez hora extra em ' + nm + '.', itens: porExtra.filter(x => x.extra).map(x => ({ rot: x.f.nome, v: x.extra })) });
+  $('#p-t-extras').innerHTML = tabelaHtml(['Funcionário', 'Horas trabalhadas', 'Horas extras'], porExtra.map(x => [x.f.nome, fmtHoras(x.minutos), fmtHoras(x.extra)]));
+  graficoColunas($('#p-g-faltas'), { titulo: 'Faltas e atestados dos últimos 12 meses, em dias', series: [S_FALTAS, S_ATESTADOS], fmt: nDias, passoMin: 1,
+    vazio: 'Nenhuma falta nem atestado nestes 12 meses.', baldes: meses.map(x => balde(x, [x.faltas, x.atestados])) });
+  $('#p-t-faltas').innerHTML = tabelaHtml(['Mês', 'Faltas (dias)', 'Atestados (dias)'], meses.map(x => [mai(nomeMes(x.mes)), x.faltas, x.atestados]));
+  const porSaldo = P.linhas.slice().sort((a, b) => b.banco - a.banco || porNome(a.f, b.f));
+  $('#p-titulo-saldo').textContent = 'Saldo do banco de horas em ' + nm;
+  graficoBarras($('#p-g-saldo'), { titulo: 'Saldo do banco de horas por funcionário em ' + nm, fmt: fmtSaldo, cor: 'var(--s-azul)', corNeg: 'var(--s-laranja)', rotDica: 'Saldo acumulado: ',
+    vazio: 'Ninguém com saldo no banco de horas.', itens: porSaldo.map(x => ({ rot: x.f.nome, v: x.banco })) });
+  $('#p-t-saldo').innerHTML = tabelaHtml(['Funcionário', 'Saldo acumulado'], porSaldo.map(x => [x.f.nome, fmtSaldo(x.banco)]));
+  graficoColunas($('#p-g-multas'), { titulo: 'Multas por mês dos últimos 12 meses', series: [S_MULTAS], fmt: v => (v === 1 ? '1 multa' : v + ' multas'), passoMin: 1,
+    vazio: 'Nenhuma multa nestes 12 meses.', baldes: meses.map(x => balde(x, [x.multas], 'Valor: ' + mulR(x.valorMultas))) });
+  $('#p-t-multas').innerHTML = tabelaHtml(['Mês', 'Multas', 'Valor'], meses.map(x => [mai(nomeMes(x.mes)), x.multas, mulR(x.valorMultas)]));
+  const somaSel = k => P.sel.reduce((s, x) => s + x[k], 0);
+  $('#p-t-func').innerHTML = tabelaHtml(['Funcionário', 'Horas trabalhadas', 'Horas extras', 'Faltas (dias)', 'Atestados (dias)', 'Saldo do banco de horas'],
+    P.sel.map(x => [x.f.nome, fmtHoras(x.minutos), fmtHoras(x.extra), x.faltas, x.atestados, fmtSaldo(x.banco)]),
+    P.sel.length ? ['Total', fmtHoras(somaSel('minutos')), fmtHoras(somaSel('extra')), somaSel('faltas'), somaSel('atestados'), fmtSaldo(P.banco)] : null);
+}
+// Excel do Painel: os indicadores e a tabela por funcionário; e os 12 meses (saldo com sinal vai como texto, como no Banco de horas)
+function planilhaPainel(mes, fid) {
+  const P = painelDados(mes, fid), t = P.t, txt = v => ({ v, s: XS.txt }), forte = v => ({ v, s: XS.forte }), cab = l => l.map(v => ({ v, s: XS.cab }));
+  const sub = 'RH · ' + P.filtro + ' · controle interno de ponto (não é o REP-P) · ' + emitido();
+  const painel = { nome: 'Painel', larguras: [30, 16, 14, 14, 16, 22], linhas: [
+    [{ v: 'Painel do RH · ' + nomeMes(mes), s: XS.titulo }], [{ v: sub, s: XS.fraco }], [],
+    cab(['Indicador', 'Valor']),
+    [forte('Funcionários ativos'), txt(P.ativos)], [forte('Horas trabalhadas'), xH(t.minutos)], [forte('Horas extras'), xH(t.extra)], [forte('Faltas (dias)'), txt(t.faltas)],
+    [forte('Atestados (dias)'), txt(t.atestados)], [forte('Saldo do banco de horas'), txt(fmtSaldo(P.banco))], [forte('Pendências'), txt(P.pendencias)], [],
+    cab(['Funcionário', 'Horas trabalhadas', 'Horas extras', 'Faltas (dias)', 'Atestados (dias)', 'Saldo do banco de horas']),
+    ...P.sel.map(x => [forte(x.f.nome), xH(x.minutos), xH(x.extra), txt(x.faltas), txt(x.atestados), txt(fmtSaldo(x.banco))]),
+  ] };
+  const porMes = { nome: 'Por mês', larguras: [22, 16, 14, 14, 16, 10, 18], linhas: [
+    [{ v: 'Últimos 12 meses até ' + nomeMes(mes), s: XS.titulo }], [{ v: sub, s: XS.fraco }], [],
+    cab(['Mês', 'Horas trabalhadas', 'Horas extras', 'Faltas (dias)', 'Atestados (dias)', 'Multas', 'Valor das multas (R$)']),
+    ...P.meses.map(x => [forte(mai(nomeMes(x.mes))), xH(x.minutos), xH(x.extra), txt(x.faltas), txt(x.atestados), txt(x.multas), txt(x.valorMultas)]),
+  ] };
+  return montarXlsx([painel, porMes]);
+}
+function baixarExcelPainel() {
+  const mes = $('#p-mes').value || hojeISO().slice(0, 7);
+  let arq;
+  try { arq = planilhaPainel(mes, $('#p-func').value); } catch (e) { toast('Não consegui montar a planilha.', true); return; }
+  baixar(arq, 'painel-rh-' + mes + '.xlsx');
+}
+
+/* ---------- gráficos (o SVG do DECONTO, desenhado aqui, sem biblioteca) ---------- */
+function passoBonito(bruto) {
+  if (!(bruto > 0)) return 1;
+  const pot = Math.pow(10, Math.floor(Math.log10(bruto)));
+  const f = bruto / pot;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * pot;
+}
+function barraCima(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+// barra deitada com a ponta arredondada e a base reta no zero; esq: cresce para a esquerda
+function barraDeitada(x0, y, w, h, esq, r = 4) {
+  r = Math.min(r, h / 2, w);
+  const s = esq ? -1 : 1, xe = r2(x0 + s * w);
+  return `M${x0},${y}H${r2(xe - s * r)}Q${xe},${y} ${xe},${y + r}V${y + h - r}Q${xe},${y + h} ${r2(xe - s * r)},${y + h}H${x0}Z`;
+}
+function larguraDe(box) { return Math.max(280, Math.round((box.clientWidth || 680) - 22)); }
+const vazioGraf = (box, txt) => { box.innerHTML = `<p class="vazio">${esc(txt)}</p>`; };
+const r2 = n => Math.round(n * 10) / 10;
+/* colunas na vertical, empilhadas quando há mais de uma série; passoMin: o menor passo do eixo (1 para contagem) */
+function graficoColunas(box, o) {
+  const series = o.series;
+  const tot = b => b.valores.reduce((t, v) => t + (v || 0), 0);
+  if (!o.baldes.length || !o.baldes.some(b => tot(b) > 0)) return vazioGraf(box, o.vazio || 'Nada lançado neste período.');
+  const W = larguraDe(box), H = W < 520 ? 210 : 240;
+  const fe = o.fmtEixo || (v => nf0.format(v));
+  const max = Math.max(...o.baldes.map(tot));
+  const passo = Math.max(o.passoMin || 0, passoBonito(max / 4)), topo = Math.max(passo, Math.ceil(max / passo - 1e-9) * passo);
+  const mE = Math.max(40, fe(topo).length * 6.6 + 12), mD = 10, mT = 20, mB = 24;
+  const pw = W - mE - mD, ph = H - mT - mB;
+  const y = v => r2(mT + ph - (v / topo) * ph);
+  const n = o.baldes.length, col = pw / n;
+  const bw = Math.max(2, Math.min(o.larguraMax || 30, col - 3, col * 0.72));
+  const cada = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(pw / 50))));
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.titulo || '')}">`;
+  for (let v = 0; v <= topo + 1e-9; v += passo) s += `<line x1="${mE}" x2="${W - mD}" y1="${y(v)}" y2="${y(v)}" class="grade"/><text x="${mE - 6}" y="${y(v) + 4}" text-anchor="end">${esc(fe(v))}</text>`;
+  o.baldes.forEach((b, i) => {
+    const cx = mE + col * i + col / 2, x0 = r2(cx - bw / 2);
+    const ultimo = b.valores.reduce((u, v, k) => (v > 0 ? k : u), -1);
+    let base = 0;
+    s += '<g class="col">';
+    b.valores.forEach((v, k) => {
+      if (!(v > 0)) return;
+      const yT = y(base + v), yB = y(base);
+      const gT = k === ultimo ? 0 : 1, gB = base > 0 ? 1 : 0;
+      const h = Math.max(0.6, yB - yT - gT - gB);
+      s += k === ultimo
+        ? `<path class="marca" fill="${series[k].cor}" d="${barraCima(x0, yT + gT, r2(bw), h, 4)}"/>`
+        : `<rect class="marca" fill="${series[k].cor}" x="${x0}" y="${yT + gT}" width="${r2(bw)}" height="${r2(h)}"/>`;
+      base += v;
+    });
+    const linhas = [b.longo];
+    if (series.length > 1) { series.forEach((se, k) => linhas.push(se.nome + ': ' + o.fmt(b.valores[k] || 0))); linhas.push('Total: ' + o.fmt(tot(b))); }
+    else linhas.push(o.fmt(tot(b)));
+    if (b.extra) linhas.push(b.extra);
+    s += `<rect class="alvo" x="${r2(mE + col * i)}" y="${mT}" width="${r2(col)}" height="${ph + mB}" data-dica="${esc(linhas.join('\n'))}"/></g>`;
+    if (i % cada === 0) s += `<text x="${r2(cx)}" y="${H - 6}" text-anchor="middle">${esc(b.curto)}</text>`;
+  });
+  s += `<line x1="${mE}" x2="${W - mD}" y1="${mT + ph}" y2="${mT + ph}" class="base"/>`;
+  box.innerHTML = s + '</svg>';
+}
+/* barras deitadas a partir do zero, uma por item, com o valor escrito na ponta; o negativo vai para a esquerda (corNeg) */
+function graficoBarras(box, o) {
+  const itens = o.itens;
+  if (!itens.some(it => it.v)) return vazioGraf(box, o.vazio);
+  const W = larguraDe(box), corta = t => (t.length > 25 ? t.slice(0, 24) + '…' : t), textos = itens.map(it => o.fmt(it.v));
+  const mE = Math.min(176, Math.max(62, Math.max(...itens.map(it => corta(it.rot).length)) * 6.9 + 12));
+  const mV = Math.min(190, Math.max(...textos.map(t => t.length * 6.7)) + 12); // o valor escrito na ponta
+  const neg = Math.max(0, ...itens.map(it => -it.v)), pos = Math.max(0, ...itens.map(it => it.v));
+  const linha = 30, esp = 16, mT = 6, H = mT + itens.length * linha + 6;
+  const pw = Math.max(60, W - mE - mV - (neg ? mV : 0)), k = pw / (neg + pos), x0 = r2(mE + (neg ? mV + neg * k : 0));
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.titulo)}">`;
+  itens.forEach((it, i) => {
+    const yc = mT + i * linha + linha / 2, w = Math.abs(it.v) * k, esq = it.v < 0;
+    s += `<g class="col"><text class="rot-cat" x="${mE - 8}" y="${yc + 4}" text-anchor="end">${esc(corta(it.rot))}</text>`
+      + (it.v ? `<path class="marca" fill="${esq ? o.corNeg : o.cor}" d="${barraDeitada(x0, yc - esp / 2, Math.max(0.6, w), esp, esq)}"/>` : '')
+      + `<text class="val" x="${r2(esq ? x0 - w - 6 : x0 + w + 6)}" y="${yc + 4}" text-anchor="${esq ? 'end' : 'start'}">${esc(textos[i])}</text>`
+      + `<rect class="alvo" data-eixo="h" x="0" y="${yc - linha / 2}" width="${W}" height="${linha}" data-dica="${esc(it.rot + '\n' + (o.rotDica || '') + textos[i])}"/></g>`;
+  });
+  box.innerHTML = s + `<line x1="${x0}" x2="${x0}" y1="${mT - 2}" y2="${H - 4}" class="base"/></svg>`;
+}
+function dicaGrafico(e) {
+  const alvo = e.target && e.target.closest ? e.target.closest('.grafico-box [data-dica]') : null;
+  document.querySelectorAll('.grafico-box .col.ativa').forEach(g => { if (!alvo || !g.contains(alvo)) g.classList.remove('ativa'); });
+  document.querySelectorAll('.grafico-box .dica-graf').forEach(d => { if (!alvo || !d.parentNode.contains(alvo)) d.hidden = true; });
+  if (!alvo) return;
+  const box = alvo.closest('.grafico-box');
+  let dica = box.querySelector('.dica-graf');
+  if (!dica) { dica = document.createElement('div'); dica.className = 'dica-graf'; box.appendChild(dica); }
+  const g = alvo.closest('.col');
+  if (g) g.classList.add('ativa');
+  const linhas = alvo.getAttribute('data-dica').split('\n');
+  dica.innerHTML = '<b>' + esc(linhas[0]) + '</b>' + linhas.slice(1).map(l => '<br>' + esc(l)).join('');
+  dica.hidden = false;
+  const rb = box.getBoundingClientRect();
+  const marca = g && g.querySelector('.marca');
+  const rm = (marca || alvo).getBoundingClientRect();
+  const cx = alvo.dataset.eixo === 'h' ? (e.clientX || rm.right) - rb.left : rm.left + rm.width / 2 - rb.left;
+  const larg = dica.offsetWidth;
+  dica.style.left = Math.min(Math.max(cx, larg / 2 + 4), rb.width - larg / 2 - 4) + 'px';
+  dica.style.top = Math.max(rm.top - rb.top, 8) + 'px';
+}
+document.addEventListener('pointermove', dicaGrafico);
+document.addEventListener('pointerdown', dicaGrafico);
+document.addEventListener('pointerleave', () => dicaGrafico({ target: null }));
+
 /* ---------- tela ---------- */
 let toastTimer = null;
 function toast(t, erro) {
@@ -2076,8 +2406,8 @@ function toast(t, erro) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.className = 'toast'; }, 5000);
 }
-const ABAS = ['registros', 'funcionarios', 'relatorio', 'jornada', 'ferias', 'epi', 'bancohoras', 'exames', 'atestados', 'multas'];
-const abaAtual = () => (ABAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'registros');
+const ABAS = ['painel', 'registros', 'funcionarios', 'relatorio', 'jornada', 'ferias', 'epi', 'bancohoras', 'exames', 'atestados', 'multas'];
+const abaAtual = () => (ABAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'painel');
 function opcoesFuncionario() {
   const sel = $('#r-func'), v = sel.value;
   sel.innerHTML = '<option value="">Todos</option>' + todos('funcionarios').sort(porNome).map(f => `<option value="${esc(f.id)}">${esc(f.nome)}</option>`).join('');
@@ -2091,7 +2421,8 @@ function render() {
     if (x === a) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   }
   opcoesFuncionario();
-  if (a === 'registros') renderRegistros();
+  if (a === 'painel') renderPainel();
+  else if (a === 'registros') renderRegistros();
   else if (a === 'funcionarios') renderFuncionarios();
   else if (a === 'jornada') renderJornada();
   else if (a === 'ferias') renderFerias();
@@ -2120,9 +2451,10 @@ document.addEventListener('click', e => {
   else if (acao === 'imprimir') window.print();
   else if (acao === 'excel') baixarExcel();
   else if (acao === 'excel-jornada') baixarExcelJornada();
+  else if (acao === 'painel-excel') baixarExcelPainel();
   else if (acao === 'sair') api('POST', '/api/sair', {}).catch(() => {}).then(() => { location.href = '/entrar'; });
 });
-['#r-dia', '#r-func', '#m-mes', '#j-mes'].forEach(s => $(s).addEventListener('change', render));
+['#r-dia', '#r-func', '#m-mes', '#j-mes', '#p-mes', '#p-func'].forEach(s => $(s).addEventListener('change', render));
 window.addEventListener('hashchange', render);
 if (window.PAINEL) {
   $('#quem-nome').textContent = window.PAINEL.nome || window.PAINEL.usuario || '';
