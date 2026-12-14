@@ -85,7 +85,7 @@ teste('Financeiro: dia com valor vira conta a receber ao vivo; receber e desfaze
   const ctx = await logado();
   const CONTA = 'auto:frota:dias:dia-rf';
   await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-rf', 'RCF3C33', { empresa: 'Receita Exemplo Ltda' }));
-  const f = await abrir(ctx, '/financeiro/');
+  const f = await abrir(ctx, '/financeiro/#contas');
   await f.evaluate(() => { window.__semRecarregar = 'sim'; });
   // vence 30 dias depois: o dia de 30 dias atrás vence hoje
   await gravar(ctx, 'frota', 'dias', { id: 'dia-rf', data: dia(-30), caminhaoId: 'cam-rf', motoristaId: '', semirreboqueId: '', kmInicial: 1, kmFinal: 2, origem: 'Cidade A', destino: 'Cidade B', cliente: 'Cliente Exemplo', valor: 2345.67 });

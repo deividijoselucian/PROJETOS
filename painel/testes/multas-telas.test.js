@@ -286,7 +286,7 @@ teste('Financeiro: a multa da empresa é conta a pagar que se paga no RH', async
   await gravar(ctx, 'frota', 'caminhoes', caminhao('cam-mu6', 'MUF6F06', { empresa: 'Transportes Exemplo' }));
   await gravar(ctx, 'rh', 'multas', multa('mu-fin', { veiculoId: 'cam-mu6', valor: 293.47, vencimento: dia(0), infracao: 'Infração do Financeiro' }));
   await gravar(ctx, 'rh', 'multas', multa('mu-fin-mot', { veiculoId: 'cam-mu6', valor: 88.38, vencimento: dia(0), quemPaga: 'motorista' }));
-  const f = await abrir(ctx, '/financeiro/');
+  const f = await abrir(ctx, '/financeiro/#contas');
   const sel = '#t-contas tr[data-conta="auto:rh:multas:mu-fin"]';
   await f.waitForSelector(sel);
   assert.match(semEspaco(await f.textContent(sel)), /Multa · Infração do Financeiro · MUF6F06.*Transportes Exemplo.*Multas.*R\$\s?293,47/);
