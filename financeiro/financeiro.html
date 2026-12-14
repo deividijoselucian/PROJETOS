@@ -828,9 +828,40 @@ function zipar(arquivos) {
   fim.setUint32(12, tamCentral, true); fim.setUint32(16, pos, true);
   return new Blob([...partes, ...central, new Uint8Array(fim.buffer)], { type: XLSX_TIPO });
 }
+/* estilos do modelo "CONTROLE FINANCEIRO" (a planilha das máquinas): azul-marinho, listras, totais; entram depois dos 23 de baixo */
+const XM_NUMFMT = { 166: '#,##0.0&quot; h&quot;', 167: '0.0%', 168: '#,##0&quot; d&quot;', 169: '0.0&quot; dias&quot;', 170: '#,##0.0', 171: '0.0&quot; d&quot;' };
+const XM_FONTES = ['<b/><sz val="14"/><color rgb="FFFFFFFF"/>', '<i/><sz val="10"/><color rgb="FFE2E8F0"/>', '<b/><sz val="10"/><color rgb="FF1B365D"/>', '<b/><sz val="10"/><color rgb="FF991B1B"/>',
+  '<b/><sz val="9"/><color rgb="FF475569"/>', '<b/><sz val="13"/><color rgb="FF1B365D"/>', '<b/><sz val="10"/><color rgb="FFFFFFFF"/>', '<b/><u/><sz val="10"/><color rgb="FF1D4ED8"/>',
+  '<sz val="10"/><color rgb="FF1E293B"/>', '<b/><sz val="11"/><color rgb="FFFFFFFF"/>', '<b/><sz val="10"/><color rgb="FF166534"/>', '<b/><sz val="10"/><color rgb="FF92400E"/>'];
+const XM_CORES = ['1B365D', '2C5282', 'FEF2F2', 'EBF3FA', 'F4F7FA', 'D9E2EC', 'DCFCE7', 'FEE2E2', 'FEF3C7'];
+const XM_BORDAS = ['<left style="thin"><color rgb="FFCBD5E1"/></left><right style="thin"><color rgb="FFCBD5E1"/></right><top style="thin"><color rgb="FFCBD5E1"/></top><bottom style="thin"><color rgb="FFCBD5E1"/></bottom>',
+  '<left style="thin"><color rgb="FFCBD5E1"/></left><right style="thin"><color rgb="FFCBD5E1"/></right><top style="double"><color rgb="FF1B365D"/></top><bottom style="thin"><color rgb="FFCBD5E1"/></bottom>',
+  '<left style="medium"><color rgb="FF991B1B"/></left><right style="medium"><color rgb="FF991B1B"/></right><top style="medium"><color rgb="FF991B1B"/></top><bottom style="medium"><color rgb="FF991B1B"/></bottom>',
+  '<left style="thin"><color rgb="FF9FB3C8"/></left><right style="thin"><color rgb="FF9FB3C8"/></right><top style="thin"><color rgb="FF9FB3C8"/></top><bottom style="thin"><color rgb="FF9FB3C8"/></bottom>'];
+// fonte, cor e borda pelo número da lista de cima (fonte 9 = XM_FONTES[0], cor 9 = XM_CORES[0], borda 2 = XM_BORDAS[0]); 0 = nenhuma
+const XM_XF = (() => {
+  const l = [['titulo', 0, 9, 9, 0, 'left'], ['sub', 0, 10, 10, 0, 'left'], ['rot', 0, 11, 0, 0, 'right'], ['refData', 164, 12, 11, 4, 'center'], ['navy', 0, 11, 0, 0, 'left'],
+    ['kRot', 0, 13, 12, 5, 'center', 1], ['kMoeda', 165, 14, 12, 5, 'center'], ['kHoras', 166, 14, 12, 5, 'center'], ['kPct', 167, 14, 12, 5, 'center'], ['kDias', 169, 14, 12, 5, 'center'], ['kInt', 3, 14, 12, 5, 'center'],
+    ['cab', 0, 15, 9, 2, 'center', 1], ['secao', 0, 18, 10, 0, 'left'],
+    ['sPago', 0, 19, 15, 2, 'center'], ['sAtrasado', 0, 12, 16, 2, 'center'], ['sAberto', 0, 20, 17, 2, 'center'], ['dAlerta', 168, 20, 17, 2, 'center']];
+  const corpo = [['data', 164, 17, 'center'], ['txt', 0, 17, 'left'], ['txtC', 0, 17, 'center'], ['mes', 0, 16, 'left'], ['num', 170, 17, 'right'], ['moeda', 165, 17, 'right'], ['int', 3, 17, 'center'], ['pct', 167, 17, 'center'], ['dias', 168, 17, 'center'], ['dias1', 171, 17, 'center']];
+  for (const z of [0, 1]) for (const [n, f, fo, al] of corpo) l.push([n + z, f, fo, z ? 13 : 0, 2, al]);
+  for (const [n, f, al] of [['tTxt', 0, 'left'], ['tTxtC', 0, 'center'], ['tNum', 170, 'right'], ['tMoeda', 165, 'right'], ['tInt', 3, 'center'], ['tPct', 167, 'center'], ['tDias', 168, 'center'], ['tDias1', 171, 'center']]) l.push([n, f, 11, 14, 3, al]);
+  return l;
+})();
+const XM = Object.fromEntries(XM_XF.map((x, i) => [x[0], 23 + i]));
+function estilosComModelo(base) {
+  const xf = ([, f, fo, fi, b, al, wrap]) => `<xf numFmtId="${f}" fontId="${fo}" fillId="${fi}" borderId="${b}" xfId="0"${f ? ' applyNumberFormat="1"' : ''} applyFont="1"${fi ? ' applyFill="1"' : ''}${b ? ' applyBorder="1"' : ''} applyAlignment="1"><alignment horizontal="${al}" vertical="center"${wrap ? ' wrapText="1"' : ''}/></xf>`;
+  const junta = (txt, tag, novos) => txt.replace(new RegExp(`<${tag} count="(\\d+)">([\\s\\S]*?)</${tag}>`), (_, n, meio) => `<${tag} count="${+n + novos.length}">${meio}${novos.join('\n')}\n</${tag}>`);
+  let t = junta(base, 'numFmts', Object.entries(XM_NUMFMT).map(([id, c]) => `<numFmt numFmtId="${id}" formatCode="${c}"/>`));
+  t = junta(t, 'fonts', XM_FONTES.map(f => `<font>${f}<name val="Calibri"/><family val="2"/></font>`));
+  t = junta(t, 'fills', XM_CORES.map(c => `<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`));
+  t = junta(t, 'borders', XM_BORDAS.map(b => `<border>${b}<diagonal/></border>`));
+  return junta(t, 'cellXfs', XM_XF.map(xf));
+}
 /* estilos da planilha (índices de cellXfs) */
 const XS = { cab: 1, data: 2, moeda: 3, txt: 4, forte: 5, vencido: 6, breve: 7, ok: 8, neutro: 9, titulo: 10, fraco: 11, inteiro: 12, grupo: 13, moedaForte: 14, cinza: 15, dataCinza: 16, moedaCinza: 17, intForte: 18, cabSeg: 19, grupoDoc: 20, grupoSeg: 21, pct: 22 };
-const ESTILOS_XLSX = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+const ESTILOS_XLSX = estilosComModelo(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="&quot;R$&quot; #,##0.00"/></numFmts>
 <fonts count="9">
@@ -883,7 +914,7 @@ const ESTILOS_XLSX = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="10" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
-</styleSheet>`;
+</styleSheet>`);
 const xmlEsc = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function letraColuna(i) { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; }
 const serialExcel = d => Math.round((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 86400000);
@@ -893,6 +924,7 @@ function celulaXlsx(ref, c) {
   let v = c, s = 0;
   if (typeof c === 'object') {
     s = c.s || 0;
+    if ('f' in c) return `<c r="${ref}"${s ? ` s="${s}"` : ''}${typeof c.v === 'string' ? ' t="str"' : ''}><f>${xmlEsc(c.f)}</f>${c.v == null || c.v === '' ? '' : `<v>${typeof c.v === 'number' ? c.v : xmlEsc(c.v)}</v>`}</c>`;
     if ('d' in c) return c.d && /^\d{4}-\d{2}-\d{2}$/.test(c.d) ? `<c r="${ref}" s="${s || XS.data}"><v>${serialExcel(c.d)}</v></c>` : (s ? `<c r="${ref}" s="${s}"/>` : '');
     v = c.v;
   }
@@ -904,7 +936,8 @@ function celulaXlsx(ref, c) {
 /* aba: { nome, larguras, linhas, cabecalho (índice da linha do cabeçalho, para congelar e filtrar) } */
 function abaXlsx(aba) {
   const nCols = Math.max(1, ...aba.linhas.map(l => l.length));
-  const linhas = aba.linhas.map((l, i) => `<row r="${i + 1}">${l.map((c, j) => celulaXlsx(letraColuna(j) + (i + 1), c)).join('')}</row>`).join('');
+  const alt = aba.alturas || {};
+  const linhas = aba.linhas.map((l, i) => `<row r="${i + 1}"${alt[i + 1] ? ` ht="${alt[i + 1]}" customHeight="1"` : ''}>${l.map((c, j) => celulaXlsx(letraColuna(j) + (i + 1), c)).join('')}</row>`).join('');
   const cab = aba.cabecalho;
   const painel = cab != null ? `<pane ySplit="${cab + 1}" topLeftCell="A${cab + 2}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${cab + 2}" sqref="A${cab + 2}"/>` : '';
   aba.filtro = cab != null && aba.ultimaLinhaFiltro > cab + 1 ? `A${cab + 1}:${letraColuna(nCols - 1)}${aba.ultimaLinhaFiltro}` : '';
@@ -914,6 +947,8 @@ function abaXlsx(aba) {
     + '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
     + `<sheetViews><sheetView workbookViewId="0" showGridLines="0">${painel}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols}<sheetData>${linhas}</sheetData>`
     + (aba.filtro ? `<autoFilter ref="${aba.filtro}"/>` : '')
+    + (aba.mescla && aba.mescla.length ? `<mergeCells count="${aba.mescla.length}">${aba.mescla.map(r => `<mergeCell ref="${r}"/>`).join('')}</mergeCells>` : '')
+    + (aba.links && aba.links.length ? `<hyperlinks>${aba.links.map(k => `<hyperlink ref="${k.ref}" location="${xmlEsc(k.alvo)}" display="${xmlEsc(k.txt || '')}"/>`).join('')}</hyperlinks>` : '')
     + '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
 }
 function nomeAbaXlsx(nome, usados) {
@@ -1746,40 +1781,84 @@ async function mqMaqSalvar(f) {
 
 /* ---------- planilha das máquinas: a aba Gerencial e uma aba por mês, como a planilha de antes ---------- */
 function mqPlanilha() {
-  const M = mqMontar(), t = M.tot, ta = M.totAberto, maxAno = t.n ? Math.max(...M.meses.filter(x => x.r.n).map(x => x.r.max)) : null;
-  const xI = v => ({ v: v == null ? '' : v, s: XS.txt }), xP = v => ({ v: v == null ? '' : v, s: XS.pct }), xD = v => xI(v == null ? '' : Math.round(v * 10) / 10);
-  const cab = l => l.map(c => ({ v: c, s: XS.cab })), titulo = txt => [{ v: txt, s: XS.grupo }];
-  const cels = r => [xI(r.n), xI(r.horas), xR(r.desloc), xR(r.fat), xR(r.desc), xR(r.rec), xR(r.saldo), xP(r.pctRec)];
-  const forte = l => l.map(c => (c.s === XS.moeda ? { v: c.v, s: XS.moedaForte } : c.s === XS.txt ? { v: c.v, s: XS.intForte } : c));
-  const gerencial = { nome: 'Gerencial', larguras: [28, 14, 12, 26, 15, 15, 15, 15, 12, 14, 14], linhas: [
-    [{ v: `CONTROLE FINANCEIRO — MÁQUINAS ${M.ano}`, s: XS.titulo }],
-    [{ v: 'Data de referência', s: XS.forte }, { d: hojeISO(), s: XS.data }],
-    [{ v: 'Máquinas: ' + M.nomeFiltro, s: XS.forte }],
-    [],
-    cab(['Total de horas', 'Faturamento', 'Recebido', 'Saldo a receber', '% inadimplência', 'Prazo médio de atraso (dias)']),
-    [xI(t.horas), xR(t.fat), xR(t.rec), xR(t.saldo), xP(t.pctInad), xD(t.prazo)],
-    [], titulo('Por mês'),
-    cab(['Mês', 'Serviços', 'Horas', 'Deslocamento', 'Faturamento', 'Descontos', 'Recebido', 'Saldo', '% recebido', 'Média dias atraso', 'Máx dias atraso']),
-    ...M.meses.map(x => [xF(x.nome), ...cels(x.r), xD(x.r.media), xI(x.r.max)]),
-    [{ v: 'Total', s: XS.grupo }, ...forte([...cels(t), xD(t.prazo), xI(maxAno)])],
-    [], titulo('Por máquina (o ano todo, todas as máquinas)'),
-    cab(['Máquina', 'Serviços', 'Horas', 'Deslocamento', 'Faturamento', 'Descontos', 'Recebido', 'Saldo', '% recebido']),
-    ...M.porMaq.map(x => [xF(mqNome(x.id)), ...cels(x.r)]),
-    [{ v: 'Total', s: XS.grupo }, ...forte(cels(M.totMaq))],
-    [], titulo('Em aberto'),
-    cab(['Mês', 'Data', 'Cliente', 'Máquina', 'Horas', 'Valor total', 'Saldo', 'Dias de atraso', 'Situação']),
-    ...M.abertos.map(x => [xT(MESES[+x.s.data.slice(5, 7) - 1]), { d: x.s.data, s: XS.data }, xF(x.s.cliente), xT(mqNome(x.s.maquinaId)), xI(num0(x.s.horas)), xR(x.total), xR(x.falta), xI(x.dias), xT(x.status)]),
-    [{ v: 'Total', s: XS.grupo }, ...forte([xI(''), xI(''), xI(''), xI(ta.horas), xR(ta.fat), xR(ta.saldo)])],
-  ] };
-  const abasMes = M.meses.filter(x => x.r.n).map(x => {
-    const r = x.r, kpi = [maiuscula(M.nomeFiltro), plural(r.n, 'serviço', 'serviços'), 'Horas: ' + nf.format(r.horas), 'Faturamento: ' + fR(r.fat), 'Recebido: ' + fR(r.rec), 'Saldo a receber: ' + fR(r.saldo), '% inadimplência: ' + mqPct(r.pctInad), 'Média de dias de atraso: ' + nf1.format(r.media)].join(' · ');
-    const linhas = x.l.map(({ s, total, falta, dias, status }) => [{ d: s.data, s: XS.data }, xF(s.cliente), xT(mqNome(s.maquinaId)), xI(num0(s.horas)), xR(num0(s.valorHora)), xR(num0(s.deslocamento)), xR(total), xR(num0(s.desconto)), xR(num0(s.pagamento)), { d: s.dataPagamento, s: XS.data }, xR(falta), xI(dias), xT(status), xT(s.obs)]);
-    return { nome: x.nome, cabecalho: 3, ultimaLinhaFiltro: linhas.length + 4, larguras: [12, 26, 26, 11, 13, 14, 14, 13, 14, 12, 14, 12, 11, 28], linhas: [
-      [{ v: `CONTROLE FINANCEIRO E DIAS DE ATRASO — ${x.nome.toUpperCase()} / ${M.ano}`, s: XS.titulo }], [{ v: kpi, s: XS.fraco }], [],
-      cab(['Data', 'Cliente', 'Máquina', 'Qtde horas', 'Valor hora', 'Deslocamento', 'Total', 'Desconto', 'Pagamento', 'Data pagto', 'Falta receber', 'Dias de atraso', 'Status', 'Observação']),
-      ...linhas,
-      [{ v: 'Total', s: XS.grupo }, xI(''), xI(''), ...forte([xI(r.horas), xI(''), xR(r.desloc), xR(r.fat), xR(r.desc), xR(r.rec), xI(''), xR(r.saldo)])],
-    ] };
+  const M = mqMontar(), t = M.tot, ta = M.totAberto, hoje = hojeISO(), comMeses = M.meses.filter(x => x.r.n);
+  const maxAno = comMeses.length ? Math.max(...comMeses.map(x => x.r.max)) : 0;
+  const z = (nome, i) => XM[nome + (i % 2)]; // o estilo da linha, com a listra nas linhas pares, como na planilha
+  const c = (v, s) => ({ v: v == null ? '' : v, s }), d = (v, s) => ({ d: v || '', s }), r1 = v => (v == null ? '' : Math.round(v * 10) / 10);
+  const pct = v => (v == null ? '' : v), aba = nome => `'${nome}'`;
+  const STATUS = { Pago: ['PAGO', XM.sPago], Atrasado: ['ATRASADO', XM.sAtrasado], 'Em aberto': ['EM ABERTO', XM.sAberto] };
+  const linhaNoMes = new Map();
+  comMeses.forEach(x => x.l.forEach((y, k) => linhaNoMes.set(y.s.id, 7 + k)));
+  // Gerencial: o painel da planilha CONTROLE FINANCEIRO (indicadores, meses, máquinas e quem deve)
+  const G = [], mescla = ['A1:K1', 'A2:K2', 'A3:B3', 'D3:K3'], links = [], alturas = { 1: 30, 2: 18, 3: 22, 5: 28, 6: 30, 8: 30 };
+  G.push([c(`PAINEL GERENCIAL — CONTROLE FINANCEIRO E INADIMPLÊNCIA (${M.ano})`, XM.titulo)]);
+  G.push([c(' Faturamento, recebimentos, descontos e prazo médio de atraso das máquinas', XM.sub)]);
+  G.push([c('DATA DE REFERÊNCIA (HOJE):', XM.rot), c('', XM.rot), d(hoje, XM.refData), c('Máquinas: ' + M.nomeFiltro, XM.navy)]);
+  G.push([]);
+  const rotK = [], valK = [];
+  let col = 0;
+  for (const [rot, v, s, larg] of [['TOTAL HORAS FATURADAS', t.horas, XM.kHoras, 2], ['FATURAMENTO BRUTO TOTAL', t.fat, XM.kMoeda, 2], ['TOTAL RECEBIDO', t.rec, XM.kMoeda, 2], ['SALDO A RECEBER (ABERTO)', t.saldo, XM.kMoeda, 2], ['% INADIMPLÊNCIA', t.pctInad || 0, XM.kPct, 1], ['PRAZO MÉDIO ATRASO', r1(t.prazo) || 0, XM.kDias, 2]]) {
+    rotK.push(c(rot, XM.kRot), ...Array(larg - 1).fill(c('', XM.kRot)));
+    valK.push(c(v, s), ...Array(larg - 1).fill(c('', s)));
+    if (larg > 1) mescla.push(`${letraColuna(col)}5:${letraColuna(col + larg - 1)}5`, `${letraColuna(col)}6:${letraColuna(col + larg - 1)}6`);
+    col += larg;
+  }
+  G.push(rotK, valK, []);
+  G.push(['MÊS', 'QTDE SERVIÇOS', 'TOTAL HORAS', 'DESLOCAMENTO', 'FATURAMENTO TOTAL', 'DESCONTOS', 'TOTAL RECEBIDO', 'SALDO A RECEBER', '% RECEBIDO', 'MÉDIA DIAS ATRASO', 'MÁX. DIAS ATRASO'].map(x => c(x, XM.cab)));
+  M.meses.forEach((x, i) => {
+    const r = x.r, l = G.length + 1;
+    if (r.n) links.push({ ref: 'A' + l, alvo: aba(x.nome) + '!A1', txt: x.nome });
+    alturas[l] = 21;
+    G.push([c(x.nome, r.n ? z('mes', i) : z('txt', i)), c(r.n, z('int', i)), c(r.horas, z('num', i)), c(r.desloc, z('moeda', i)), c(r.fat, z('moeda', i)), c(r.desc, z('moeda', i)), c(r.rec, z('moeda', i)), c(r.saldo, z('moeda', i)), c(pct(r.pctRec), z('pct', i)), c(r1(r.media), z('dias1', i)), c(r.n ? r.max : '', z('dias', i))]);
+  });
+  alturas[G.length + 1] = 24;
+  G.push([c('TOTAL GERAL', XM.tTxt), c(t.n, XM.tInt), c(t.horas, XM.tNum), c(t.desloc, XM.tMoeda), c(t.fat, XM.tMoeda), c(t.desc, XM.tMoeda), c(t.rec, XM.tMoeda), c(t.saldo, XM.tMoeda), c(pct(t.pctRec), XM.tPct), c(r1(t.prazo), XM.tDias1), c(maxAno, XM.tDias)]);
+  const secao = txt => { const l = G.length + 1; mescla.push(`A${l}:I${l}`); alturas[l] = 24; G.push([c(txt, XM.secao), ...Array(8).fill(c('', XM.secao))]); };
+  G.push([]);
+  secao('RELATÓRIO POR MÁQUINA (O ANO TODO, TODAS AS MÁQUINAS)');
+  G.push(['MÁQUINA', 'QTDE SERVIÇOS', 'TOTAL HORAS', 'DESLOCAMENTO', 'FATURAMENTO TOTAL', 'DESCONTOS', 'TOTAL RECEBIDO', 'SALDO A RECEBER', '% RECEBIDO'].map(x => c(x, XM.cab)));
+  M.porMaq.forEach((x, i) => { const r = x.r; G.push([c(mqNome(x.id), z('txt', i)), c(r.n, z('int', i)), c(r.horas, z('num', i)), c(r.desloc, z('moeda', i)), c(r.fat, z('moeda', i)), c(r.desc, z('moeda', i)), c(r.rec, z('moeda', i)), c(r.saldo, z('moeda', i)), c(pct(r.pctRec), z('pct', i))]); });
+  const tm = M.totMaq;
+  G.push([c('TOTAL', XM.tTxt), c(tm.n, XM.tInt), c(tm.horas, XM.tNum), c(tm.desloc, XM.tMoeda), c(tm.fat, XM.tMoeda), c(tm.desc, XM.tMoeda), c(tm.rec, XM.tMoeda), c(tm.saldo, XM.tMoeda), c(pct(tm.pctRec), XM.tPct)]);
+  G.push([]);
+  secao('RELAÇÃO DE CLIENTES COM SALDO EM ABERTO / PENDENTE');
+  G.push(['MÊS ORIGEM', 'DATA SERVIÇO', 'CLIENTE', 'MÁQUINA', 'HORAS', 'VALOR TOTAL', 'SALDO A RECEBER', 'DIAS DE ATRASO', 'SITUAÇÃO'].map(x => c(x, XM.cab)));
+  M.abertos.forEach((x, i) => {
+    const nomeMes = MESES[+x.s.data.slice(5, 7) - 1], st = STATUS[x.status] || [x.status, z('txtC', i)], l = G.length + 1;
+    if (linhaNoMes.has(x.s.id)) links.push({ ref: 'A' + l, alvo: aba(nomeMes) + '!A' + linhaNoMes.get(x.s.id), txt: nomeMes });
+    G.push([c(nomeMes, linhaNoMes.has(x.s.id) ? z('mes', i) : z('txt', i)), d(x.s.data, z('data', i)), c(x.s.cliente, z('txt', i)), c(mqNome(x.s.maquinaId), z('txt', i)), c(num0(x.s.horas), z('num', i)), c(x.total, z('moeda', i)), c(x.falta, z('moeda', i)), c(x.dias, x.dias > 30 ? XM.dAlerta : z('dias', i)), c(st[0], st[1])]);
+  });
+  const mediaAb = M.abertos.length ? r1(M.abertos.reduce((s, x) => s + x.dias, 0) / M.abertos.length) : '';
+  G.push([c('TOTAL EM ABERTO', XM.tTxt), c(plural(M.abertos.length, 'título', 'títulos'), XM.tTxtC), c('', XM.tTxt), c('', XM.tTxt), c(ta.horas, XM.tNum), c(ta.fat, XM.tMoeda), c(ta.saldo, XM.tMoeda), c(mediaAb, XM.tDias1), c('', XM.tTxt)]);
+  const gerencial = { nome: 'Gerencial', larguras: [18, 16, 26, 26, 19, 15, 18, 17, 15, 18, 17], linhas: G, mescla, links, alturas };
+  // uma aba por mês com serviço, como as da planilha: indicadores, os serviços (com as fórmulas) e o total
+  const abasMes = comMeses.map(x => {
+    const r = x.r, n = x.l.length, ini = 7, fim = 6 + n, rg = k => `${k}${ini}:${k}${fim}`;
+    const al = { 1: 28, 2: 18, 4: 18, 5: 28, 6: 30 };
+    const L = [[c(`CONTROLE FINANCEIRO E DIAS DE ATRASO — ${x.nome.toUpperCase()} / ${M.ano}`, XM.titulo)],
+      [c(`Data de referência para o cálculo do atraso em aberto: ${fmtData(hoje)} | Máquinas: ${M.nomeFiltro}`, XM.sub)], []];
+    const rot = (txt, larg) => [c(txt, XM.kRot), ...Array(larg - 1).fill(c('', XM.kRot))];
+    const val = (f, v, s, larg) => [{ f, v, s }, ...Array(larg - 1).fill(c('', s))];
+    L.push([...rot('HORAS TRABALHADAS', 2), ...rot('FATURAMENTO TOTAL', 2), ...rot('TOTAL RECEBIDO', 2), ...rot('SALDO A RECEBER', 2), ...rot('MÉDIA DIAS ATRASO', 3), ...rot('ATENDIMENTOS EM ABERTO', 3)]);
+    L.push([...val(`SUM(${rg('D')})`, r.horas, XM.kHoras, 2), ...val(`SUM(${rg('G')})`, r.fat, XM.kMoeda, 2), ...val(`SUM(${rg('I')})`, r.rec, XM.kMoeda, 2), ...val(`SUM(${rg('K')})`, r.saldo, XM.kMoeda, 2),
+      ...val(`IFERROR(AVERAGE(${rg('L')}),0)`, r.media || 0, XM.kDias, 3), ...val(`COUNTIF(${rg('K')},">0")`, x.l.filter(y => y.falta > 0).length, XM.kInt, 3)]);
+    L.push(['DATA', 'CLIENTE', 'MÁQUINA', 'QTDE HORAS', 'VALOR HORA', 'DESLOCAMENTO', 'TOTAL', 'DESCONTO', 'PAGAMENTO', 'DATA PAGTO', 'FALTA RECEBER', 'DIAS DE ATRASO', 'STATUS', 'OBSERVAÇÃO'].map(h => c(h, XM.cab)));
+    x.l.forEach((y, i) => {
+      const s = y.s, l = ini + i, st = STATUS[y.status] || [y.status, z('txtC', i)];
+      al[l] = 20;
+      L.push([d(s.data, z('data', i)), c(s.cliente, z('txt', i)), c(mqNome(s.maquinaId), z('txtC', i)), c(num0(s.horas), z('num', i)), c(num0(s.valorHora), z('moeda', i)), c(num0(s.deslocamento), z('moeda', i)),
+        { f: `ROUND(D${l}*E${l}+F${l},2)`, v: y.total, s: z('moeda', i) }, c(num0(s.desconto), z('moeda', i)), c(num0(s.pagamento), z('moeda', i)), d(s.dataPagamento, z('data', i)),
+        { f: `MAX(0,ROUND(G${l}-H${l}-I${l},2))`, v: y.falta, s: z('moeda', i) },
+        { f: `IF(ISNUMBER(J${l}),MAX(0,J${l}-A${l}),MAX(0,Gerencial!$C$3-A${l}))`, v: y.dias, s: y.dias > 30 ? XM.dAlerta : z('dias', i) },
+        { f: `IF(K${l}=0,"PAGO",IF(L${l}>0,"ATRASADO","EM ABERTO"))`, v: st[0], s: st[1] }, c(s.obs || '', z('txt', i))]);
+    });
+    al[fim + 1] = 24;
+    const mediaVh = n ? x.l.reduce((t2, y) => t2 + num0(y.s.valorHora), 0) / n : 0, pagos = x.l.filter(y => y.falta === 0).length;
+    L.push([c('TOTAL', XM.tTxtC), { f: `COUNTA(${rg('B')})&" serviços"`, v: n + ' serviços', s: XM.tTxtC }, c('', XM.tTxt), { f: `SUM(${rg('D')})`, v: r.horas, s: XM.tNum }, { f: `IFERROR(AVERAGE(${rg('E')}),0)`, v: mediaVh, s: XM.tMoeda },
+      { f: `SUM(${rg('F')})`, v: r.desloc, s: XM.tMoeda }, { f: `SUM(${rg('G')})`, v: r.fat, s: XM.tMoeda }, { f: `SUM(${rg('H')})`, v: r.desc, s: XM.tMoeda }, { f: `SUM(${rg('I')})`, v: r.rec, s: XM.tMoeda }, c('', XM.tTxt),
+      { f: `SUM(${rg('K')})`, v: r.saldo, s: XM.tMoeda }, { f: `IFERROR(AVERAGE(${rg('L')}),0)`, v: r.media || 0, s: XM.tDias1 }, { f: `COUNTIF(${rg('M')},"PAGO")&" pagos"`, v: pagos + ' pagos', s: XM.tTxtC }, c('', XM.tTxt)]);
+    return { nome: x.nome, cabecalho: 5, larguras: [12, 28, 22, 11, 13, 14, 15, 13, 15, 12, 15, 12, 13, 30], linhas: L, alturas: al,
+      mescla: ['A1:N1', 'A2:N2', 'A4:B4', 'C4:D4', 'E4:F4', 'G4:H4', 'I4:K4', 'L4:N4', 'A5:B5', 'C5:D5', 'E5:F5', 'G5:H5', 'I5:K5', 'L5:N5'] };
   });
   // o nome do arquivo diz o filtro: todas, cacambas, retroescavadeira, ou a placa (o nome) da máquina
   const f = M.filtro, m = f && !f.startsWith('tipo:') ? mqMaq(f) : null;

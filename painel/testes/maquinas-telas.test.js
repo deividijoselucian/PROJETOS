@@ -267,6 +267,7 @@ teste('aba Máquinas: cadastro, serviços de duas máquinas, geral do ano por m�
   assert.ok(!xlsx.includes('name="Fevereiro"'), 'mês sem serviço não tem aba');
   assert.ok(xlsx.includes(`CONTROLE FINANCEIRO E DIAS DE ATRASO — MARÇO / ${A}`), 'título da aba do mês');
   assert.ok(xlsx.includes('Cliente Beta') && xlsx.includes('Caçamba Teste 1 · AAA1A11') && xlsx.includes('Máquinas: todas as máquinas'), 'os dados na planilha');
+  assert.ok(xlsx.includes('<mergeCell ref="A1:K1"/>') && xlsx.includes('<f>ROUND(D7*E7+F7,2)</f>') && xlsx.includes('PAINEL GERENCIAL — CONTROLE FINANCEIRO E INADIMPLÊNCIA'), 'no modelo da planilha CONTROLE FINANCEIRO: título mesclado e fórmulas');
   // filtrado por máquina: o nome do arquivo diz qual (a placa)
   await p.selectOption('#mq-filtro', C1);
   const [b2] = await Promise.all([p.waitForEvent('download'), p.click('[data-acao="mq-excel"]')]);
