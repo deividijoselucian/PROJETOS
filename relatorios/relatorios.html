@@ -11,6 +11,8 @@
   --ok: #0B7550; --bad: #BA2E29; --warn: #8A5300; --warn-soft: #FBEDD3;
   --barra: #1C171A; --barra-ink: #F5F1F3; --barra-muted: #B2A6AD; --barra-line: #352C31; --faixa: #F2C230;
   --chart-grid: #E6DEE2; --chart-base: #A4979E; --s-comb: #eb6834; --s-manut: #2a78d6; --realce: brightness(0.82);
+  /* faturado, custo e resultado (positivo e negativo): cores conferidas para daltonismo, no claro e no escuro */
+  --s-fat: #6a4ce2; --s-custo: #f2a600; --s-res: #00b894; --s-neg: #dc3c3d;
   --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
   --body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --sombra: 0 1px 2px rgba(26, 21, 24, 0.06), 0 6px 18px rgba(26, 21, 24, 0.05);
@@ -23,6 +25,7 @@
     --ok: #4FCB96; --bad: #FF8F87; --warn: #F1B65C; --warn-soft: #3A2A0F;
     --barra: #0C090B; --barra-line: #2A2226; --chart-grid: #2E262A; --chart-base: #5A4E55;
     --s-comb: #d95926; --s-manut: #3987e5; --realce: brightness(1.22); --sombra: none; color-scheme: dark;
+    --s-fat: #9887ef; --s-custo: #d28e05; --s-res: #00a888;
   }
 }
 :root[data-theme="dark"] {
@@ -31,6 +34,7 @@
   --ok: #4FCB96; --bad: #FF8F87; --warn: #F1B65C; --warn-soft: #3A2A0F;
   --barra: #0C090B; --barra-line: #2A2226; --chart-grid: #2E262A; --chart-base: #5A4E55;
   --s-comb: #d95926; --s-manut: #3987e5; --realce: brightness(1.22); --sombra: none; color-scheme: dark;
+  --s-fat: #9887ef; --s-custo: #d28e05; --s-res: #00a888;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -95,6 +99,29 @@ select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color
 .grafico-box .col:hover .marca, .grafico-box .col.ativa .marca { filter: var(--realce); }
 .grafico-box .alvo { fill: transparent; }
 .dica-graf { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 0.84rem; line-height: 1.4; padding: 6px 10px; border-radius: 7px; white-space: nowrap; transform: translate(-50%, calc(-100% - 10px)); font-variant-numeric: tabular-nums; z-index: 3; }
+.grafico-box .ref { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.grafico-box text.ref-rot { font-weight: 700; fill: var(--ink); }
+.grafico-box text.ref-rot, .grafico-box text.val { paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+.graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 16px; }
+.graf { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.graf figcaption { display: flex; flex-direction: column; gap: 2px; }
+.graf figcaption strong { font-family: var(--display); font-size: 1.2rem; font-weight: 600; line-height: 1.15; }
+.graf figcaption span { font-size: 0.86rem; color: var(--muted); }
+details.tabela-dados > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 0.92rem; padding: 6px 0; min-height: 36px; }
+/* Baixar PDF: indicadores, gráficos e tabelas; sem barra, filtros e botões; A4 deitado para as tabelas largas */
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  .barra, .filtros, .dica-graf, details.tabela-dados, #carregando, button { display: none !important; }
+  body { background: #FFFFFF; min-height: 0; }
+  .wrap { padding: 0; max-width: none; gap: 14px; }
+  .kpi, .graf, .tabela tr { break-inside: avoid; }
+  .h2, .bloco-cab { break-after: avoid; }
+  .kpi.destaque, .legenda i { -webkit-print-color-adjust: exact; print-color-adjust: exact; } /* o navegador tira o fundo colorido na impressão */
+  .tabela-box { overflow: visible; }
+  .tabela { font-size: 0.6rem; }
+  .tabela th, .tabela td { padding: 3px 4px; }
+  .tabela th { font-size: 0.55rem; letter-spacing: 0; white-space: normal; }
+}
 .erro { background: var(--surface); border: 1px solid var(--bad); color: var(--bad); border-radius: 12px; padding: 14px 16px; font-weight: 600; }
 @media (max-width: 560px) { .h1 { font-size: 1.6rem; } .tabela th, .tabela td { padding: 8px; } }
 @media (pointer: coarse) { select, .quem button, .quem a { min-height: 44px; } }
@@ -127,20 +154,36 @@ select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color
       <div class="filtros">
         <select id="f-mes" aria-label="Mês"></select>
         <select id="f-empresa" aria-label="Empresa"></select>
-        <button class="btn" type="button" data-acao="excel">Baixar no Excel (.xlsx)</button>
+        <button class="btn" type="button" data-acao="excel">Baixar relatório (Excel)</button>
+        <button class="btn" type="button" data-acao="pdf">Baixar PDF</button>
       </div>
     </div>
 
     <div class="kpis" id="kpis"></div>
+    <div class="graficos" id="graficos">
+      <figure class="graf" id="g-fcr"><figcaption><strong>Faturado, custo e resultado por mês</strong><span>Últimos 12 meses, em R$. Custo = combustível + manutenção; resultado = faturado − custo.</span></figcaption>
+        <div class="legenda"><span><i style="background:var(--s-fat)"></i>Faturado</span><span><i style="background:var(--s-custo)"></i>Custo</span><span><i style="background:var(--s-res)"></i>Resultado</span><span><i style="background:var(--s-neg)"></i>Resultado negativo</span></div>
+        <div class="grafico-box" id="gr-fcr"></div>
+        <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="tb-fcr"></table></div></details></figure>
+      <figure class="graf" id="g-comb"><figcaption><strong>Combustível e manutenção por mês</strong><span>Últimos 12 meses, em R$. Toque numa coluna para ver o faturado e o resultado.</span></figcaption>
+        <div class="legenda"><span><i style="background:var(--s-comb)"></i>Combustível</span><span><i style="background:var(--s-manut)"></i>Manutenção</span></div>
+        <div class="grafico-box" id="g-meses"></div>
+        <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="t-meses"></table></div></details></figure>
+      <figure class="graf" id="g-emp"><figcaption><strong>Resultado por empresa</strong><span>No mês, em R$, do melhor para o pior. A barra para a esquerda é resultado negativo.</span></figcaption>
+        <div class="grafico-box" id="gr-emp"></div>
+        <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="tb-emp"></table></div></details></figure>
+      <figure class="graf" id="g-cam"><figcaption><strong>Resultado por caminhão</strong><span>No mês, em R$: os 15 veículos com o resultado mais alto ou mais baixo, do melhor para o pior.</span></figcaption>
+        <div class="grafico-box" id="gr-cam"></div>
+        <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="tb-cam"></table></div></details></figure>
+      <figure class="graf" id="g-uso"><figcaption><strong>Uso da frota por caminhão</strong><span>Dias trabalhados ÷ dias disponíveis no mês. Abaixo da linha de 50%: sobrando; acima da de 90%: no limite.</span></figcaption>
+        <div class="grafico-box" id="gr-uso"></div>
+        <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="tb-uso-g"></table></div></details></figure>
+      <figure class="graf" id="g-nota"><figcaption><strong>Nota do motorista</strong><span>De 0 a 100, nos 3 meses até o mês escolhido, todas as empresas.</span></figcaption>
+        <div class="grafico-box" id="gr-nota"></div>
+        <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="tb-nota-g"></table></div></details></figure>
+    </div>
     <p class="nota" id="nota-resultado">Resultado = faturado − combustível − manutenção. Faturado = as operações do Controle de Operação + o valor dos dias do DECONTO; num contrato mensal de locação, entra o valor do contrato no mês no lugar das operações de dentro dele. Km, combustível e manutenção vêm do DECONTO.</p>
     <p class="nota parte" id="manut-controle"></p>
-
-    <section class="bloco">
-      <div><h2 class="h2">Últimos 12 meses</h2><p class="hint">Combustível e manutenção de cada mês (R$). Toque numa coluna para ver o faturado e o resultado.</p></div>
-      <div class="legenda"><span><i style="background:var(--s-comb)"></i>Combustível</span><span><i style="background:var(--s-manut)"></i>Manutenção</span></div>
-      <div class="grafico-box" id="g-meses"></div>
-      <div class="tabela-box"><table class="tabela" id="t-meses"></table></div>
-    </section>
 
     <section class="bloco">
       <h2 class="h2">Por empresa</h2>
@@ -359,6 +402,8 @@ function somar(linhas, F, mes) {
   t.precoL = t.litros ? t.gastoDiesel / t.litros : null;
   t.custo = t.km ? (t.comb + t.manut) / t.km : null;
   t.resultado = Math.round((t.faturado - t.comb - t.manut) * 100) / 100 || 0; // || 0: sem "-R$ 0,00"
+  t.gasto = t.comb + t.manut;
+  t.margem = t.faturado ? t.resultado / t.faturado : null;
   return t;
 }
 
@@ -403,35 +448,85 @@ function montar() {
   const R = calcular(S.F, S.C, UI.mes), A = calcular(S.F, S.C, mesAnt);
   if (UI.empresa && !R.empresas.includes(UI.empresa)) UI.empresa = '';
   const daEmpresa = l => !UI.empresa || l.empresa === UI.empresa;
-  const linhas = R.linhas.filter(daEmpresa);
+  const linhas = R.linhas.filter(daEmpresa), la = A.linhas.filter(daEmpresa);
   return {
     empresas: R.empresas, linhas,
-    t: somar(linhas, S.F, UI.mes), ta: somar(A.linhas.filter(daEmpresa), S.F, mesAnt),
+    t: somar(linhas, S.F, UI.mes), ta: somar(la, S.F, mesAnt),
+    u: usoFrota(linhas, S.F, S.C, UI.mes), ua: usoFrota(la, S.F, S.C, mesAnt),
     grupos: R.empresas.filter(e => linhas.some(l => l.empresa === e)).map(e => ({ e, t: somar(linhas.filter(l => l.empresa === e), S.F, UI.mes) })),
     doze: Array.from({ length: 12 }, (_, i) => somaMes(UI.mes, i - 11)).map(m => ({ m, t: somar(calcular(S.F, S.C, m).linhas.filter(daEmpresa), S.F, m) })),
   };
 }
 const descVeic = l => (l.tipo === 'semirreboque' ? 'Semirreboque' : l.tipo === 'controle' ? 'Só no Controle' : l.apelido);
+const rotVeic = l => (l.placa ? mostraPlaca(normPlaca(l.placa)) : '(apagado)');
+const fPct = n => (n == null ? '—' : nf1.format(n * 100) + '%');
+const corRes = v => (v < 0 ? 'var(--s-neg)' : 'var(--s-res)');
+/* a taxa de uso da frota toda: dias trabalhados de todos ÷ dias disponíveis de todos */
+function taxaUso(u) { const d = u.reduce((s, x) => s + x.disp, 0); return d ? u.reduce((s, x) => s + x.trab, 0) / d : null; }
+/* a tabela embaixo de cada gráfico: as primeiras colunas (nTexto) são nomes, as outras números */
+const tabelaG = (cab, linhas, nTexto = 1) => `<thead><tr>${cab.map((c, i) => `<th scope="col"${i < nTexto ? '' : ' class="n"'}>${esc(c)}</th>`).join('')}</tr></thead><tbody>`
+  + linhas.map(l => `<tr>${l.map((c, i) => `<td class="${i ? (i < nTexto ? '' : 'n') : 'forte'}">${esc(c)}</td>`).join('')}</tr>`).join('') + '</tbody>';
 const DOZE = ['km', 'comb', 'manut', 'custo', 'faturado', 'resultado'].map(k => INDICES.find(x => x[0] === k));
 function render() {
   const lm = meses();
   if (!lm.includes(UI.mes)) UI.mes = lm.includes(mesDeHoje()) ? mesDeHoje() : lm[0];
   $('#f-mes').innerHTML = lm.map(m => `<option value="${m}">${esc(mai(nomeMes(m)))}</option>`).join('');
   $('#f-mes').value = UI.mes;
-  const M = montar(), { linhas, t, ta } = M;
+  const M = montar(), { linhas, t, ta, u } = M;
   $('#f-empresa').innerHTML = '<option value="">Todas as empresas</option>' + M.empresas.map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join('');
   $('#f-empresa').value = UI.empresa;
   $('#titulo-mes').textContent = mai(nomeMes(UI.mes)) + ' · ' + (UI.empresa || 'todas as empresas');
 
-  // 12 meses
+  // indicadores: os principais primeiro, depois os índices de sempre
+  const kpi = (k, rot, val, sub, ruim, cls = '') => `<div class="kpi${cls}" data-k="${k}"><span class="kpi-rot">${esc(rot)}</span><span class="kpi-val${ruim ? ' neg' : ''}">${esc(val)}</span><span class="kpi-sub">${esc(sub)}</span></div>`;
+  const indice = k => { const [, rot, , f] = INDICES.find(x => x[0] === k); return kpi(k, rot, f(t), 'Mês anterior: ' + f(ta), !!neg(k, t), k === 'resultado' ? ' destaque' : ''); };
+  $('#kpis').innerHTML = indice('faturado')
+    + kpi('gasto', 'Custo', fR(t.gasto), 'Combustível + manutenção. Mês anterior: ' + fR(ta.gasto))
+    + indice('resultado')
+    + kpi('margem', 'Margem', fPct(t.margem), 'Resultado ÷ faturado. Mês anterior: ' + fPct(ta.margem), t.margem < 0)
+    + kpi('ativos', 'Caminhões ativos', nf0.format(u.length), plural(u.filter(x => x.trab).length, 'trabalhou', 'trabalharam') + ' no mês')
+    + kpi('uso', 'Taxa de uso da frota', fTaxa(taxaUso(u)), 'Mês anterior: ' + fTaxa(taxaUso(M.ua)))
+    + kpi('nota', 'Nota média dos motoristas', '…', 'Carregando a jornada do RH…')
+    + INDICES.filter(([k]) => k !== 'faturado' && k !== 'resultado').map(([k]) => indice(k)).join('');
+
+  // gráficos: faturado × custo × resultado e combustível + manutenção, 12 meses
+  const mesCurto = m => MESES[+m.slice(5, 7) - 1].slice(0, 3) + '/' + m.slice(2, 4);
+  graficoColunas($('#gr-fcr'), {
+    titulo: 'Faturado, custo e resultado dos últimos 12 meses', lado: true, larguraMax: 42, series: [S_FAT, S_CUSTO, S_RES], fmt: fR, vazio: 'Nada faturado nem gasto nestes 12 meses.',
+    baldes: M.doze.map(({ m, t: x }) => ({ curto: mesCurto(m), longo: mai(nomeMes(m)), valores: [x.faturado, x.gasto, x.resultado], extra: 'Margem: ' + fPct(x.margem) })),
+  });
+  $('#tb-fcr').innerHTML = tabelaG(['Mês', 'Faturado', 'Custo', 'Resultado', 'Margem'], M.doze.map(({ m, t: x }) => [mai(nomeMes(m)), fR(x.faturado), fR(x.gasto), fR(x.resultado), fPct(x.margem)]));
   graficoColunas($('#g-meses'), {
     titulo: 'Combustível e manutenção dos últimos 12 meses', series: [S_COMB, S_MANUT], fmt: fR, vazio: 'Nenhum gasto lançado nestes 12 meses.',
-    baldes: M.doze.map(({ m, t: x }) => ({ curto: MESES[+m.slice(5, 7) - 1].slice(0, 3) + '/' + m.slice(2, 4), longo: mai(nomeMes(m)), valores: [x.comb, x.manut], extra: 'Faturado: ' + fR(x.faturado) + '\nResultado: ' + fR(x.resultado) })),
+    baldes: M.doze.map(({ m, t: x }) => ({ curto: mesCurto(m), longo: mai(nomeMes(m)), valores: [x.comb, x.manut], extra: 'Faturado: ' + fR(x.faturado) + '\nResultado: ' + fR(x.resultado) })),
   });
   $('#t-meses').innerHTML = `<thead><tr><th scope="col">Mês</th>${DOZE.map(([, , curto]) => `<th scope="col" class="n">${esc(curto)}</th>`).join('')}</tr></thead><tbody>`
     + M.doze.map(({ m, t: x }) => `<tr data-mes="${m}"><td class="forte">${esc(mai(nomeMes(m)))}</td>${DOZE.map(([k, , , f]) => `<td class="n${neg(k, x)}" data-c="${k}">${esc(f(x))}</td>`).join('')}</tr>`).join('') + '</tbody>';
 
-  $('#kpis').innerHTML = INDICES.map(([k, rot, , f]) => `<div class="kpi${k === 'resultado' ? ' destaque' : ''}" data-k="${k}"><span class="kpi-rot">${esc(rot)}</span><span class="kpi-val${neg(k, t)}">${esc(f(t))}</span><span class="kpi-sub">Mês anterior: ${esc(f(ta))}</span></div>`).join('');
+  // resultado por empresa, do melhor para o pior
+  const grupos = [...M.grupos].sort((a, b) => b.t.resultado - a.t.resultado);
+  graficoBarras($('#gr-emp'), {
+    titulo: 'Resultado de cada empresa no mês', fmt: fR, vazio: 'Nenhum caminhão neste mês.',
+    itens: grupos.map(({ e, t: x }) => ({ rot: e, valor: x.resultado, cor: corRes(x.resultado), dica: [e, 'Faturado: ' + fR(x.faturado), 'Custo: ' + fR(x.gasto), 'Resultado: ' + fR(x.resultado), 'Margem: ' + fPct(x.margem)].join('\n') })),
+  });
+  $('#tb-emp').innerHTML = tabelaG(['Empresa', 'Faturado', 'Custo', 'Resultado', 'Margem'], grupos.map(({ e, t: x }) => [e, fR(x.faturado), fR(x.gasto), fR(x.resultado), fPct(x.margem)]));
+
+  // resultado por caminhão: os 15 mais longe do zero (o melhor e o pior aparecem), do melhor para o pior
+  const veics = linhas.map(l => ({ l, t: somar([l], S.F, UI.mes) }));
+  const top = veics.filter(x => x.t.resultado).sort((a, b) => Math.abs(b.t.resultado) - Math.abs(a.t.resultado)).slice(0, 15).sort((a, b) => b.t.resultado - a.t.resultado);
+  graficoBarras($('#gr-cam'), {
+    titulo: 'Resultado de cada caminhão no mês', fmt: fR, vazio: 'Nenhum veículo com faturado ou custo neste mês.',
+    itens: top.map(({ l, t: x }) => ({ rot: rotVeic(l), valor: x.resultado, cor: corRes(x.resultado), dica: [rotVeic(l), [descVeic(l), l.empresa].filter(Boolean).join(' · '), 'Faturado: ' + fR(x.faturado), 'Custo: ' + fR(x.gasto), 'Resultado: ' + fR(x.resultado)].join('\n') })),
+  });
+  $('#tb-cam').innerHTML = tabelaG(['Veículo', 'Empresa', 'Faturado', 'Custo', 'Resultado'], top.map(({ l, t: x }) => [rotVeic(l), l.empresa, fR(x.faturado), fR(x.gasto), fR(x.resultado)]), 2);
+
+  // uso da frota, do menos usado para o mais usado (a ordem da tabela Uso da frota)
+  graficoBarras($('#gr-uso'), {
+    titulo: 'Taxa de uso de cada caminhão no mês, com as linhas de 50% e 90%', fmt: n => nf0.format(n) + '%', max: 100, cor: 'var(--accent)', vazio: 'Nenhum caminhão neste mês.',
+    refs: [{ v: 50, rot: '50%' }, { v: 90, rot: '90%' }],
+    itens: u.map(x => ({ rot: rotVeic(x.l), valor: x.taxa == null ? 0 : x.taxa * 100, txt: fTaxa(x.taxa), dica: [rotVeic(x.l), x.trab + ' de ' + x.disp + ' dias', 'Taxa: ' + fTaxa(x.taxa), x.situacao].filter(Boolean).join('\n') })),
+  });
+  $('#tb-uso-g').innerHTML = tabelaG(['Veículo', 'Dias trabalhados', 'Dias disponíveis', 'Taxa', 'Situação'], u.map(x => [rotVeic(x.l), String(x.trab), String(x.disp), fTaxa(x.taxa), x.situacao]));
   $('#manut-controle').hidden = !t.manutControle;
   $('#manut-controle').textContent = `Manutenção lançada no Controle de Operação neste mês: ${fR(t.manutControle)}. Fica à parte: não entra na manutenção, no custo por km nem no resultado, para não contar duas vezes o que também foi lançado no DECONTO.`;
 
@@ -448,9 +543,10 @@ function render() {
   if (!linhas.length) tc.innerHTML = vazia(15, 'Nenhum caminhão neste mês.');
   else {
     const veiculo = l => `<span class="placa">${l.placa ? esc(mostraPlaca(normPlaca(l.placa))) : '(apagado)'}</span><div class="fraco">${esc(descVeic(l))}</div>`;
-    tc.innerHTML = cabecalho(['Veículo', 'Empresa']) + '<tbody>' + linhas.map(l => `<tr data-chave="${esc(l.chave)}"><td>${veiculo(l)}</td><td data-c="empresa">${esc(l.empresa)}</td>${celulas(somar([l], S.F, UI.mes))}</tr>`).join('') + '</tbody>';
+    tc.innerHTML = cabecalho(['Veículo', 'Empresa']) + '<tbody>' + veics.map(({ l, t: x }) => `<tr data-chave="${esc(l.chave)}"><td>${veiculo(l)}</td><td data-c="empresa">${esc(l.empresa)}</td>${celulas(x)}</tr>`).join('') + '</tbody>';
   }
-  renderUso(linhas);
+  renderUso(u);
+  mostrarNota();
   notaMotorista();
 }
 
@@ -480,8 +576,8 @@ function usoFrota(linhas, F, C, mes) {
   }).sort((a, b) => (a.taxa || 0) - (b.taxa || 0) || a.l.placa.localeCompare(b.l.placa));
 }
 const fTaxa = n => (n == null ? '—' : nf0.format(n * 100) + '%');
-function renderUso(linhas) {
-  const u = usoFrota(linhas, S.F, S.C, UI.mes), tu = $('#t-uso');
+function renderUso(u) {
+  const tu = $('#t-uso');
   if (!u.length) { tu.innerHTML = vazia(7, 'Nenhum caminhão neste mês.'); return; }
   const veiculo = l => `<span class="placa">${l.placa ? esc(mostraPlaca(normPlaca(l.placa))) : '(apagado)'}</span><div class="fraco">${esc(descVeic(l))}</div>`;
   tu.innerHTML = '<thead><tr><th scope="col">Veículo</th><th scope="col">Empresa</th><th scope="col" class="n">Dias trabalhados</th><th scope="col" class="n">Dias disponíveis</th><th scope="col" class="n">Taxa</th><th scope="col" class="n">Horas de munck</th><th scope="col">Situação</th></tr></thead><tbody>'
@@ -491,6 +587,9 @@ function renderUso(linhas) {
 /* ---------- gráfico de colunas (copiado do DECONTO) ---------- */
 const S_COMB = { nome: 'Combustível', cor: 'var(--s-comb)' };
 const S_MANUT = { nome: 'Manutenção', cor: 'var(--s-manut)' };
+const S_FAT = { nome: 'Faturado', cor: 'var(--s-fat)' };
+const S_CUSTO = { nome: 'Custo', cor: 'var(--s-custo)' };
+const S_RES = { nome: 'Resultado', cor: 'var(--s-res)', corNeg: 'var(--s-neg)' };
 function passoBonito(bruto) {
   if (!(bruto > 0)) return 1;
   const pot = Math.pow(10, Math.floor(Math.log10(bruto)));
@@ -501,33 +600,47 @@ function barraCima(x, y, w, h, r) {
   r = Math.min(r, w / 2, h);
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
 }
+/* a mesma barra com a ponta redonda para baixo, para a direita e para a esquerda */
+function barraBaixo(x, y, w, h, r) { r = Math.min(r, w / 2, h); return `M${x},${y}V${y + h - r}Q${x},${y + h} ${x + r},${y + h}H${x + w - r}Q${x + w},${y + h} ${x + w},${y + h - r}V${y}Z`; }
+function barraDireita(x, y, w, h, r) { r = Math.min(r, h / 2, w); return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+function barraEsquerda(x, y, w, h, r) { r = Math.min(r, h / 2, w); return `M${x + w},${y}H${x + r}Q${x},${y} ${x},${y + r}V${y + h - r}Q${x},${y + h} ${x + r},${y + h}H${x + w}Z`; }
 function larguraDe(box) { return Math.max(280, Math.round((box.clientWidth || 680) - 22)); }
 const vazioGraf = (box, txt) => { box.innerHTML = `<p class="vazio-txt">${esc(txt)}</p>`; };
 const r2 = n => Math.round(n * 10) / 10;
-/* colunas na vertical, empilhadas quando há mais de uma série */
+/* colunas na vertical, empilhadas quando há mais de uma série; com "lado", as séries lado a lado,
+   cada uma a partir do zero (a negativa desce, na cor corNeg da série) */
 function graficoColunas(box, o) {
   if (!box) return;
   const series = o.series;
   const tot = b => b.valores.reduce((t, v) => t + (v || 0), 0);
-  if (!o.baldes.length || !o.baldes.some(b => tot(b) > 0)) return vazioGraf(box, o.vazio || 'Nada lançado neste período.');
+  const alto = o.lado ? b => Math.max(0, ...b.valores) : tot, baixo = o.lado ? b => Math.min(0, ...b.valores) : () => 0;
+  if (!o.baldes.length || !o.baldes.some(b => (o.lado ? b.valores.some(v => v) : tot(b) > 0))) return vazioGraf(box, o.vazio || 'Nada lançado neste período.');
   const W = larguraDe(box), H = W < 520 ? 210 : 240;
   const fe = o.fmtEixo || (v => nf0.format(v));
-  const max = Math.max(...o.baldes.map(tot));
-  const passo = passoBonito(max / 4), topo = Math.max(passo, Math.ceil(max / passo - 1e-9) * passo);
-  const mE = Math.max(40, fe(topo).length * 6.6 + 12), mD = 10, mT = 20, mB = 24;
+  const max = Math.max(...o.baldes.map(alto)), min = Math.min(...o.baldes.map(baixo));
+  const passo = passoBonito((max - min) / 4), fundo = Math.floor(min / passo + 1e-9) * passo;
+  const topo = Math.max(fundo < 0 ? 0 : passo, Math.ceil(max / passo - 1e-9) * passo);
+  const mE = Math.max(40, Math.max(fe(topo).length, fe(fundo).length) * 6.6 + 12), mD = 10, mT = 20, mB = 24;
   const pw = W - mE - mD, ph = H - mT - mB;
-  const y = v => r2(mT + ph - (v / topo) * ph);
+  const y = v => r2(mT + ((topo - v) / (topo - fundo)) * ph);
   const n = o.baldes.length, col = pw / n;
   const bw = Math.max(2, Math.min(o.larguraMax || 30, col - 3, col * 0.72));
   const cada = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(pw / 50))));
   let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.titulo || '')}">`;
-  for (let v = 0; v <= topo + 1e-9; v += passo) s += `<line x1="${mE}" x2="${W - mD}" y1="${y(v)}" y2="${y(v)}" class="grade"/><text x="${mE - 6}" y="${y(v) + 4}" text-anchor="end">${esc(fe(v))}</text>`;
+  for (let v = fundo; v <= topo + 1e-9; v += passo) s += `<line x1="${mE}" x2="${W - mD}" y1="${y(v)}" y2="${y(v)}" class="grade"/><text x="${mE - 6}" y="${y(v) + 4}" text-anchor="end">${esc(fe(v))}</text>`;
   o.baldes.forEach((b, i) => {
     const cx = mE + col * i + col / 2, x0 = r2(cx - bw / 2);
     const ultimo = b.valores.reduce((u, v, k) => (v > 0 ? k : u), -1);
     let base = 0;
     s += '<g class="col">';
     b.valores.forEach((v, k) => {
+      if (o.lado) {
+        if (!v) return;
+        const w = bw / series.length, xk = r2(x0 + k * w), wk = r2(Math.max(1, w - 2)), y0 = y(0), yv = y(v); // 2px entre as barras
+        const cor = v < 0 && series[k].corNeg ? series[k].corNeg : series[k].cor;
+        s += `<path class="marca" fill="${cor}" d="${v > 0 ? barraCima(xk, yv, wk, r2(y0 - yv), 3) : barraBaixo(xk, y0, wk, r2(yv - y0), 3)}"/>`;
+        return;
+      }
       if (!(v > 0)) return;
       const yT = y(base + v), yB = y(base);
       const gT = k === ultimo ? 0 : 1, gB = base > 0 ? 1 : 0;
@@ -538,13 +651,41 @@ function graficoColunas(box, o) {
       base += v;
     });
     const linhas = [b.longo];
-    if (series.length > 1) { series.forEach((se, k) => linhas.push(se.nome + ': ' + o.fmt(b.valores[k] || 0))); linhas.push('Total: ' + o.fmt(tot(b))); }
+    if (series.length > 1) { series.forEach((se, k) => linhas.push(se.nome + ': ' + o.fmt(b.valores[k] || 0))); if (!o.lado) linhas.push('Total: ' + o.fmt(tot(b))); }
     else linhas.push(o.fmt(tot(b)));
     if (b.extra) linhas.push(b.extra);
     s += `<rect class="alvo" x="${r2(mE + col * i)}" y="${mT}" width="${r2(col)}" height="${ph + mB}" data-dica="${esc(linhas.join('\n'))}"/></g>`;
     if (i % cada === 0) s += `<text x="${r2(cx)}" y="${H - 6}" text-anchor="middle">${esc(b.curto)}</text>`;
   });
-  s += `<line x1="${mE}" x2="${W - mD}" y1="${mT + ph}" y2="${mT + ph}" class="base"/>`;
+  s += `<line x1="${mE}" x2="${W - mD}" y1="${y(0)}" y2="${y(0)}" class="base"/>`;
+  box.innerHTML = s + '</svg>';
+}
+/* barras na horizontal, uma por item ({ rot, valor, txt?, cor?, dica? }), a partir do zero (a negativa vai para a esquerda),
+   com o valor escrito ao lado; refs = linhas tracejadas de referência ({ v, rot }); max = o fim mínimo da escala */
+function graficoBarras(box, o) {
+  if (!box) return;
+  const itens = o.itens;
+  if (!itens.length) return vazioGraf(box, o.vazio || 'Nada lançado neste período.');
+  const W = larguraDe(box), refs = o.refs || [];
+  const textos = itens.map(it => it.txt || o.fmt(it.valor));
+  const mE = Math.round(Math.min(W * 0.34, 176, Math.max(...itens.map(it => it.rot.length)) * 6.6 + 12));
+  const cabe = Math.max(4, Math.floor((mE - 12) / 6.6)), corta = t => (t.length > cabe ? t.slice(0, cabe - 1) + '…' : t);
+  const mD = Math.min(130, Math.max(...textos.map(t => t.length * 6.7)) + 12);
+  const linha = 26, esp = 14, mT = refs.length ? 22 : 6, mB = 6, H = mT + itens.length * linha + mB;
+  const lo = Math.min(0, ...itens.map(it => it.valor)), hi = Math.max(0, o.max || 0, ...itens.map(it => it.valor), ...refs.map(r => r.v));
+  const pw = Math.max(60, W - mE - mD), x = v => r2(mE + ((v - lo) / (hi - lo || 1)) * pw), x0 = x(0);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.titulo || '')}">`;
+  for (const r of refs) s += `<line class="ref" x1="${x(r.v)}" x2="${x(r.v)}" y1="${mT - 4}" y2="${H - mB}"/><text class="ref-rot" x="${x(r.v)}" y="${mT - 8}" text-anchor="${x(r.v) > W - 24 ? 'end' : 'middle'}">${esc(r.rot)}</text>`;
+  itens.forEach((it, i) => {
+    const yc = mT + i * linha + linha / 2, y0 = yc - esp / 2, v = it.valor || 0, xv = x(v), cor = it.cor || o.cor;
+    s += `<g class="col"><text x="${mE - 8}" y="${yc + 4}" text-anchor="end">${esc(corta(it.rot))}</text>`;
+    if (v > 0) s += `<path class="marca" fill="${cor}" d="${barraDireita(x0, y0, r2(Math.max(0.6, xv - x0)), esp, 4)}"/>`;
+    else if (v < 0) s += `<path class="marca" fill="${cor}" d="${barraEsquerda(xv, y0, r2(Math.max(0.6, x0 - xv)), esp, 4)}"/>`;
+    // o valor da negativa vai do lado direito do zero, onde a linha está vazia
+    s += `<text class="val" x="${(v > 0 ? xv : x0) + 6}" y="${yc + 4}">${esc(textos[i])}</text>`;
+    s += `<rect class="alvo" x="0" y="${mT + i * linha}" width="${W}" height="${linha}" data-dica="${esc(it.dica || it.rot + '\n' + textos[i])}"/></g>`;
+  });
+  s += `<line class="base" x1="${x0}" x2="${x0}" y1="${mT - 2}" y2="${H - mB}"/>`;
   box.innerHTML = s + '</svg>';
 }
 function dicaGrafico(e) {
@@ -700,13 +841,43 @@ function planilhaRelatorios() {
   const empresas = M.grupos.map(g => [xF(g.e), ...valores(g.t)]);
   if (M.grupos.length > 1) empresas.push([xF('Todas'), ...valores(M.t)]);
   const veiculos = M.linhas.map(l => [xF(l.placa ? mostraPlaca(normPlaca(l.placa)) : '(apagado)'), xT(descVeic(l)), xT(l.empresa), ...valores(somar([l], S.F, UI.mes))]);
+  // Resumo: o mês, o filtro, os indicadores da tela (este mês e o anterior) e a tabela por empresa
+  const pct = v => (v == null ? null : v * 100), cab = l => l.map(c => ({ v: c, s: XS.cab }));
+  const { t, ta, u, ua } = M, U = NM.ultimo && NM.ultimo.mes === UI.mes ? NM.ultimo : null, media = notaMedia(U);
+  const atual = valores(t), anterior = valores(ta);
+  const resumo = { nome: 'Resumo', larguras: [34, 15, 15, ...LARG.slice(2)], linhas: [
+    [{ v: 'Relatórios por empresa', s: XS.titulo }], [{ v: sub, s: XS.fraco }], [],
+    [xF('Mês'), xT(mai(nomeMes(UI.mes)))], [xF('Empresa'), xT(UI.empresa || 'Todas as empresas')], [],
+    cab(['Indicador', 'Este mês', 'Mês anterior']),
+    [xF('Faturado'), xR(t.faturado), xR(ta.faturado)],
+    [xF('Custo (combustível + manutenção)'), xR(t.gasto), xR(ta.gasto)],
+    [xF('Resultado'), xR(t.resultado), xR(ta.resultado)],
+    [xF('Margem (%)'), xN(pct(t.margem)), xN(pct(ta.margem))],
+    [xF('Caminhões ativos'), xI(u.length), xI(ua.length)],
+    [xF('Caminhões que trabalharam'), xI(u.filter(x => x.trab).length), xI(ua.filter(x => x.trab).length)],
+    [xF('Taxa de uso da frota (%)'), xN(pct(taxaUso(u))), xN(pct(taxaUso(ua)))],
+    [xF('Nota média dos motoristas (3 meses, todas as empresas)'), media == null ? xT('—') : xN(media), xT('')],
+    ...COLS.map((c, i) => [xF(c), atual[i], anterior[i]]).filter((_, i) => COLS[i] !== 'Faturado' && COLS[i] !== 'Resultado'),
+    [],
+    cab(['Empresa', ...COLS]),
+    ...empresas,
+  ] };
   return montarXlsx([
-    abaSimples('Por empresa', 'Relatórios por empresa', sub, ['Empresa', ...COLS], [26, ...LARG], empresas),
+    resumo,
     abaSimples('Por caminhão', 'Relatórios por caminhão', sub, ['Placa', 'Descrição', 'Empresa', ...COLS], [12, 16, 24, ...LARG], veiculos),
-    abaSimples('12 meses', 'Últimos 12 meses', sub, ['Mês', ...COLS], [20, ...LARG], M.doze.map(({ m, t }) => [xF(mai(nomeMes(m))), ...valores(t)])),
     abaSimples('Uso da frota', 'Uso da frota', sub, ['Placa', 'Descrição', 'Empresa', 'Dias trabalhados', 'Dias disponíveis', 'Taxa (%)', 'Horas de munck', 'Situação'], [12, 16, 24, 12, 12, 10, 11, 12],
-      usoFrota(M.linhas, S.F, S.C, UI.mes).map(x => [xF(x.l.placa ? mostraPlaca(normPlaca(x.l.placa)) : '(apagado)'), xT(descVeic(x.l)), xT(x.l.empresa), xI(x.trab), xI(x.disp), xN(x.taxa == null ? null : x.taxa * 100), xN(x.l.horas), xT(x.situacao)])),
+      u.map(x => [xF(x.l.placa ? mostraPlaca(normPlaca(x.l.placa)) : '(apagado)'), xT(descVeic(x.l)), xT(x.l.empresa), xI(x.trab), xI(x.disp), xN(x.taxa == null ? null : x.taxa * 100), xN(x.l.horas), xT(x.situacao)])),
+    abaNota(U),
+    abaSimples('Por mês', 'Últimos 12 meses', sub, ['Mês', ...COLS, 'Custo (combustível + manutenção)', 'Margem (%)'], [20, ...LARG, 18, 10],
+      M.doze.map(({ m, t: x }) => [xF(mai(nomeMes(m))), ...valores(x), xR(x.gasto), xN(pct(x.margem))])),
   ]);
+}
+/* Baixar PDF: a impressão do navegador (Salvar como PDF), sempre no tema claro */
+function imprimir() {
+  const raiz = document.documentElement, antes = raiz.getAttribute('data-theme');
+  raiz.setAttribute('data-theme', 'light');
+  window.addEventListener('afterprint', () => { if (antes) raiz.setAttribute('data-theme', antes); else raiz.removeAttribute('data-theme'); }, { once: true });
+  window.print();
 }
 function baixarExcel() {
   const url = URL.createObjectURL(planilhaRelatorios()), a = document.createElement('a');
@@ -733,6 +904,7 @@ function ligarEventos() {
     if (!b) return;
     if (b.dataset.acao === 'sair') fetch('/api/sair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', credentials: 'same-origin' }).catch(() => {}).then(() => { location.href = '/entrar'; });
     else if (b.dataset.acao === 'excel') baixarExcel();
+    else if (b.dataset.acao === 'pdf') imprimir();
   });
   document.addEventListener('pointermove', dicaGrafico);
   document.addEventListener('pointerdown', dicaGrafico);
@@ -740,6 +912,7 @@ function ligarEventos() {
 }
 async function iniciar() {
   ligarEventos();
+  $('[data-acao="pdf"]').hidden = !!window.claude; // dentro do Claude não há impressão
   if (!PAINEL) { $('#carregando').hidden = true; $('#sem-painel').hidden = false; return; }
   $('#quem').hidden = false;
   $('#quem-nome').textContent = PAINEL.nome || PAINEL.usuario || '';
@@ -760,7 +933,7 @@ async function iniciar() {
    alerta de jornada do RH (só com a caixa marcada; ligado pelo nome) e −10 pelo consumo. Mínimo 0. */
 const PONTOS_GRAVIDADE = { leve: 3, media: 4, grave: 5, gravissima: 7 }; // os mesmos das Multas do RH
 const chaveNome = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-const NM = { rh: null, jornada: new Map(), ultimo: null }; // o RH e a jornada de cada mês (lidos uma vez) e a última conta (para o Excel)
+const NM = { rh: null, jornada: new Map(), ultimo: null, falhou: '' }; // o RH e a jornada de cada mês (lidos uma vez), a última conta (para o Excel) e o mês em que o RH não veio
 async function lerJornada(mes) {
   const r = await fetch('/rh/api/jornada?mes=' + mes, { credentials: 'same-origin' });
   if (r.status === 401) { location.href = '/entrar'; throw new Error('sessão'); }
@@ -851,6 +1024,8 @@ async function notaMotorista() {
     NM.rh = null; ms.forEach(m => NM.jornada.delete(m)); // na próxima vez tenta de novo
     if (mes !== UI.mes) return;
     NM.ultimo = null;
+    NM.falhou = mes;
+    mostrarNota();
     tb.dataset.mes = '';
     tb.innerHTML = vazia(7, 'Não consegui carregar os dados do RH (a jornada). Confira a internet e recarregue a página.');
     return;
@@ -858,6 +1033,7 @@ async function notaMotorista() {
   if (mes !== UI.mes) return; // a pessoa já escolheu outro mês
   const L = calcularNotas(S.F, R, J, ms[0] + '-01', mes + '-31', hojeISO());
   NM.ultimo = { mes, ms, L };
+  mostrarNota();
   const menos = n => (n ? ` <b class="neg">−${n}</b>` : '');
   tb.innerHTML = !L.length ? vazia(7, 'Nenhum motorista no DECONTO.')
     : '<thead><tr><th scope="col" class="n">#</th><th scope="col">Motorista</th><th scope="col" class="n">Nota</th><th scope="col">Multas</th><th scope="col">Checklist</th><th scope="col">Jornada</th><th scope="col">Consumo</th></tr></thead><tbody>'
@@ -868,18 +1044,35 @@ async function notaMotorista() {
       }).join('') + '</tbody>';
   tb.dataset.mes = mes;
 }
-function baixarNota() {
-  const U = NM.ultimo;
-  if (!U) return;
+const notaMedia = U => (U && U.L.length ? U.L.reduce((s, x) => s + x.nota, 0) / U.L.length : null);
+/* o cartão da nota média e o gráfico da nota, da última conta do mês escolhido (o RH chega depois do resto da página) */
+function mostrarNota() {
+  const U = NM.ultimo && NM.ultimo.mes === UI.mes ? NM.ultimo : null, falhou = !U && NM.falhou === UI.mes, card = $('#kpis [data-k="nota"]');
+  const [val, sub] = U ? (U.L.length ? [nf1.format(notaMedia(U)), plural(U.L.length, 'motorista', 'motoristas') + ' · 3 meses, todas as empresas'] : ['—', 'Nenhum motorista no DECONTO'])
+    : falhou ? ['—', 'Sem os dados do RH (a jornada)'] : ['…', 'Carregando a jornada do RH…'];
+  if (card) { card.querySelector('.kpi-val').textContent = val; card.querySelector('.kpi-sub').textContent = sub; }
+  $('#tb-nota-g').innerHTML = U ? tabelaG(['Motorista', 'Nota'], U.L.map(x => [x.nome, String(x.nota)])) : '';
+  if (!U) return vazioGraf($('#gr-nota'), falhou ? 'Não consegui carregar os dados do RH (a jornada).' : 'Carregando a jornada do RH…');
+  graficoBarras($('#gr-nota'), { titulo: 'Nota de cada motorista nos 3 meses até o mês escolhido', fmt: n => nf0.format(n), max: 100, cor: 'var(--accent)', vazio: 'Nenhum motorista no DECONTO.',
+    itens: U.L.map(x => ({ rot: x.nome, valor: x.nota, dica: x.nome + '\nNota: ' + x.nota })) });
+}
+/* a aba da nota do motorista (a planilha só da nota e a do relatório); sem a conta, a aba diz que o RH não veio */
+function abaNota(U) {
+  const cols = ['Posição', 'Motorista', 'Nota', 'Pontos de multa', 'Desconto das multas', 'Itens reprovados', 'Desconto do checklist', 'Alertas de jornada', 'Desconto da jornada', 'Consumo', 'Desconto do consumo'];
+  const larg = [9, 28, 8, 10, 12, 10, 12, 16, 12, 50, 12];
+  if (!U) return abaSimples('Nota do motorista', 'Nota do motorista', 'A nota ainda não foi calculada: os dados do RH (a jornada) não carregaram. Baixe de novo daqui a pouco.', cols, larg, []);
   const sub = `${mai(nomeMes(U.ms[0]))} a ${nomeMes(U.mes)} · começa em 100: −5 por ponto de multa, −5 por item reprovado no checklist, −3 por alerta de jornada e −10 pelo consumo mais de 15% abaixo da média do caminhão; mínimo 0.`;
   const linhas = U.L.map((x, i) => {
     const t = textosNota(x);
     return [xI(i + 1), xF(x.nome), xI(x.nota), xI(x.pontos), xI(-x.descontos.multas), xI(x.reprovados), xI(-x.descontos.checklist),
       typeof x.jornada === 'number' ? xI(x.jornada) : xT(t.jornada), xI(-x.descontos.jornada), xT(t.consumo.join('; ') || '—'), xI(-x.descontos.consumo)];
   });
-  const blob = montarXlsx([abaSimples('Nota do motorista', 'Nota do motorista', sub,
-    ['Posição', 'Motorista', 'Nota', 'Pontos de multa', 'Desconto das multas', 'Itens reprovados', 'Desconto do checklist', 'Alertas de jornada', 'Desconto da jornada', 'Consumo', 'Desconto do consumo'],
-    [9, 28, 8, 10, 12, 10, 12, 16, 12, 50, 12], linhas)]);
+  return abaSimples('Nota do motorista', 'Nota do motorista', sub, cols, larg, linhas);
+}
+function baixarNota() {
+  const U = NM.ultimo;
+  if (!U) return;
+  const blob = montarXlsx([abaNota(U)]);
   const url = URL.createObjectURL(blob), a = document.createElement('a');
   a.href = url; a.download = 'nota-motorista-' + U.mes + '.xlsx'; a.rel = 'noopener';
   document.body.appendChild(a); a.click();
