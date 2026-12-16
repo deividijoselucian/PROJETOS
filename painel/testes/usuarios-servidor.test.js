@@ -23,12 +23,13 @@ for (const [arq, txt] of [['frota.html', 'DECONTO'], ['operacao.html', 'Controle
 }
 {
   const usuario = (u, senha, extra) => { const sal = crypto.randomBytes(16).toString('hex'); return Object.assign({ usuario: u, nome: 'Pessoa ' + u, sal, hash: crypto.scryptSync(senha, sal, 32).toString('hex') }, extra); };
-  // o admin e o joao como os de hoje (sem "sistemas" nem "ativo"); a maria só com o DECONTO
-  fs.writeFileSync(path.join(DADOS, 'usuarios.json'), JSON.stringify([usuario('admin', 'senhaAdmin1', { admin: true }), usuario('joao', 'senhaJoao1', { admin: false }), usuario('maria', 'senhaMaria1', { admin: false, sistemas: ['frota'] })]));
+  // o admin e o joao como os de hoje (sem "sistemas" nem "ativo"); a maria só com o DECONTO; o velho ainda com o Painel do dono, que saiu
+  fs.writeFileSync(path.join(DADOS, 'usuarios.json'), JSON.stringify([usuario('admin', 'senhaAdmin1', { admin: true }), usuario('joao', 'senhaJoao1', { admin: false }), usuario('maria', 'senhaMaria1', { admin: false, sistemas: ['frota'] }), usuario('velho', 'senhaVelho1', { admin: false, sistemas: ['frota', 'dono'] })]));
 }
 const TODOS = ['frota', 'operacao', 'rh', 'financeiro', 'estoque']; // os prontos que não são só do admin
-// os só do admin, na ordem de sistemas.js (relatorios, dono, historico...)
-const SO_ADMIN = require('../servidor/sistemas').filter(s => s.pronto && s.soAdmin).map(s => s.id);
+// os só do admin, na ordem de sistemas.js (relatorios, historico...)
+const SISTEMAS = require('../servidor/sistemas');
+const SO_ADMIN = SISTEMAS.filter(s => s.pronto && s.soAdmin).map(s => s.id);
 
 let proc = null;
 const ck = {};
@@ -70,7 +71,7 @@ before(() => new Promise((ok, falha) => {
     if (!saida.includes('Painel Deconto em') || pronto) return;
     pronto = true;
     try {
-      for (const [u, senha] of [['admin', 'senhaAdmin1'], ['joao', 'senhaJoao1'], ['maria', 'senhaMaria1']]) ck[u] = await logar(u, senha);
+      for (const [u, senha] of [['admin', 'senhaAdmin1'], ['joao', 'senhaJoao1'], ['maria', 'senhaMaria1'], ['velho', 'senhaVelho1']]) ck[u] = await logar(u, senha);
       ok();
     } catch (e) { falha(e); }
   });
@@ -92,7 +93,7 @@ test('quem não é admin não mexe nos usuários (e sem entrar é 401)', async (
   }
   const l = await lista();
   assert.ok(!l.some(x => x.usuario === 'intruso'), 'não criou');
-  assert.deepStrictEqual(l.map(x => [x.usuario, x.admin, x.ativo]), [['admin', true, true], ['joao', false, true], ['maria', false, true]], 'nada mudou');
+  assert.deepStrictEqual(l.map(x => [x.usuario, x.admin, x.ativo]), [['admin', true, true], ['joao', false, true], ['maria', false, true], ['velho', false, true]], 'nada mudou');
   assert.ok(l.every(x => !('hash' in x) && !('sal' in x)), 'a lista não leva a senha');
   assert.strictEqual((await entrar('admin', 'senhaAdmin1')).status, 200, 'a senha do admin continua');
 });
@@ -142,6 +143,30 @@ test('sistema fora da lista: 403 na API, nos arquivos, no backup e nos avisos ao
   assert.ok(inicial.includes('Cargas'), 'os cartões "Em desenvolvimento" continuam');
   const arqOp = path.join(DADOS, 'operacao.json');
   assert.ok(!fs.existsSync(arqOp) || !fs.readFileSync(arqOp, 'utf8').includes('Não pode'), 'nada foi gravado no Controle');
+});
+
+test('quem ainda tem o Painel do dono (que saiu) na lista: entra e abre o resto; sem cartão, página nem API do dono', async () => {
+  assert.ok(!SISTEMAS.some(s => s.id === 'dono'), 'o dono saiu de sistemas.js');
+  const c = ck.velho;
+  assert.deepStrictEqual((await (await pedir('GET', '/api/eu', undefined, c)).json()).sistemas, ['frota']);
+  assert.strictEqual((await pedir('GET', '/frota/', undefined, c)).status, 200);
+  assert.strictEqual((await pedir('GET', '/frota/api/dados', undefined, c)).status, 200);
+  const inicial = await (await pedir('GET', '/', undefined, c)).text();
+  // só o cartão do DECONTO e os "Em desenvolvimento": nenhum cartão vazio no lugar do dono
+  assert.strictEqual((inicial.match(/class="cartao[ "]/g) || []).length, 1 + SISTEMAS.filter(s => !s.pronto).length);
+  for (const cookie of [c, ck.admin]) {
+    const tela = await (await pedir('GET', '/', undefined, cookie)).text();
+    assert.ok(!tela.includes('/dono/') && !tela.includes('Painel do dono'), 'sem o cartão do dono');
+    assert.strictEqual((await pedir('GET', '/dono/', undefined, cookie)).status, 404);
+    const api = await pedir('GET', '/dono/api/resumo', undefined, cookie);
+    assert.strictEqual(api.status, 404);
+    assert.ok((await api.json()).erro);
+  }
+  // o editor de usuários: a lista gravada fica como está até o admin mudar; ao mudar, o id que não existe sai
+  assert.deepStrictEqual((await doUsuario('velho')).sistemas, ['frota', 'dono']);
+  const r = await mudar('velho', { sistemas: ['frota', 'rh', 'dono'] });
+  assert.strictEqual(r.status, 200);
+  assert.deepStrictEqual((await r.json()).usuarios.find(x => x.usuario === 'velho').sistemas, ['frota', 'rh']);
 });
 
 test('o admin cria o usuário: o servidor gera a senha e mostra uma vez; por padrão todos os sistemas que não são só do admin', async () => {

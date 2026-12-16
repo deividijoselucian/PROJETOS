@@ -42,9 +42,11 @@ done
 [ -f checklist.js ] || erro "Falta o arquivo checklist.js nesta pasta ($PASTA)."
 [ -f jornada.js ] || erro "Falta o arquivo jornada.js nesta pasta ($PASTA)."
 [ -f portal.js ] || erro "Falta o arquivo portal.js nesta pasta ($PASTA)."
-for f in dono.js publico/dono.html historico.js publico/historico.html; do
+for f in historico.js publico/historico.html; do
   [ -f "$f" ] || erro "Falta o arquivo $f nesta pasta ($PASTA)."
 done
+# o Painel do dono saiu (2026-12-14): o tar não apaga os arquivos de antes
+rm -f dono.js publico/dono.html
 
 # Primeira instalação = ainda não existe o usuário admin.
 PRIMEIRA=0

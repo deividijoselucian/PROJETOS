@@ -106,7 +106,7 @@ const arquivosNoDisco = () => (fs.existsSync(ARQS_FROTA) ? fs.readdirSync(ARQS_F
 const larguraDaPagina = p => p.evaluate(() => document.documentElement.scrollWidth);
 
 // ---------- 1. login, tela inicial e DECONTO pelo cartão ----------
-teste('login e tela inicial mostram os 6 cartões; DECONTO abre pelo cartão e mostra "Salvo no servidor"', async () => {
+teste('login e tela inicial mostram os cartões; DECONTO abre pelo cartão e mostra "Salvo no servidor"', async () => {
   const ctx = await contexto();
   const p = await ctx.newPage();
   await p.goto(BASE + '/');
@@ -116,7 +116,7 @@ teste('login e tela inicial mostram os 6 cartões; DECONTO abre pelo cartão e m
   await p.click('#ir');
   await p.waitForURL(BASE + '/');
   const nomes = await p.$$eval('.cartao h2', hs => hs.map(h => h.textContent.trim()));
-  assert.deepStrictEqual(nomes, ['DECONTO', 'Controle de Operação', 'RH', 'Financeiro', 'Cargas', 'Monitoramento de Frota', 'Estoque', 'Relatórios', 'Painel do dono', 'Histórico de alterações']);
+  assert.deepStrictEqual(nomes, require('../servidor/sistemas').map(s => s.nome), 'o admin vê todos, na ordem de sistemas.js');
   assert.strictEqual(await p.locator('a.cartao[href="/estoque/"]').count(), 1);
   assert.strictEqual(await p.locator('a.cartao[href="/frota/"]').count(), 1);
   assert.strictEqual(await p.locator('a.cartao[href="/operacao/"]').count(), 1);
@@ -271,7 +271,7 @@ teste('"← Painel Deconto" volta para a tela inicial e "Sair" leva para /entrar
     assert.strictEqual(await link.getAttribute('href'), '/');
     await link.click();
     await p.waitForURL(BASE + '/');
-    assert.strictEqual(await p.locator('.cartao').count(), 10, 'tela inicial depois de ' + sis);
+    assert.strictEqual(await p.locator('.cartao').count(), require('../servidor/sistemas').length, 'tela inicial depois de ' + sis);
     await p.goto(`${BASE}/${sis}/`);
     await esperarServidor(p);
     await p.click('#quem [data-acao="sair"]');

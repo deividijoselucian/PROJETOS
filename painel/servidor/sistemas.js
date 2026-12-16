@@ -1,7 +1,8 @@
 'use strict';
 /* Sistemas do Painel Deconto, na ordem da tela inicial.
    pronto: false = cartão "Em desenvolvimento" (ainda não abre).
-   Sistema novo: uma linha aqui e a página em publico/<pagina>. */
+   Sistema novo: uma linha aqui e a página em publico/<pagina>.
+   Sistema que sai (o 'dono', 2026-12-14): o id que ficou na lista de um usuário (usuarios.json) é ignorado. */
 module.exports = [
   {
     id: 'frota', numero: 1, nome: 'DECONTO', pronto: true,
@@ -61,14 +62,7 @@ module.exports = [
     cols: [], soAdmin: true,
   },
   {
-    id: 'dono', numero: 9, nome: 'Painel do dono', pronto: true,
-    descricao: 'O dia de todos os sistemas numa tela: dinheiro vencido e a vencer, frota, operação e pessoas.',
-    pagina: 'dono.html', arquivos: false, extras: [], cor: '#334155',
-    // só uma página, só para o admin; o resumo é calculado no servidor (dono.js) com os dados dos outros sistemas
-    cols: [], soAdmin: true,
-  },
-  {
-    id: 'historico', numero: 10, nome: 'Histórico de alterações', pronto: true,
+    id: 'historico', numero: 9, nome: 'Histórico de alterações', pronto: true,
     descricao: 'Quem criou, mudou ou apagou o quê em cada sistema, e quando. Fica guardado 24 meses.',
     pagina: 'historico.html', arquivos: false, extras: [], cor: '#475569',
     // só uma página, só para o admin; os registros ficam em data/historico/AAAA-MM.jsonl (historico.js), fora das coleções
