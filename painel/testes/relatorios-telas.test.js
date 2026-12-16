@@ -272,7 +272,7 @@ teste('Relatórios: 12 meses e Excel', async () => {
   const xlsx = fs.readFileSync(await d.path());
   assert.strictEqual(xlsx.subarray(0, 4).toString('hex'), '504b0304', 'é um zip');
   const txt = xlsx.toString('utf8');
-  for (const aba of ['Por empresa', 'Por caminhão', '12 meses']) assert.ok(txt.includes(`name="${aba}"`), 'aba ' + aba);
+  for (const aba of ['Resumo', 'Por caminhão', 'Por mês']) assert.ok(txt.includes(`name="${aba}"`), 'aba ' + aba); // a tabela por empresa fica no Resumo
   for (const x of ['Alfa Transportes', 'Beta Serviços', 'Sem empresa', 'AAA1A11', '<v>1400</v>', '<v>5000</v>', '<v>880</v>', '<v>-200</v>', '<v>2500</v>']) assert.ok(txt.includes(x), 'a planilha tem ' + x);
 });
 
