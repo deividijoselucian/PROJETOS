@@ -11,7 +11,6 @@ on:
       - "estoque/estoque.html"
       - "relatorios/relatorios.html"
       - "financeiro/financeiro.html"
-      - "dono/dono.html"
       - "historico/historico.html"
   workflow_dispatch:
 
@@ -37,7 +36,6 @@ jobs:
           node --check painel/servidor/checklist.js
           node --check painel/servidor/jornada.js
           node --check painel/servidor/portal.js
-          node --check painel/servidor/dono.js
           node --check painel/servidor/historico.js
 
       - name: Testes do servidor
@@ -53,7 +51,6 @@ jobs:
           node --test painel/testes/despesas-servidor.test.js
           node --test painel/testes/boletins-servidor.test.js
           node --test painel/testes/usuarios-servidor.test.js
-          node --test painel/testes/dono-servidor.test.js
           node --test painel/testes/historico-servidor.test.js
 
       - name: Montar o pacote

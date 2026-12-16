@@ -53,7 +53,7 @@ LINK['financeiro:recorrentes'] = '/financeiro/#recorrentes';
 const recorMesOk = s => typeof s === 'string' && /^20\d{2}-(0[1-9]|1[0-2])$/.test(s);
 const recorMes = (mes, n) => { const [a, m] = mes.split('-').map(Number); return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7); };
 
-// as multas do RH e as antigas que ficaram gravadas no DECONTO (com o mesmo id, vale a do RH); o Painel do dono usa também
+// as multas do RH e as antigas que ficaram gravadas no DECONTO (com o mesmo id, vale a do RH)
 function mulTodas(dados) {
   const rh = lista(((dados || {}).rh || {}).multas).filter(temId), ids = new Set(rh.map(m => m.id));
   return rh.concat(lista(((dados || {}).frota || {}).multas).filter(m => temId(m) && !ids.has(m.id)));
@@ -317,4 +317,3 @@ module.exports = { calcularFinanceiro, fluxoDoMes, avisoPainel, mexeNoFinanceiro
 module.exports.PRAZO_RECEBER_DIAS = PRAZO_RECEBER_DIAS; // o Portal do cliente mostra o mesmo vencimento (portal.js)
 module.exports.maisDias = maisDias;
 module.exports.diaRecebido = diaRecebido;
-module.exports.mulTodas = mulTodas;

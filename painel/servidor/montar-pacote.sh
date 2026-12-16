@@ -33,9 +33,6 @@ cp "$RAIZ/munck/munck.html" "$DEST/publico/operacao.html"
 cp "$RAIZ/rh/rh.html" "$DEST/publico/rh.html"
 # Relatórios por empresa: só a página (as contas são feitas nela)
 cp "$RAIZ/relatorios/relatorios.html" "$DEST/publico/relatorios.html"
-# Painel do dono: o resumo do dia (dono.js) e a página
-cp "$AQUI/dono.js" "$DEST/"
-cp "$RAIZ/dono/dono.html" "$DEST/publico/dono.html"
 # Histórico de alterações: a gravação e a leitura dos arquivos do mês, e a página
 cp "$AQUI/historico.js" "$DEST/"
 cp "$RAIZ/historico/historico.html" "$DEST/publico/historico.html"
