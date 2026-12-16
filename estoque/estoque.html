@@ -192,16 +192,6 @@ details.tabela-dados > summary { cursor: pointer; color: var(--accent); font-wei
   <div id="tudo" hidden>
   <div class="bloco" style="gap:4px"><h1 class="h1">Estoque</h1><p class="hint">O saldo é calculado sozinho: compras, saídas e medições daqui, mais o diesel abastecido no DECONTO e as peças usadas nas manutenções do DECONTO e do Controle.</p></div>
 
-  <section class="bloco" id="bloco-avisos" hidden>
-    <h2 class="h2">Avisos</h2>
-    <ul class="avisos" id="avisos"></ul>
-  </section>
-
-  <section class="bloco" id="bloco-tanques" hidden>
-    <h2 class="h2">Tanques</h2>
-    <div class="tanques" id="tanques"></div>
-  </section>
-
   <section class="bloco" id="bloco-ind" hidden>
     <div class="bloco-cab">
       <div><h2 class="h2">Indicadores</h2><p class="hint" id="ind-periodo-txt"></p></div>
@@ -232,6 +222,16 @@ details.tabela-dados > summary { cursor: pointer; color: var(--accent); font-wei
         <div class="grafico-box" id="gr-min"></div>
         <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="tb-min"></table></div></details></figure>
     </div>
+  </section>
+
+  <section class="bloco" id="bloco-avisos" hidden>
+    <h2 class="h2">Avisos</h2>
+    <ul class="avisos" id="avisos"></ul>
+  </section>
+
+  <section class="bloco" id="bloco-tanques" hidden>
+    <h2 class="h2">Tanques</h2>
+    <div class="tanques" id="tanques"></div>
   </section>
 
   <form class="ficha" id="f-mov" novalidate>

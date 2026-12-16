@@ -186,6 +186,12 @@ teste('Baixar PDF: imprime os indicadores, os gráficos e o saldo, sem formulár
   await p.emulateMedia({ media: 'screen' });
 });
 
+teste('Os gráficos ficam no topo: Indicadores vem antes de Avisos, Tanques e do formulário', async () => {
+  const p = await abrirEstoque();
+  const ordem = await p.evaluate(() => [...document.querySelectorAll('#bloco-ind, #bloco-avisos, #bloco-tanques, #f-mov')].map(e => e.id));
+  assert.deepStrictEqual(ordem, ['bloco-ind', 'bloco-avisos', 'bloco-tanques', 'f-mov']);
+});
+
 teste('No celular: indicadores e gráficos cabem na largura', async () => {
   const p = await abrirEstoque({ viewport: { width: 375, height: 800 }, isMobile: true, hasTouch: true });
   assert.ok(await p.isVisible('#gr-mes svg'));
