@@ -99,7 +99,7 @@ const semEspaco = s => s.replace(/\s+/g, ' ');
 // ---------- contas lançadas ----------
 teste('Financeiro: conta a pagar em 3 parcelas e a receber pela tela', async () => {
   const ctx = await logado();
-  const p = await abrir(ctx, '/financeiro/');
+  const p = await abrir(ctx, '/financeiro/#contas');
   await esperarServidor(p);
   const lancar = async (campos, aviso) => {
     for (const [sel, v] of Object.entries(campos)) {
@@ -150,7 +150,7 @@ teste('Financeiro: avisos no topo; pagar, receber, cancelar e reabrir', async ()
   const seguro = await criarConta(ctx, { descricao: 'Seguro', valor: 800, vencimento: dia(5) });
   const frete = await criarConta(ctx, { tipo: 'receber', descricao: 'Frete atrasado', valor: 1200, vencimento: dia(-3) });
   const longe = await criarConta(ctx, { descricao: 'Longe', valor: 50, vencimento: dia(20) });
-  const p = await abrir(ctx, '/financeiro/');
+  const p = await abrir(ctx, '/financeiro/#contas');
   await esperarServidor(p);
   await p.waitForSelector(`#avisos [data-conta="${luz}"]`);
   const em = async (grupo, cid) => p.locator(`#avisos [data-grupo="${grupo}"] [data-conta="${cid}"]`).count();
@@ -209,7 +209,7 @@ teste('Financeiro: fluxo do mês por empresa e Excel', async () => {
   await criarConta(ctx, { tipo: 'receber', empresa: A, descricao: 'Serviço março', valor: 2000, vencimento: '2027-03-15' });
   await criarConta(ctx, { empresa: B, descricao: 'Imposto março', valor: 300, vencimento: '2027-03-05' });
   await criarConta(ctx, { empresa: A, descricao: 'Cancelada março', valor: 999, vencimento: '2027-03-06', situacao: 'cancelada' });
-  const p = await abrir(ctx, '/financeiro/');
+  const p = await abrir(ctx, '/financeiro/#contas');
   await esperarServidor(p);
   await p.fill('#f-mes', '2027-03');
   await p.waitForSelector(`#f-empresa option[value="${B}"]`, { state: 'attached' });
@@ -234,7 +234,7 @@ teste('Financeiro: fluxo do mês por empresa e Excel', async () => {
 
 teste('Financeiro: anexo PDF abre e "Baixar backup" leva o anexo', async () => {
   const ctx = await logado();
-  const p = await abrir(ctx, '/financeiro/');
+  const p = await abrir(ctx, '/financeiro/#contas');
   await esperarServidor(p);
   await p.fill('#c-desc', 'Boleto da oficina');
   await p.fill('#c-valor', '640');
@@ -263,7 +263,7 @@ teste('Financeiro: anexo PDF abre e "Baixar backup" leva o anexo', async () => {
 teste('celular 390px: Financeiro sem rolagem para o lado', async () => {
   const ctx = await logado({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   const cid = await criarConta(ctx, { descricao: 'Conta com uma descrição bem comprida para o celular', pessoa: 'Fornecedor de nome comprido Ltda', valor: 12345.67, vencimento: dia(-1) });
-  const p = await abrir(ctx, '/financeiro/');
+  const p = await abrir(ctx, '/financeiro/#contas');
   await esperarServidor(p);
   await p.click(`#avisos [data-conta="${cid}"] [data-acao="pagar"]`);
   await p.waitForTimeout(300);
@@ -281,7 +281,7 @@ teste('Financeiro: automáticos aparecem uma vez com link; "a prazo" vira conta 
   await pedir(ctx, 'PUT', '/frota/api/dados/abastecimentos/ab-fin', { data: hoje, caminhaoId: 'cam-fin', litros: 160, valor: 950, posto: 'Posto Trevo', combustivel: 'Diesel S10', criadoEm: new Date().toISOString() });
   await pedir(ctx, 'PUT', '/estoque/api/dados/materiais/mat-fin', { nome: 'Filtro de ar', categoria: 'Filtros', unidade: 'un', ativo: true });
   await pedir(ctx, 'PUT', '/estoque/api/dados/movimentos/mv-fin', { tipo: 'entrada', materialId: 'mat-fin', data: hoje, qtd: 4, valorUnit: 25, fornecedor: 'Auto Peças Sul', criadoEm: new Date().toISOString() });
-  const p = await abrir(ctx, '/financeiro/');
+  const p = await abrir(ctx, '/financeiro/#contas');
   await esperarServidor(p);
   const MAN = 'auto:frota:manutencoes:man-fin', linha = x => `#t-contas tr[data-conta="${x}"]`;
   for (const [x, link, txt] of [[MAN, '/frota/#manutencao', 'R$ 700,00'], ['auto:frota:abastecimentos:ab-fin', '/frota/#abastecer', 'R$ 950,00'], ['auto:estoque:movimentos:mv-fin', '/estoque/', 'R$ 100,00']]) {
@@ -340,7 +340,7 @@ teste('Financeiro: receber uma operação marca pago no Controle, que vê sem re
   await ctl.waitForFunction(() => [...document.querySelectorAll('#t-km tr')].some(t => t.textContent.includes('Construtora Gama')));
   assert.match(await linhaCtl(), /A receber/);
   await ctl.evaluate(() => { window.__semRecarregar = 'sim'; });
-  const p = await abrir(ctx, '/financeiro/');
+  const p = await abrir(ctx, '/financeiro/#contas');
   await esperarServidor(p);
   await p.waitForSelector(`#avisos [data-grupo="hoje"] [data-conta="${OP}"]`);
   assert.match(await texto(p, `#avisos [data-conta="${OP}"] [data-acao="pagar"]`), /Receber/);
