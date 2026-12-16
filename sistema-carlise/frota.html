@@ -213,7 +213,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 input[aria-invalid="true"] { border-color: var(--bad); }
 .filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .filtros select { width: auto; max-width: 100%; min-height: 40px; padding: 7px 10px; font-size: 0.92rem; background: var(--surface); }
-.graf .filtros { max-width: 100%; min-width: 0; }
+.graf .filtros, .bloco-cab > .filtros { max-width: 100%; min-width: 0; }
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 0.95rem; cursor: pointer; }
 .check input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
 .pecas-box { display: flex; flex-direction: column; gap: 10px; }
@@ -483,19 +483,6 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
         <ul class="alertas" id="alertas"></ul>
       </section>
 
-      <section class="bloco" id="bloco-cat-p">
-        <div class="bloco-cab"><div><h2 class="h2">Por categoria</h2><p class="hint">Transporte, Rede, Rede Viva e Particular no período. Escolha uma no alto da tela para ver só ela.</p></div></div>
-        <div class="tabela-box"><table class="tabela" id="t-cat-p"></table></div>
-      </section>
-
-      <section class="bloco">
-        <div class="bloco-cab">
-          <div><h2 class="h2">Caminhões no período</h2><p class="hint">Motorista e semirreboque de agora. Km, diesel e manutenção do período escolhido.</p></div>
-          <button class="btn ghost small nao-imprime" type="button" data-csv="painel">Baixar planilha (.csv)</button>
-        </div>
-        <div class="tabela-box"><table class="tabela" id="t-painel"></table></div>
-      </section>
-
       <section class="bloco" id="bloco-graficos">
         <div class="bloco-cab"><div><h2 class="h2">Gráficos gerais</h2><p class="hint">Os de mês a mês mostram os últimos 12 meses, sem olhar o período escolhido. Os por caminhão seguem o período. Todos seguem a categoria escolhida no alto da tela.</p></div></div>
         <div class="graficos">
@@ -536,6 +523,54 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
             <p class="hint nao-imprime"><a href="#relatorio">Ver o relatório completo, com indicadores e extrato de cada caminhão</a></p>
           </figure>
         </div>
+      </section>
+
+      <section class="bloco" id="bloco-manut-p">
+        <div class="bloco-cab">
+          <div><h2 class="h2">Manutenção</h2><p class="hint" id="mi-hint"></p></div>
+          <div class="filtros nao-imprime"><label class="sr" for="mi-veic">Caminhão ou semirreboque da manutenção</label><select id="mi-veic" data-lista="filtro-veiculos" data-vazio="Toda a frota"></select></div>
+        </div>
+        <div class="kpis" id="mi-kpis"></div>
+        <div class="graficos">
+          <figure class="graf">
+            <figcaption><strong>Manutenção por mês</strong><span>Nos últimos 12 meses, sem olhar o período escolhido.</span></figcaption>
+            <div class="grafico-box" id="gr-m-mes"></div>
+            <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="t-gr-m-mes"></table></div></details>
+          </figure>
+          <figure class="graf">
+            <figcaption><strong>Manutenção por caminhão</strong><span>No período, com os semirreboques.</span></figcaption>
+            <div class="grafico-box" id="gr-m-veic"></div>
+            <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="t-gr-m-veic"></table></div></details>
+          </figure>
+          <figure class="graf">
+            <figcaption><strong>Manutenção por tipo de serviço</strong><span>No período.</span></figcaption>
+            <div class="grafico-box" id="gr-m-tipo"></div>
+            <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="t-gr-m-tipo"></table></div></details>
+          </figure>
+          <figure class="graf">
+            <figcaption><strong>Manutenção por oficina</strong><span>No período, as 10 que mais receberam.</span></figcaption>
+            <div class="grafico-box" id="gr-m-ofic"></div>
+            <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="t-gr-m-ofic"></table></div></details>
+          </figure>
+          <figure class="graf">
+            <figcaption><strong>Custo de manutenção por km</strong><span>No período: manutenção do caminhão ÷ km rodados. Quanto menos, melhor. Linha tracejada: média da frota, com os semirreboques.</span></figcaption>
+            <div class="grafico-box" id="gr-m-custo"></div>
+            <details class="tabela-dados"><summary>Ver os números em tabela</summary><div class="tabela-box"><table class="tabela" id="t-gr-m-custo"></table></div></details>
+          </figure>
+        </div>
+      </section>
+
+      <section class="bloco" id="bloco-cat-p">
+        <div class="bloco-cab"><div><h2 class="h2">Por categoria</h2><p class="hint">Transporte, Rede, Rede Viva e Particular no período. Escolha uma no alto da tela para ver só ela.</p></div></div>
+        <div class="tabela-box"><table class="tabela" id="t-cat-p"></table></div>
+      </section>
+
+      <section class="bloco">
+        <div class="bloco-cab">
+          <div><h2 class="h2">Caminhões no período</h2><p class="hint">Motorista e semirreboque de agora. Km, diesel e manutenção do período escolhido.</p></div>
+          <button class="btn ghost small nao-imprime" type="button" data-csv="painel">Baixar planilha (.csv)</button>
+        </div>
+        <div class="tabela-box"><table class="tabela" id="t-painel"></table></div>
       </section>
 
       <div class="duas">
@@ -604,6 +639,8 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
 
   <!-- MANUTENÇÃO -->
   <section class="vista" id="v-manutencao" data-vista="manutencao" hidden>
+    <p class="hint"><a class="lnk" href="#painel" data-acao="ver-graf-manut">Ver os gráficos e os indicadores da manutenção no Painel</a></p>
+
     <form class="ficha" id="f-man" novalidate data-col="manutencoes">
       <div class="ficha-cab">
         <h1 class="h1" data-novo="Lançar manutenção" data-editar="Corrigir manutenção">Lançar manutenção</h1>
@@ -2040,10 +2077,9 @@ function renderPainel(alertas) {
   graficoKmlPorCaminhao($('#gr-p-kml'), linhasCam, frota, mt);
   graficoCustoPorCaminhao($('#gr-p-custo'), linhasCam, frota, mt);
   graficoGastoPorCaminhao($('#gr-p-gasto'), linhasCam);
+  renderManutInd();
   // os números de cada gráfico em tabela
-  const tab = (sel, cab, linhas) => { $(sel).innerHTML = `<thead><tr>${cab.map((t, i) => `<th${i ? ' class="n"' : ''}>${t}</th>`).join('')}</tr></thead><tbody>`
-    + (linhas.length ? linhas.map(l => `<tr>${l.map((v, i) => `<td class="${i ? 'n' : 'd'}">${esc(v)}</td>`).join('')}</tr>`).join('') : `<tr><td class="vazio-txt" colspan="${cab.length}">Nada no período.</td></tr>`) + '</tbody>'; };
-  const placa = r => mostraPlaca(r.c.placa);
+  const tab = tabGraf, placa = r => mostraPlaca(r.c.placa);
   tab('#t-gr-mes', ['Mês', 'Combustível', 'Manutenção', 'Total'], ev.map(m => [m.longo, fR(m.comb), fR(m.manut), fR(m.comb + m.manut)]));
   tab('#t-grafico', ['Mês', 'Km rodados'], evKm.map(m => [m.longo, fKm(m.km)]));
   tab('#t-gr-diesel', ['Mês', 'Litros de diesel', 'Preço médio do litro', 'Valor do diesel'], ev.map(m => [m.longo, fL(m.litros), fR(m.precoL), fR(m.gastoDiesel)]));
@@ -2051,6 +2087,9 @@ function renderPainel(alertas) {
   tab('#t-gr-custo', ['Caminhão', 'Custo por km', 'Gasto', 'Km'], linhasCam.filter(r => r.custo != null).map(r => [placa(r), fRkm(r.custo), fR(r.comb + r.manut), fKm(r.km)]));
   tab('#t-gr-gasto', ['Caminhão', 'Combustível', 'Manutenção', 'Total'], linhasCam.filter(r => r.comb + r.manut > 0).map(r => [placa(r), fR(r.comb), fR(r.manut), fR(r.comb + r.manut)]));
 }
+/* os números de um gráfico em tabela: a primeira coluna é o nome, as outras são números */
+const tabGraf = (sel, cab, linhas) => { $(sel).innerHTML = `<thead><tr>${cab.map((t, i) => `<th${i ? ' class="n"' : ''}>${t}</th>`).join('')}</tr></thead><tbody>`
+  + (linhas.length ? linhas.map(l => `<tr>${l.map((v, i) => `<td class="${i ? 'n' : 'd'}">${esc(v)}</td>`).join('')}</tr>`).join('') : `<tr><td class="vazio-txt" colspan="${cab.length}">Nada no período.</td></tr>`) + '</tbody>'; };
 function porMotorista(base, camId) {
   const porMot = new Map();
   const pegar = id => { if (!porMot.has(id)) porMot.set(id, { id, datas: new Set(), km: 0, litros: 0, comb: 0, cams: new Set() }); return porMot.get(id); };
@@ -2423,6 +2462,67 @@ function renderManut() {
       <td class="acoes">${acoesHTML('manutencoes', m.id)}</td></tr>`),
     lista.length > 1 ? `<tr><td colspan="6">Total</td><td class="n">${fR(total)}</td><td></td></tr>` : null,
     'Nenhuma manutenção com este filtro.');
+}
+
+/* manutenção no Painel: o período e a categoria do Painel, e o veículo escolhido no bloco.
+   Soma o valor e conta os serviços por chave, do maior gasto para o menor */
+function agruparMan(mans, chave) {
+  const g = new Map();
+  mans.forEach(m => { const k = chave(m), x = g.get(k) || { k, v: 0, n: 0 }; x.v += m.valor || 0; x.n++; g.set(k, x); });
+  return [...g.values()].sort((a, b) => b.v - a.v);
+}
+function dadosManut() {
+  const fv = $('#mi-veic').value, [vt, vid] = fv.split(':'), noPer = x => noPeriodo(x.data);
+  const doFiltro = m => (fv ? m.veiculoTipo + ':' + m.veiculoId === fv : manutNaCat(m));
+  const mans = todos('manutencoes').filter(m => noPer(m) && doFiltro(m)).sort((a, b) => (b.data > a.data ? 1 : b.data < a.data ? -1 : 0));
+  // km pelo km do dia ou, sem ele, pelo hodômetro (só caminhão tem)
+  const kmDe = filtroCam => kmPorCam(todos('dias').filter(r => noPer(r) && filtroCam(r.caminhaoId)), P.ini, P.fim, filtroCam);
+  const kms = vt === 'semirreboque' ? new Map() : kmDe(vt ? id => id === vid : camNaCat);
+  const total = soma(mans, m => m.valor), km = somaKm(kms);
+  // média da frota (com os semirreboques), a linha do gráfico de custo por km
+  const kmFrota = fv ? somaKm(kmDe(camNaCat)) : km, manutFrota = fv ? soma(todos('manutencoes').filter(m => noPer(m) && manutNaCat(m)), m => m.valor) : total;
+  const veics = agruparMan(mans, m => m.veiculoTipo + ':' + m.veiculoId).map(x => Object.assign(x, { tipo: x.k.split(':')[0], id: x.k.split(':')[1] }));
+  const manutCam = id => (veics.find(x => x.k === 'caminhao:' + id) || { v: 0 }).v;
+  return {
+    fv, vt, mans, kms, total, km, veics,
+    maoDeObra: soma(mans, m => (m.servico != null ? m.servico : m.valor)), // registro antigo, sem a mão de obra separada: o valor todo
+    custo: vt === 'semirreboque' || !km ? null : total / km,
+    custoFrota: kmFrota ? manutFrota / kmFrota : null,
+    custos: [...kms].filter(([, k]) => k > 0).map(([id, k]) => ({ id, km: k, manut: manutCam(id), custo: manutCam(id) / k })).sort((a, b) => b.custo - a.custo),
+    meses: mesesAte(hojeISO(), 12).map(m => { const l = todos('manutencoes').filter(x => x.data && x.data.startsWith(m) && doFiltro(x)); return { curto: MESES[Number(m.slice(5)) - 1].slice(0, 3) + '/' + m.slice(2, 4), longo: nomeMes(m + '-01'), v: soma(l, x => x.valor), n: l.length }; }),
+    veicTxt: fv ? rotuloDoValor('filtro-veiculos', fv) : 'Toda a frota',
+  };
+}
+const rotVeicMan = x => (x.tipo === 'caminhao' ? '' : 'Semi ') + nomeVeic(x.tipo, x.id);
+function renderManutInd() {
+  const d = dadosManut(), { mans, total, veics } = d;
+  const top = veics.find(x => x.tipo === 'caminhao'), semis = veics.filter(x => x.tipo === 'semirreboque');
+  $('#mi-hint').textContent = `${d.veicTxt}, no período escolhido. Serviços dos caminhões e dos semirreboques.`;
+  $('#mi-kpis').innerHTML = cartoesKpi([
+    ['gasto', 'Gasto com manutenção', fR(total), total ? `Peças ${fR(total - d.maoDeObra)} · mão de obra ${fR(d.maoDeObra)}` : 'Nenhuma manutenção no período', '', true],
+    ['nserv', 'Serviços', nf0.format(mans.length), mans.length ? 'em ' + plural(veics.length, 'veículo', 'veículos') : 'Nenhum no período', ''],
+    ['ticket', 'Ticket médio', mans.length ? fR(total / mans.length) : '—', 'Gasto ÷ serviços', ''],
+    ['custokm', 'Custo de manutenção por km', d.custo == null ? '—' : fR(d.custo), d.vt === 'semirreboque' ? 'Semirreboque não tem hodômetro: escolha um caminhão' : d.km ? `${fR(total)} ÷ ${fKm(d.km)}` : 'Nenhum km no período', ''],
+    ['top', 'Caminhão que mais gastou', top ? esc(nomeVeic('caminhao', top.id)) : '—', top ? `${fR(top.v)} · ${plural(top.n, 'serviço', 'serviços')}` : 'Nenhuma manutenção de caminhão no período', ''],
+    ...(semis.length ? [['semis', 'Gasto com semirreboques', fR(soma(semis, x => x.v)), `${plural(soma(semis, x => x.n), 'serviço', 'serviços')} em ${plural(semis.length, 'semirreboque', 'semirreboques')}`, '']] : []),
+  ]);
+  const fRi = v => brl.format(Math.round(v)).replace(/,00$/, '');
+  const barras = (sel, grupos, rot, longo, titulo) => graficoBarras($(sel), { itens: grupos.map(x => ({ rot: rot(x), longo: longo(x), valores: [x.v], extra: plural(x.n, 'serviço', 'serviços') })), series: [S_MANUT], fmt: fRi, titulo, vazio: 'Nenhuma manutenção no período.' });
+  const tipos = agruparMan(mans, m => m.tipo || 'Outro'), oficinas = agruparMan(mans, m => (m.oficina || '').trim() || 'Sem oficina').slice(0, 10);
+  graficoColunas($('#gr-m-mes'), { baldes: d.meses.map(m => ({ curto: m.curto, longo: m.longo, valores: [m.v], extra: m.n ? plural(m.n, 'serviço', 'serviços') : '' })), series: [S_MANUT], fmt: fR, fmtEixo: v => (v >= 1000 ? nf0.format(v / 1000) + ' mil' : nf0.format(v)), larguraMax: 44, titulo: 'Manutenção por mês', vazio: 'Nenhuma manutenção nos últimos 12 meses.' });
+  barras('#gr-m-veic', veics, rotVeicMan, x => (x.tipo === 'caminhao' ? rotuloCam(cam(x.id)) : rotuloSemi(semi(x.id))), 'Manutenção por caminhão');
+  barras('#gr-m-tipo', tipos, x => x.k, x => x.k, 'Manutenção por tipo de serviço');
+  barras('#gr-m-ofic', oficinas, x => x.k, x => x.k, 'Manutenção por oficina');
+  graficoBarras($('#gr-m-custo'), {
+    itens: d.custos.map(x => ({ rot: nomeVeic('caminhao', x.id), longo: rotuloCam(cam(x.id)), valores: [x.custo], extra: fR(x.manut) + ' em ' + fKm(x.km) })),
+    series: [S_MANUT], fmt: v => fR(v), meta: d.custoFrota, rotMeta: 'frota ' + fR(d.custoFrota || 0), titulo: 'Custo de manutenção por km', vazio: 'Precisa de km e de manutenção de caminhão no período.',
+  });
+  const serv = x => nf0.format(x.n);
+  tabGraf('#t-gr-m-mes', ['Mês', 'Serviços', 'Gasto'], d.meses.map(m => [m.longo, serv(m), fR(m.v)]));
+  tabGraf('#t-gr-m-veic', ['Veículo', 'Serviços', 'Gasto'], veics.map(x => [rotVeicMan(x), serv(x), fR(x.v)]));
+  tabGraf('#t-gr-m-tipo', ['Tipo de serviço', 'Serviços', 'Gasto'], tipos.map(x => [x.k, serv(x), fR(x.v)]));
+  tabGraf('#t-gr-m-ofic', ['Oficina', 'Serviços', 'Gasto'], oficinas.map(x => [x.k, serv(x), fR(x.v)]));
+  tabGraf('#t-gr-m-custo', ['Caminhão', 'Custo por km', 'Manutenção', 'Km'], d.custos.map(x => [nomeVeic('caminhao', x.id), fRkm(x.custo), fR(x.manut), fKm(x.km)]));
 }
 
 /* ====================================================================
@@ -3134,7 +3234,7 @@ async function baixarDocumentosExcel() {
   try { arq = planilhaDocumentos(); } catch (e) { toast('Não consegui montar a planilha.', true); return; }
   if (await baixar('documentos-frota-' + hojeISO() + '.xlsx', arq, XLSX_TIPO)) toast('Planilha do Excel salva.');
 }
-/* relatório do Painel: os números do período, os 12 meses dos gráficos e os motoristas */
+/* relatório do Painel: os números do período, os 12 meses dos gráficos, os motoristas e a manutenção */
 function planilhaPainel() {
   const base = resumoPeriodo(), frota = resumo('', base), linhas = linhasPorCaminhao(base), ev = evolucaoMensal('', 12, hojeISO());
   const cat = UI.categoria ? nomeCat(UI.categoria === SEM_CAT ? '' : UI.categoria) : 'Todas';
@@ -3160,10 +3260,21 @@ function planilhaPainel() {
   const mots = [[{ v: 'Por motorista', s: XS.titulo }], [{ v: sub + ' · ' + P.nome, s: XS.fraco }], [],
     cab(['Motorista', 'Dias', 'Km rodados', 'Litros de diesel', 'Combustível', 'Consumo (km/l)', 'Caminhões']),
     ...porMotorista(base).map(x => [f(x.id ? nomeMot(x.id) : 'Sem motorista'), n(x.datas.size), n(x.km), n(x.litros), r(x.comb), d2(x.kml), t(Array.from(x.cams).map(id => cam(id) ? mostraPlaca(cam(id).placa) : '').join(', '))])];
+  // manutenção: indicadores, por veículo e a lista do período (com o veículo escolhido no bloco Manutenção)
+  const dm = dadosManut(), topM = dm.veics.find(x => x.tipo === 'caminhao'), dt = v => ({ d: v || '', s: XS.data });
+  const manut = [[{ v: 'Manutenção', s: XS.titulo }], [{ v: sub, s: XS.fraco }], [f('Período'), t(P.nome)], [f('Categoria'), t(cat)], [f('Veículo'), t(dm.veicTxt)], [],
+    cab(['Indicador', 'Valor']), [t('Gasto com manutenção'), r(dm.total)], [t('Peças'), r(dm.total - dm.maoDeObra)], [t('Mão de obra'), r(dm.maoDeObra)], [t('Serviços'), n(dm.mans.length)],
+    [t('Ticket médio'), r(dm.mans.length ? dm.total / dm.mans.length : null)], [t('Km rodados'), n(dm.km)], [t('Custo de manutenção por km'), r(dm.custo)],
+    [t('Caminhão que mais gastou'), t(topM ? nomeVeic('caminhao', topM.id) + ' (' + fR(topM.v) + ')' : '')], [t('Gasto com semirreboques'), r(soma(dm.veics.filter(x => x.tipo === 'semirreboque'), x => x.v))], [],
+    [{ v: 'Por veículo', s: XS.grupo }], cab(['Veículo', 'Tipo', 'Serviços', 'Gasto', 'Km rodados', 'Custo por km']),
+    ...dm.veics.map(x => { const km = x.tipo === 'caminhao' ? dm.kms.get(x.id) : null; return [f(nomeVeic(x.tipo, x.id)), t(x.tipo === 'caminhao' ? 'Caminhão' : 'Semirreboque'), n(x.n), r(x.v), n(km), r(km ? x.v / km : null)]; }), [],
+    [{ v: 'Manutenções do período', s: XS.grupo }], cab(['Data', 'Veículo', 'Serviço', 'O que foi feito', 'Oficina', 'Km', 'Peças', 'Mão de obra', 'Valor']),
+    ...dm.mans.map(m => { const mo = m.servico != null ? m.servico : m.valor; return [dt(m.data), f(nomeVeic(m.veiculoTipo, m.veiculoId)), t(m.tipo), t(m.descricao), t(m.oficina), n(m.km), r((m.valor || 0) - (mo || 0)), r(mo), r(m.valor)]; })];
   return montarXlsx([
     { nome: 'Painel', linhas: painel, larguras: [24, 26, 20, 16, 14, 14, 14, 14, 14, 14] },
     { nome: 'Por mês', cabecalho: 3, ultimaLinhaFiltro: porMes.length, linhas: porMes, larguras: [22, 12, 14, 14, 14, 14, 14, 13, 13] },
     { nome: 'Por motorista', cabecalho: 3, ultimaLinhaFiltro: mots.length, linhas: mots, larguras: [28, 8, 12, 14, 14, 13, 30] },
+    { nome: 'Manutenção', linhas: manut, larguras: [28, 26, 16, 30, 22, 12, 14, 14, 14] },
   ]);
 }
 async function baixarPainelExcel() {
@@ -4659,6 +4770,7 @@ function ligarEventos() {
       case 'tudo-excel': baixarTudoExcel(); break;
       case 'preencher-empresas': preencherEmpresas(); break;
       case 'docs-pdf': baixarDocumentosPDF(); break;
+      case 'ver-graf-manut': e.preventDefault(); location.hash = 'painel'; mostrarAba('painel'); setTimeout(() => $('#bloco-manut-p').scrollIntoView({ block: 'start' }), 50); break;
       case 'ver-alertas': e.preventDefault(); location.hash = 'painel'; mostrarAba('painel'); setTimeout(() => { const b = $('#bloco-alertas'); if (b && !b.hidden) b.scrollIntoView({ block: 'start' }); }, 50); break;
       case 'abrir-arquivo': abrirArquivo(alvo[0], alvo[1]); break;
       case 'novo-seguro': {
@@ -4700,12 +4812,12 @@ function ligarEventos() {
       UI.categoria = el.value;
       try { localStorage.setItem(CHAVE_CAT, UI.categoria); } catch (er) { /* sem armazenamento */ }
       if (UI.relCam && !camNaCat(UI.relCam)) UI.relCam = '';
-      ['fa-cam', 'fm-veic', 'fdoc-veic', 'g-cam'].forEach(id => { const x = document.getElementById(id); if (x) x.value = ''; });
+      ['fa-cam', 'fm-veic', 'fdoc-veic', 'g-cam', 'mi-veic'].forEach(id => { const x = document.getElementById(id); if (x) x.value = ''; });
       UI.grafCam = '';
       UI.pendTroca = {};
       render();
     }
-    else if (['fa-cam', 'fa-mes', 'fm-veic', 'fm-mes', 'fdoc-veic', 'fdoc-sit'].includes(el.id)) { UI.confirmar = null; render(); }
+    else if (['fa-cam', 'fa-mes', 'fm-veic', 'fm-mes', 'fdoc-veic', 'fdoc-sit', 'mi-veic'].includes(el.id)) { UI.confirmar = null; render(); }
     else if (el.id === 'doc-tipo' || el.id === 'doc-pag') ajustarDoc();
     else if (el.id === 'doc-arquivo') {
       const a = el.files && el.files[0];
