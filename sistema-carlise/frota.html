@@ -129,6 +129,7 @@ p { margin: 0; }
 
 /* Números do período */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+@media (max-width: 520px) { #fre-kpis { grid-template-columns: 1fr 1fr; } }
 .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; container-type: inline-size; }
 .kpi-rot { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
 .kpi-val { font-family: var(--display); font-weight: 700; font-size: 2rem; font-size: min(2rem, 15cqi); line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -411,6 +412,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     <a class="aba" role="tab" href="#painel" data-aba="painel">Painel <span class="cont" id="cont-alertas" hidden></span></a>
     <a class="aba" role="tab" href="#abastecer" data-aba="abastecer">Abastecer</a>
     <a class="aba" role="tab" href="#manutencao" data-aba="manutencao">Manutenção</a>
+    <a class="aba" role="tab" href="#fretes" data-aba="fretes">FRETES BERTOLINI <span class="cont" id="cont-fretes" hidden></span></a>
     <a class="aba" role="tab" href="#documentos" data-aba="documentos">Documentos <span class="cont" id="cont-docs" hidden></span></a>
     <a class="aba" role="tab" href="#relatorio" data-aba="relatorio">Relatório</a>
     <a class="aba" role="tab" href="#frota" data-aba="frota">Frota</a>
@@ -674,6 +676,62 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
         </div>
       </div>
       <div class="tabela-box"><table class="tabela" id="t-man"></table></div>
+    </section>
+  </section>
+
+  <!-- FRETES BERTOLINI: os fretes e a gerência da entrega (agendado, em viagem, entregue com comprovante) -->
+  <section class="vista" id="v-fretes" data-vista="fretes" hidden>
+    <div class="kpis" id="fre-kpis"></div>
+
+    <section class="bloco">
+      <div class="bloco-cab"><div><h1 class="h1">Gerência de entrega</h1><p class="hint">Fretes da Bertolini que ainda não foram entregues, do prazo mais perto ao mais longe.</p></div></div>
+      <div class="tabela-box"><table class="tabela" id="t-entregas"></table></div>
+    </section>
+
+    <form class="ficha" id="f-frete" novalidate data-col="fretes">
+      <div class="ficha-cab">
+        <h2 class="h2" data-novo="Lançar frete" data-editar="Corrigir frete">Lançar frete</h2>
+        <button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a correção</button>
+      </div>
+      <div class="campos">
+        <div class="campo"><label for="fre-data">Data do atendimento</label><input type="date" id="fre-data" name="data"></div>
+        <div class="campo"><label for="fre-cam">Placa do caminhão</label><select id="fre-cam" name="caminhaoId" data-lista="caminhoes"></select></div>
+        <div class="campo"><label for="fre-mot">Motorista</label><select id="fre-mot" name="motoristaId" data-lista="mot-opc"></select></div>
+        <div class="campo"><label for="fre-cidade">Cidade</label><input type="text" id="fre-cidade" name="cidade" list="lista-cidades-frete" autocomplete="off"></div>
+        <div class="campo"><label for="fre-nf">NF</label><input type="text" id="fre-nf" name="nf" autocomplete="off"></div>
+        <div class="campo"><label for="fre-cte">CT-e ou manifesto</label><input type="text" id="fre-cte" name="cte" autocomplete="off"></div>
+        <div class="campo"><label for="fre-valor">Valor do frete (R$)</label><input type="text" id="fre-valor" name="valor" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+        <div class="campo"><label for="fre-pedagio">Pedágio (R$)</label><input type="text" id="fre-pedagio" name="pedagio" data-tipo="dec" inputmode="decimal" autocomplete="off"><span class="dica">Em branco se não teve.</span></div>
+        <div class="campo"><label for="fre-hi">Horímetro inicial</label><input type="text" id="fre-hi" name="horimetroInicial" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+        <div class="campo"><label for="fre-hf">Horímetro final</label><input type="text" id="fre-hf" name="horimetroFinal" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+        <div class="campo"><label for="fre-prazo">Entregar até</label><input type="date" id="fre-prazo" name="prazo"></div>
+        <div class="campo"><label for="fre-sit">Situação da entrega</label><select id="fre-sit" name="situacao"><option value="agendado">Agendado</option><option value="viagem">Em viagem</option><option value="entregue">Entregue</option><option value="cancelado">Cancelado</option></select></div>
+        <div class="campo" data-fre-sit="viagem entregue" hidden><label for="fre-saiu">Saiu em</label><input type="date" id="fre-saiu" name="saiuEm"></div>
+        <div class="campo" data-fre-sit="entregue" hidden><label for="fre-entregue">Entregue em</label><input type="date" id="fre-entregue" name="entregueEm"></div>
+        <div class="campo" data-fre-sit="entregue" hidden><label for="fre-recebedor">Quem recebeu</label><input type="text" id="fre-recebedor" name="recebedor" autocomplete="off"></div>
+        <div class="campo largo"><label for="fre-obs">Observação</label><input type="text" id="fre-obs" name="obs" autocomplete="off" placeholder="Avaria, falta, espera para descarregar…"></div>
+        <div class="campo largo" data-fre-sit="entregue" hidden>
+          <label for="fre-arquivo">Comprovante de entrega (foto ou PDF)</label>
+          <input type="file" id="fre-arquivo" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.jpg,.jpeg,.png,.webp,.gif,.pdf">
+          <span class="dica">No celular dá para tirar a foto na hora. Até 15 MB.</span>
+          <div class="arq-atual" hidden></div>
+        </div>
+      </div>
+      <div class="calc" id="fre-calc" aria-live="polite"></div>
+      <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar frete" data-editar="Salvar a correção">Salvar frete</button><p class="f-msg" role="status"></p></div>
+    </form>
+
+    <section class="bloco">
+      <div class="bloco-cab">
+        <div><h2 class="h2">Fretes lançados</h2><p class="hint" id="fre-resumo"></p></div>
+        <div class="filtros">
+          <label class="sr" for="ffre-cam">Caminhão</label><select id="ffre-cam" data-lista="filtro-caminhoes" data-vazio="Todos os caminhões"></select>
+          <label class="sr" for="ffre-sit">Situação</label><select id="ffre-sit"><option value="">Todas as situações</option><option value="agendado">Agendados</option><option value="viagem">Em viagem</option><option value="entregue">Entregues</option><option value="cancelado">Cancelados</option></select>
+          <label class="sr" for="ffre-mes">Mês</label><select id="ffre-mes" data-lista="meses"></select>
+          <button class="btn ghost small" type="button" data-csv="fretes">Baixar planilha (.csv)</button>
+        </div>
+      </div>
+      <div class="tabela-box"><table class="tabela" id="t-fretes"></table></div>
     </section>
   </section>
 
@@ -1017,6 +1075,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
 <datalist id="lista-postos"></datalist>
 <datalist id="lista-pecas"></datalist>
 <datalist id="lista-oficinas"></datalist>
+<datalist id="lista-cidades-frete"></datalist>
 <datalist id="lista-empresas"></datalist>
 <datalist id="lista-seguradoras"><option value="Porto Seguro"><option value="Tokio Marine"><option value="Allianz"><option value="HDI"><option value="Mapfre"><option value="Bradesco Seguros"><option value="Sompo"><option value="Zurich"><option value="Yelum (Liberty)"><option value="Suhai"><option value="Azul Seguros"><option value="Itaú Seguros"><option value="SulAmérica"></datalist>
 <datalist id="lista-marcas"><option value="Volvo"><option value="Scania"><option value="Mercedes-Benz"><option value="DAF"><option value="Volkswagen"><option value="Iveco"><option value="Ford"></datalist>
@@ -1033,7 +1092,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
    no próprio navegador (localStorage), com cópia em .json.
    ==================================================================== */
 
-const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'acessorios', 'sinistros', 'os', 'pneus'];
+const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'acessorios', 'sinistros', 'os', 'pneus', 'fretes'];
 // só no Painel Deconto, gravadas só pelo servidor (o checklist do app do ponto): ficam fora das cópias e dos exemplos
 const COLS_SERVIDOR = ['checklists', 'pendencias'];
 const D = {};
@@ -1071,8 +1130,8 @@ const SIT_MOT = { ativo: 'Ativo', afastado: 'De férias ou afastado', desligado:
 const PILL_SIT = { rodando: 'ok', parado: '', oficina: 'warn', fora: '', ativo: 'ok', afastado: 'warn', desligado: '' };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const FORM_DA_COL = { abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', pneus: 'f-pneu' };
-const VISTA_DO_FORM = { 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-pneu': 'pneus' };
+const FORM_DA_COL = { abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', pneus: 'f-pneu', fretes: 'f-frete' };
+const VISTA_DO_FORM = { 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-pneu': 'pneus', 'f-frete': 'fretes' };
 
 /* ---------- utilidades ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1740,6 +1799,10 @@ function render() {
   contDocs.hidden = !docsVencidos;
   contDocs.textContent = docsVencidos;
   contDocs.title = docsVencidos ? plural(docsVencidos, 'documento vencido', 'documentos vencidos') : '';
+  const atrasados = fretesAtrasados(), contFretes = $('#cont-fretes');
+  contFretes.hidden = !atrasados;
+  contFretes.textContent = atrasados;
+  contFretes.title = atrasados ? plural(atrasados, 'entrega atrasada', 'entregas atrasadas') : '';
   $$('[data-periodo]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.periodo === UI.periodo)));
   $('#datas-livres').hidden = UI.periodo !== 'datas';
   $('#cat-global').value = UI.categoria;
@@ -1747,6 +1810,7 @@ function render() {
   if (UI.aba === 'painel') renderPainel(alertas);
   else if (UI.aba === 'abastecer') { renderListaAb(); calcAb(); }
   else if (UI.aba === 'manutencao') renderManut();
+  else if (UI.aba === 'fretes') renderFretes();
   else if (UI.aba === 'documentos') renderDocumentos();
   else if (UI.aba === 'relatorio') renderRelatorio();
   else if (UI.aba === 'frota') renderFrota();
@@ -1807,7 +1871,7 @@ function htmlLista(tipo, el) {
       const set = new Set();
       let m = h.slice(0, 7);
       for (let i = 0; i < 12; i++) { set.add(m); m = mesAnterior(m + '-01').slice(0, 7); }
-      for (const c of ['dias', 'abastecimentos', 'manutencoes']) for (const x of D[c].values()) if (x.data) set.add(x.data.slice(0, 7));
+      for (const c of ['dias', 'abastecimentos', 'manutencoes', 'fretes']) for (const x of D[c].values()) if (x.data) set.add(x.data.slice(0, 7));
       const lista = Array.from(set).sort().reverse();
       return lista.map(v => `<option value="${v}">${esc(MESES[Number(v.slice(5)) - 1].replace(/^./, l => l.toUpperCase()) + ' de ' + v.slice(0, 4))}</option>`).join('') + '<option value="todos">Todos os meses</option>';
     }
@@ -1848,6 +1912,7 @@ function atualizarDatalists() {
   };
   preencher('lista-postos', todos('abastecimentos').map(a => a.posto));
   preencher('lista-oficinas', todos('manutencoes').map(m => m.oficina));
+  preencher('lista-cidades-frete', todos('fretes').map(r => r.cidade));
   preencher('lista-empresas', [...todos('caminhoes'), ...todos('semirreboques')].map(v => v.empresa));
 }
 
@@ -2361,7 +2426,7 @@ function evolucaoMensal(camId, n, ate) {
    ==================================================================== */
 function filtroMes(sel, data) { const v = $(sel).value; return v === 'todos' || !v || (data || '').startsWith(v); }
 function preencherDoCaminhao(prefixo) {
-  const f = $('#f-' + prefixo);
+  const f = $('#' + prefixo + '-cam').form;
   if (f.dataset.editando) return;
   const c = cam($('#' + prefixo + '-cam').value);
   if (!c) return;
@@ -2462,6 +2527,81 @@ function renderManut() {
       <td class="acoes">${acoesHTML('manutencoes', m.id)}</td></tr>`),
     lista.length > 1 ? `<tr><td colspan="6">Total</td><td class="n">${fR(total)}</td><td></td></tr>` : null,
     'Nenhuma manutenção com este filtro.');
+}
+
+/* ====================================================================
+   FRETES BERTOLINI
+   ==================================================================== */
+const SIT_FRETE = { agendado: ['Agendado', ''], viagem: ['Em viagem', 'info'], entregue: ['Entregue', 'ok'], cancelado: ['Cancelado', ''] };
+const freteAberto = r => r.situacao === 'agendado' || r.situacao === 'viagem';
+const freteAtrasado = r => freteAberto(r) && !!r.prazo && r.prazo < hojeISO();
+const freteHoras = r => (r.horimetroInicial != null && r.horimetroFinal != null ? r.horimetroFinal - r.horimetroInicial : null);
+function pillsFrete(r) {
+  const [nome, cls] = SIT_FRETE[r.situacao] || SIT_FRETE.agendado, out = [`<span class="pill ${cls}">${nome}</span>`];
+  if (freteAtrasado(r)) out.push(`<span class="pill bad vencido">Atrasado há ${plural(difDias(r.prazo, hojeISO()), 'dia', 'dias')}</span>`);
+  if (r.situacao === 'entregue' && r.prazo && r.entregueEm > r.prazo) out.push(`<span class="pill warn">${plural(difDias(r.prazo, r.entregueEm), 'dia', 'dias')} de atraso</span>`);
+  if (r.situacao === 'entregue' && !r.arquivo) out.push('<span class="pill warn">Falta o comprovante</span>');
+  return out.join(' ');
+}
+/* os campos da entrega só aparecem na situação deles; ao escolher a situação, a data vazia vira hoje */
+function ajustarFrete(comData) {
+  const s = $('#fre-sit').value;
+  $$('#f-frete [data-fre-sit]').forEach(el => { el.hidden = !el.dataset.freSit.split(' ').includes(s); });
+  if (comData && s === 'viagem' && !$('#fre-saiu').value) $('#fre-saiu').value = hojeISO();
+  if (comData && s === 'entregue' && !$('#fre-entregue').value) $('#fre-entregue').value = hojeISO();
+}
+function calcFrete() {
+  const i = lerNumero($('#fre-hi').value), f = lerNumero($('#fre-hf').value);
+  const h = i == null || f == null || isNaN(i) || isNaN(f) ? null : f - i;
+  $('#fre-calc').innerHTML = h == null ? '' : h < 0 ? '<span class="erro">O horímetro final é menor que o inicial.</span>' : `<span class="grande">${nf1.format(h)} h</span><span class="info">trabalhadas</span>`;
+}
+async function freteSaiu(id) {
+  const r = D.fretes.get(id);
+  if (!r) return;
+  try { await gravar('fretes', Object.assign({}, r, { situacao: 'viagem', saiuEm: hojeISO() })); toast('Em viagem desde hoje.'); }
+  catch (e) { toast(msgErro(e), true); }
+}
+function freteEntregue(id) {
+  editar('fretes', id);
+  $('#fre-sit').value = 'entregue';
+  ajustarFrete(true);
+  msgForm($('#f-frete'), 'Confira a data, diga quem recebeu, anexe o comprovante e salve.', '');
+  $('#fre-recebedor').focus({ preventScroll: true });
+}
+const fretesAtrasados = () => todos('fretes').filter(r => freteAtrasado(r) && camNaCat(r.caminhaoId)).length;
+function renderFretes() {
+  const daCat = todos('fretes').filter(r => camNaCat(r.caminhaoId)), mes = hojeISO().slice(0, 7);
+  const abertos = daCat.filter(freteAberto).sort((a, b) => ((a.prazo || '9') < (b.prazo || '9') ? -1 : (a.prazo || '9') > (b.prazo || '9') ? 1 : a.data < b.data ? -1 : 1));
+  const doMes = daCat.filter(r => r.situacao === 'entregue' && (r.entregueEm || '').startsWith(mes)), atrasados = abertos.filter(freteAtrasado).length;
+  const semComp = daCat.filter(r => r.situacao === 'entregue' && !r.arquivo).length;
+  $('#fre-kpis').innerHTML = cartoesKpi([
+    ['agendado', 'Agendados', abertos.filter(r => r.situacao === 'agendado').length, 'Ainda não saíram', '', true],
+    ['viagem', 'Em viagem', abertos.filter(r => r.situacao === 'viagem').length, 'Saíram e não entregaram', ''],
+    ['atrasado', 'Atrasados', atrasados, 'Passaram do prazo de entrega', atrasados ? '<span class="pill bad">cobrar</span>' : ''],
+    ['entregue', 'Entregues no mês', doMes.length, fR(soma(doMes, r => r.valor)) + ' em fretes', ''],
+    ['sem-comprovante', 'Sem comprovante', semComp, 'Entregues sem foto ou PDF', semComp ? '<span class="pill warn">anexar</span>' : ''],
+  ]);
+  const sem = '<span class="sem">—</span>', docs = r => [r.nf && 'NF ' + r.nf, r.cte].filter(Boolean).map(x => `<span style="white-space:nowrap">${esc(x)}</span>`).join('<br>') || sem;
+  tabela('#t-entregas', [['Caminhão'], ['Entregar até'], [''], ['Motorista'], ['Cidade'], ['NF e CT-e']],
+    abertos.map(r => `<tr>
+      <td>${celVeiculoCam(cam(r.caminhaoId), '')}</td><td>${r.prazo ? esc(fmtDiaSemana(r.prazo)) : '<span class="sem">Sem prazo</span>'}<br>${pillsFrete(r)}</td>
+      <td>${r.situacao === 'agendado' ? `<button class="btn small ghost" type="button" data-acao="frete-saiu" data-alvo="fretes:${esc(r.id)}">Saiu</button> ` : ''}<button class="btn small" type="button" data-acao="frete-entregue" data-alvo="fretes:${esc(r.id)}">Entregue</button></td>
+      <td>${esc(nomeMot(r.motoristaId)) || sem}</td><td>${esc(r.cidade)}</td><td>${docs(r)}</td></tr>`),
+    null, 'Nenhuma entrega em andamento.');
+  const fc = $('#ffre-cam').value, fs = $('#ffre-sit').value;
+  const lista = daCat.filter(r => (!fc || r.caminhaoId === fc) && (!fs || r.situacao === fs) && filtroMes('#ffre-mes', r.data)).sort((a, b) => (b.data > a.data ? 1 : b.data < a.data ? -1 : 0));
+  UI.listaFretes = lista;
+  const valem = lista.filter(r => r.situacao !== 'cancelado'), total = soma(valem, r => r.valor), ped = soma(valem, r => r.pedagio);
+  $('#fre-resumo').textContent = lista.length ? `${plural(lista.length, 'frete', 'fretes')} · ${fR(total)}${ped ? ' · pedágio ' + fR(ped) : ''}${valem.length < lista.length ? ' (sem os cancelados)' : ''}` : '';
+  tabela('#t-fretes', [['Data'], ['Caminhão'], ['Motorista'], ['Cidade'], ['NF e CT-e'], ['Horímetro', 'n'], ['Pedágio', 'n'], ['Valor do frete', 'n'], ['Entrega'], ['', 'n']],
+    lista.map(r => { const h = freteHoras(r); return `<tr>
+      <td class="d">${esc(fmtData(r.data))}</td><td>${celVeiculoCam(cam(r.caminhaoId), '')}</td><td>${esc(nomeMot(r.motoristaId)) || sem}</td>
+      <td>${esc(r.cidade)}${r.obs ? `<div class="fraco">${esc(r.obs)}</div>` : ''}</td><td>${docs(r)}</td>
+      <td class="n">${r.horimetroInicial == null && r.horimetroFinal == null ? sem : [r.horimetroInicial, r.horimetroFinal].map(x => (x == null ? '—' : nf1.format(x))).join(' → ')}${h == null ? '' : `<br><span class="fraco">${nf1.format(h)} h</span>`}</td>
+      <td class="n">${r.pedagio ? fR(r.pedagio) : '<span class="sem">Não teve</span>'}</td><td class="n forte">${fR(r.valor)}</td>
+      <td>${pillsFrete(r)}${r.entregueEm ? `<div class="fraco">${esc([fmtData(r.entregueEm), r.recebedor].filter(Boolean).join(' · '))}</div>` : ''}${r.arquivo ? celArquivo(r, 'fretes') : ''}</td><td class="acoes">${acoesHTML('fretes', r.id)}</td></tr>`; }),
+    lista.length > 1 ? `<tr><td colspan="6">Total</td><td class="n">${fR(ped)}</td><td class="n">${fR(total)}</td><td colspan="2"></td></tr>` : null,
+    'Nenhum frete com este filtro.');
 }
 
 /* manutenção no Painel: o período e a categoria do Painel, e o veículo escolhido no bloco.
@@ -2855,7 +2995,7 @@ function base64ParaBlob(s, tipo) {
 }
 async function arquivosDaCopia() {
   const saida = {};
-  for (const d of D.documentos.values()) {
+  for (const d of [...D.documentos.values(), ...D.fretes.values()]) {
     const a = d.arquivo;
     if (!a || (a.onde !== 'local' && a.onde !== 'servidor') || saida[a.id]) continue;
     try { saida[a.id] = { tipo: a.tipo, nome: a.nome, dados: await blobParaBase64(await Arquivos.ler(a)) }; } catch (e) { /* arquivo sumiu: segue sem ele */ }
@@ -3204,6 +3344,8 @@ function planilhaTudo() {
   const mans = todos('manutencoes').sort(porData).map(m => [dt(m.data), f(nomeVeic(m.veiculoTipo, m.veiculoId)), t(m.veiculoTipo === 'caminhao' ? 'Caminhão' : 'Semirreboque'), t(m.tipo), t(m.descricao), t(m.oficina),
     n(m.km), r(m.valor), n(m.proximaKm), dt(m.proximaData)]);
   const trocas = todos('trocas').sort(porData).map(x => [dt(x.data), f(placaC(x.caminhaoId)), t(apelidoC(x.caminhaoId)), t(partesTroca(x).join(' · '))]);
+  const fretes = todos('fretes').sort(porData).map(x => [dt(x.data), f(placaC(x.caminhaoId)), t(nomeMot(x.motoristaId)), t(x.cidade), t(x.nf), t(x.cte), t(x.horimetroInicial), t(x.horimetroFinal), t(freteHoras(x)),
+    r(x.pedagio), r(x.valor), dt(x.prazo), t((SIT_FRETE[x.situacao] || SIT_FRETE.agendado)[0]), dt(x.saiuEm), dt(x.entregueEm), t(x.recebedor), t(x.arquivo ? 'Sim' : 'Não'), t(x.obs)]);
   return montarXlsx([
     aba('Caminhões', 'Caminhões e carros', ['Placa', 'Apelido', 'Categoria', 'Tipo', 'Marca', 'Modelo', 'Ano', 'Renavam', 'Chassi', 'Hodômetro (km)', 'Motorista', 'Semirreboque engatado', 'Situação', 'CRLV vence', 'Seguro', 'Seguro vence', 'Observação'],
       [11, 16, 13, 20, 14, 24, 11, 14, 20, 12, 20, 14, 12, 12, 9, 12, 60], caminhoes),
@@ -3221,6 +3363,8 @@ function planilhaTudo() {
       [12, 11, 13, 22, 40, 22, 11, 13, 12, 13], mans),
     aba('Trocas', 'Trocas de motorista e de semirreboque', ['Data', 'Placa', 'Apelido', 'O que mudou'], [12, 11, 16, 70], trocas),
     pneuAbaExcel(todos('pneus')),
+    aba('Fretes Bertolini', 'Fretes Bertolini', ['Data do atendimento', 'Placa', 'Motorista', 'Cidade', 'NF', 'CT-e ou manifesto', 'Horímetro inicial', 'Horímetro final', 'Horas', 'Pedágio', 'Valor do frete', 'Entregar até', 'Situação', 'Saiu em', 'Entregue em', 'Quem recebeu', 'Comprovante', 'Observação'],
+      [12, 11, 22, 20, 12, 18, 11, 11, 8, 12, 14, 12, 12, 12, 12, 20, 12, 40], fretes),
   ]);
 }
 async function baixarTudoExcel() {
@@ -3994,6 +4138,7 @@ const PADROES = {
   'f-semi': () => ({ tipo: TIPOS_SEMI[0], eixos: '3', situacao: 'rodando', categoria: UI.categoria !== SEM_CAT ? UI.categoria : '' }),
   'f-mot': () => ({ categoria: 'E', situacao: 'ativo' }),
   'f-pneu': () => ({ tipo: 'novo' }),
+  'f-frete': () => ({ data: hojeISO(), situacao: 'agendado' }),
 };
 function limparForm(f, manter) {
   const base = PADROES[f.id]();
@@ -4005,6 +4150,7 @@ function limparForm(f, manter) {
   if (f.id === 'f-ab') { $('#ab-calc').innerHTML = ''; delete f.dataset.ablFonte; ajustarTanque(''); $('#ab-onde-dica').textContent = ''; }
   if (f.id === 'f-man') { $('#man-km').placeholder = ''; ajustarCamposManut(); mostrarPecas([]); }
   if (f.id === 'f-doc') { delete f.dataset.substitui; $('#doc-arquivo').value = ''; $('#doc-arquivo-limpar').hidden = true; mostrarArquivoAtual(null); ajustarDoc(); }
+  if (f.id === 'f-frete') { $('#fre-arquivo').value = ''; mostrarArquivoAtual(null, f); ajustarFrete(); calcFrete(); }
 }
 function msgForm(f, txt, tipo) { const m = $('.f-msg', f); m.textContent = txt; m.className = 'f-msg ' + (tipo || ''); }
 function marcarErro(f, nome, txt) {
@@ -4133,13 +4279,29 @@ async function salvarForm(f) {
     if (erro) return marcarErro(f, erro[0], erro[1]);
     if (!antigo) { o.movs = []; o.sulcos = []; }
     aviso = `Pneu salvo: nº de fogo ${o.fogo}.`;
+  } else if (col === 'fretes') {
+    if (!o.data) return marcarErro(f, 'data', 'Escolha a data do atendimento.');
+    if (!o.caminhaoId) return marcarErro(f, 'caminhaoId', 'Escolha o caminhão.');
+    if (!o.cidade) return marcarErro(f, 'cidade', 'Escreva a cidade.');
+    if (o.valor != null && !(o.valor >= 0)) return marcarErro(f, 'valor', 'Escreva o valor do frete, como 1.500,00.');
+    if (o.pedagio != null && !(o.pedagio >= 0)) return marcarErro(f, 'pedagio', 'Escreva o valor do pedágio, como 85,40, ou deixe em branco.');
+    if (o.horimetroInicial != null && !(o.horimetroInicial >= 0)) return marcarErro(f, 'horimetroInicial', 'Escreva o horímetro inicial, como 1.250,5.');
+    if (o.horimetroFinal != null && !(o.horimetroFinal >= 0)) return marcarErro(f, 'horimetroFinal', 'Escreva o horímetro final, como 1.258,0.');
+    if (freteHoras(o) < 0) return marcarErro(f, 'horimetroFinal', 'O horímetro final não pode ser menor que o inicial.');
+    if (o.prazo && o.prazo < o.data) return marcarErro(f, 'prazo', 'O prazo de entrega não pode ser antes do atendimento.');
+    if (o.situacao === 'agendado' || o.situacao === 'cancelado') o.saiuEm = '';
+    if (o.situacao !== 'entregue') { o.entregueEm = ''; o.recebedor = ''; }
+    else if (!o.entregueEm) return marcarErro(f, 'entregueEm', 'Escolha a data da entrega.');
+    else if (o.entregueEm < o.data) return marcarErro(f, 'entregueEm', 'A entrega não pode ser antes do atendimento.');
+    aviso = `Frete salvo: ${mostraPlaca((cam(o.caminhaoId) || {}).placa || '')}, ${o.cidade}.`;
+    manter = ['data'];
   }
   // foto ou PDF do formulário (documento)
   const campoArq = $('input[type="file"]', f), arq = campoArq && campoArq.files && campoArq.files[0];
   if (arq && !tipoDoArquivo(arq)) { msgForm(f, msgArquivo({ code: 'unsupported_type' }), 'erro'); return; }
   if (arq && arq.size > LIMITE_ARQ) { msgForm(f, msgArquivo({ code: 'too_large' }), 'erro'); return; }
 
-  const id = editando || novoId({ abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', pneus: 'pneu' }[col]);
+  const id = editando || novoId({ abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', pneus: 'pneu', fretes: 'fre' }[col]);
   const reg = Object.assign({}, antigo || {}, o, { id });
   if (!antigo) reg.criadoEm = new Date().toISOString();
   delete reg.exemplo;
@@ -4196,6 +4358,7 @@ function editar(col, id) {
   if (col === 'abastecimentos') { ajustarTanque(reg.tanqueId || ''); calcAb(); }
   if (col === 'manutencoes') { ajustarCamposManut(); mostrarPecas(Array.isArray(reg.pecas) ? reg.pecas : []); }
   if (col === 'documentos') { ajustarDoc(); mostrarArquivoAtual(reg); }
+  if (col === 'fretes') { ajustarFrete(); calcFrete(); mostrarArquivoAtual(reg, f); }
   f.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const primeiro = $('input, select', f);
   if (primeiro) primeiro.focus({ preventScroll: true });
@@ -4207,7 +4370,7 @@ async function apagarRegistro(col, id) {
   if (!reg) { agendarRender(); return; }
   const ops = [['del', col, id]];
   if (col === 'caminhoes') {
-    const n = todos('dias').filter(r => r.caminhaoId === id).length + todos('abastecimentos').filter(a => a.caminhaoId === id).length + todos('manutencoes').filter(m => m.veiculoTipo === 'caminhao' && m.veiculoId === id).length + todos('documentos').filter(d => d.veiculoTipo === 'caminhao' && d.veiculoId === id).length;
+    const n = todos('dias').filter(r => r.caminhaoId === id).length + todos('abastecimentos').filter(a => a.caminhaoId === id).length + todos('manutencoes').filter(m => m.veiculoTipo === 'caminhao' && m.veiculoId === id).length + todos('documentos').filter(d => d.veiculoTipo === 'caminhao' && d.veiculoId === id).length + todos('fretes').filter(r => r.caminhaoId === id).length;
     if (n) { toast(`O ${mostraPlaca(reg.placa)} tem ${plural(n, 'lançamento', 'lançamentos')}. Para tirar da lista, edite e mude a situação para Fora da frota.`, true); agendarRender(); return; }
   }
   if (col === 'semirreboques') {
@@ -4216,7 +4379,7 @@ async function apagarRegistro(col, id) {
     const c = camDoSemi(id); if (c) ops.push(['set', 'caminhoes', Object.assign({}, c, { semirreboqueId: '' })]);
   }
   if (col === 'motoristas') {
-    const n = todos('dias').filter(r => r.motoristaId === id).length + todos('abastecimentos').filter(a => a.motoristaId === id).length;
+    const n = todos('dias').filter(r => r.motoristaId === id).length + todos('abastecimentos').filter(a => a.motoristaId === id).length + todos('fretes').filter(r => r.motoristaId === id).length;
     if (n) { toast(`${reg.nome} aparece em ${plural(n, 'lançamento', 'lançamentos')}. Para tirar da lista, edite e mude a situação para Desligado.`, true); agendarRender(); return; }
     const c = camDoMot(id); if (c) ops.push(['set', 'caminhoes', Object.assign({}, c, { motoristaId: '' })]);
   }
@@ -4474,6 +4637,12 @@ function planilha(tipo) {
     (UI.listaMan || []).slice().reverse().forEach(m => linhas.push([fmtData(m.data), m.veiculoTipo === 'caminhao' ? 'Caminhão' : 'Semirreboque', nomeVeic(m.veiculoTipo, m.veiculoId), m.tipo, m.descricao, m.oficina, m.km || '', dec(m.valor, 2), m.proximaKm || '', fmtData(m.proximaData)]));
     return ['manutencoes-' + h + '.csv', csv(linhas)];
   }
+  if (tipo === 'fretes') {
+    const linhas = [['Data do atendimento', 'Placa', 'Motorista', 'Cidade', 'NF', 'CT-e ou manifesto', 'Horímetro inicial', 'Horímetro final', 'Horas', 'Pedágio (R$)', 'Valor do frete (R$)', 'Entregar até', 'Situação', 'Saiu em', 'Entregue em', 'Quem recebeu', 'Comprovante', 'Observação']];
+    (UI.listaFretes || []).slice().reverse().forEach(r => linhas.push([fmtData(r.data), placaC(r.caminhaoId), nomeMot(r.motoristaId), r.cidade, r.nf, r.cte, dec(r.horimetroInicial, 1), dec(r.horimetroFinal, 1), dec(freteHoras(r), 1), dec(r.pedagio, 2), dec(r.valor, 2),
+      fmtData(r.prazo), (SIT_FRETE[r.situacao] || SIT_FRETE.agendado)[0], fmtData(r.saiuEm), fmtData(r.entregueEm), r.recebedor, r.arquivo ? 'sim' : 'não', r.obs]));
+    return ['fretes-bertolini-' + h + '.csv', csv(linhas)];
+  }
   if (tipo === 'documentos') {
     const atuais = docsAtuais();
     const linhas = [['Categoria', 'Veículo', 'Placa', 'Renavam', 'Documento', 'Número', 'Emissão ou início', 'Vencimento', 'Situação', 'Valor (R$)', 'Arquivo', 'Observação', 'Seguradora', 'Apólice', 'Valor do seguro (R$)', 'Pagamento do seguro', 'Parcelas', 'Valor da parcela (R$)']];
@@ -4524,8 +4693,9 @@ async function aplicarCopia(obj, titulo) {
   const novos = [], trocados = [];
   const arquivos = obj.arquivos && typeof obj.arquivos === 'object' ? obj.arquivos : {};
   for (let i = 0; i < ops.length; i++) {
-    if (ops[i][1] !== 'documentos') continue;
-    const atual = D.documentos.get(ops[i][2].id);
+    const col = ops[i][1];
+    if (col !== 'documentos' && col !== 'fretes') continue;
+    const atual = D[col].get(ops[i][2].id);
     let doc = ops[i][2];
     if (doc.arquivo) {
       toast('Guardando os arquivos dos documentos…');
@@ -4536,7 +4706,7 @@ async function aplicarCopia(obj, titulo) {
     // a cópia não tem arquivo mas o documento daqui tem: fica o daqui
     if (!doc.arquivo && atual && atual.arquivo) doc = Object.assign({}, doc, { arquivo: atual.arquivo });
     else if (atual && atual.arquivo && atual.arquivo.id && doc.arquivo && doc.arquivo.id !== atual.arquivo.id) trocados.push(atual.arquivo);
-    ops[i] = ['set', 'documentos', doc];
+    ops[i] = ['set', col, doc];
   }
   try {
     await gravarVarios(ops, (f, t) => { if (t > 20 && f % 10 === 0) toast(`Carregando a cópia: ${f} de ${t}…`); });
@@ -4716,7 +4886,7 @@ function mostrarAba(aba) {
 }
 function rotear() {
   const h = (location.hash || '').replace('#', '');
-  mostrarAba(['painel', 'abastecer', 'manutencao', 'documentos', 'relatorio', 'frota', 'pneus'].includes(h) ? h : 'painel');
+  mostrarAba(['painel', 'abastecer', 'manutencao', 'fretes', 'documentos', 'relatorio', 'frota', 'pneus'].includes(h) ? h : 'painel');
 }
 
 function ligarEventos() {
@@ -4763,6 +4933,8 @@ function ligarEventos() {
         if (UI.aba !== 'relatorio') { location.hash = 'relatorio'; mostrarAba('relatorio'); } else render();
         window.scrollTo(0, 0);
         break;
+      case 'frete-saiu': freteSaiu(alvo[1]); break;
+      case 'frete-entregue': freteEntregue(alvo[1]); break;
       case 'imprimir': imprimirRelatorio(); break;
       case 'painel-pdf': imprimirRelatorio(true); break;
       case 'painel-excel': baixarPainelExcel(); break;
@@ -4798,6 +4970,8 @@ function ligarEventos() {
   document.addEventListener('change', e => {
     const el = e.target;
     if (el.id === 'ab-cam') { preencherDoCaminhao('ab'); calcAb(); }
+    else if (el.id === 'fre-cam') preencherDoCaminhao('fre');
+    else if (el.id === 'fre-sit') ajustarFrete(true);
     else if (el.id === 'ab-comb' || el.id === 'ab-data') calcAb();
     else if (el.classList.contains('p-origem') || el.classList.contains('p-mat')) {
       const row = el.closest('.peca'), m = ESTOQUE.porId.get($('.p-mat', row).value);
@@ -4812,12 +4986,12 @@ function ligarEventos() {
       UI.categoria = el.value;
       try { localStorage.setItem(CHAVE_CAT, UI.categoria); } catch (er) { /* sem armazenamento */ }
       if (UI.relCam && !camNaCat(UI.relCam)) UI.relCam = '';
-      ['fa-cam', 'fm-veic', 'fdoc-veic', 'g-cam', 'mi-veic'].forEach(id => { const x = document.getElementById(id); if (x) x.value = ''; });
+      ['fa-cam', 'fm-veic', 'fdoc-veic', 'g-cam', 'mi-veic', 'ffre-cam'].forEach(id => { const x = document.getElementById(id); if (x) x.value = ''; });
       UI.grafCam = '';
       UI.pendTroca = {};
       render();
     }
-    else if (['fa-cam', 'fa-mes', 'fm-veic', 'fm-mes', 'fdoc-veic', 'fdoc-sit', 'mi-veic'].includes(el.id)) { UI.confirmar = null; render(); }
+    else if (['fa-cam', 'fa-mes', 'fm-veic', 'fm-mes', 'fdoc-veic', 'fdoc-sit', 'mi-veic', 'ffre-cam', 'ffre-sit', 'ffre-mes'].includes(el.id)) { UI.confirmar = null; render(); }
     else if (el.id === 'doc-tipo' || el.id === 'doc-pag') ajustarDoc();
     else if (el.id === 'doc-arquivo') {
       const a = el.files && el.files[0];
@@ -4847,6 +5021,7 @@ function ligarEventos() {
     e.target.removeAttribute('aria-invalid');
     if (f.id === 'f-ab') { const k = e.target.id; if (k === 'ab-preco' || k === 'ab-valor') f.dataset.ablFonte = k.slice(3); if (k === 'ab-litros' || k === 'ab-preco' || k === 'ab-valor') ablConta(f); calcAb(); }
     else if (f.id === 'f-man') calcPecas();
+    else if (f.id === 'f-frete') calcFrete();
     else if (f.id === 'f-doc') calcDoc();
     else if (f.id === 'f-cam' || f.id === 'f-semi') sugerirEmpresa(f);
   });
@@ -5272,7 +5447,7 @@ function montarListasFixas() {
   preencher('#mot-sit', Object.entries(SIT_MOT));
   preencher('#pn-tipo', Object.entries(PNEU_TIPOS));
   preencher('#fpn-sit', [['', 'Todas as situações'], ...Object.entries(PNEU_SIT)]);
-  ['f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-pneu'].forEach(id => limparForm(document.getElementById(id)));
+  ['f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-pneu', 'f-frete'].forEach(id => limparForm(document.getElementById(id)));
 }
 
 async function iniciar() {
