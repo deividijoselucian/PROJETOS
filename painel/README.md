@@ -8,6 +8,8 @@ Linux (a VM da Locaweb) com Node.js, sem nenhum pacote do npm.
 Fase 1 (agora): um login só, o `admin`, com a senha criada na instalação (trocável na tela
 inicial); todos os sistemas aparecem para quem entra. Agora o admin cria outros usuários na tela
 inicial (Usuários) e marca os sistemas que cada um abre; o servidor confere em toda rota.
+A tela inicial completa é do admin: quem tem um sistema só entra direto nele (e troca a senha em
+"Minha senha", `/senha`); quem tem dois ou mais vê só os cartões dos seus.
 
 ## Sistemas
 

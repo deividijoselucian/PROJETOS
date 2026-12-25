@@ -12,7 +12,7 @@ const path = require('path');
 const crypto = require('crypto');
 const SISTEMAS = require('./sistemas');
 const { criarBanco, criarArquivos, importarCarga, lerJSON, gravarJSON, TIPOS_ARQ, LIMITE_ARQ } = require('./banco');
-const { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, paginaChecklist, paginaDespesa, MANIFEST_PONTO, SW_PONTO } = require('./paginas');
+const { paginaEntrar, paginaInicial, paginaSenha, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, paginaChecklist, paginaDespesa, MANIFEST_PONTO, SW_PONTO } = require('./paginas');
 const backup = require('./backup');
 const checklist = require('./checklist');
 const jornada = require('./jornada');
@@ -640,6 +640,11 @@ async function acessosClientes(req, res, u, resto, metodo) {
    avisos ao vivo (a página abre de novo só os que ainda pode). O último admin ligado fica admin e ligado. */
 const usuAtivo = x => x.ativo !== false;
 const usuPode = (u, s) => !!s && (s.soAdmin ? !!u.admin : !!u.admin || !Array.isArray(u.sistemas) || u.sistemas.includes(s.id));
+/* A tela inicial é o painel do admin. Os cartões de cada um: os sistemas que abre, fora os ocultos; os "Em
+   desenvolvimento" só o admin vê. Quem não é admin e tem um cartão só (usuSetor) não vê a tela inicial: a "/"
+   manda direto para o setor. Isto só decide aonde a pessoa chega; quem abre o quê continua no usuPode. */
+const usuCartoes = u => SISTEMAS.filter(x => !x.oculto && (x.pronto ? usuPode(u, x) : !!u.admin));
+const usuSetor = u => { const c = u.admin ? [] : usuCartoes(u); return c.length === 1 ? c[0] : null; };
 const usuEscolhiveis = () => prontos.filter(s => !s.soAdmin).map(s => s.id);
 // sem a lista: todos os que não são só do admin; lista: só os que existem; outra coisa: null (erro)
 const usuSistemas = v => (v === undefined ? usuEscolhiveis() : Array.isArray(v) ? usuEscolhiveis().filter(id => v.includes(id)) : null);
@@ -664,7 +669,8 @@ async function usuRota(req, res, s, resto, metodo) {
     // começa com letra ou número: "__proto__" e parecidos não passam
     if (!/^[a-z0-9][a-z0-9._-]{1,29}$/.test(usuario)) return json(res, 400, { erro: 'O usuário tem de 2 a 30 letras sem acento, números, ponto ou traço, começando com letra ou número.' });
     if (!nome) return json(res, 400, { erro: 'Escreva o nome da pessoa.' });
-    if (!sistemas) return json(res, 400, { erro: 'Marque os sistemas que a pessoa abre.' });
+    // usuário novo sem sistema nenhum não cria (o formulário começa sem nenhum marcado); o admin abre todos
+    if (!sistemas || (!sistemas.length && corpo.admin !== true)) return json(res, 400, { erro: 'Marque os sistemas que a pessoa abre.' });
     if (usuarios.some(x => x.usuario === usuario)) return json(res, 409, { erro: 'Esse usuário já existe. Escolha outro.' });
     const senha = senhaInicial(), novo = { usuario, nome, admin: corpo.admin === true, ativo: true, sistemas, criadoEm: new Date().toISOString(), por: u.usuario };
     await novaSenha(novo, senha);
@@ -792,7 +798,12 @@ async function rotear(req, res) {
   if (ehApi && (metodo === 'POST' || metodo === 'PUT') && !ehJSON && !(partes[2] === 'arquivos' && metodo === 'POST')) return json(res, 415, { erro: 'Formato inválido.' });
 
   // ----- painel -----
-  if (rota === '/' && metodo === 'GET') return html(res, 200, paginaInicial(u, SISTEMAS.filter(x => !x.oculto && (!x.pronto || usuPode(u, x))), bancos.financeiro ? { financeiro: avisoPainel(contasFinanceiro().contas) } : {}));
+  if (rota === '/' && metodo === 'GET') {
+    const setor = usuSetor(u);
+    if (setor) return redirecionar(res, '/' + setor.id + '/');
+    return html(res, 200, paginaInicial(u, usuCartoes(u), bancos.financeiro ? { financeiro: avisoPainel(contasFinanceiro().contas) } : {}));
+  }
+  if (rota === '/senha' && metodo === 'GET') return html(res, 200, paginaSenha(u));
   if (rota === '/api/sair' && metodo === 'POST') {
     const chave = chaveSessao(s.tok);
     delete sessoes[chave];
@@ -824,7 +835,7 @@ async function rotear(req, res) {
   if (!usuPode(u, sis)) { req.resume(); return ehApi ? json(res, 403, { erro: 'Você não tem acesso a este sistema. Fale com o administrador.' }) : redirecionar(res, '/'); }
   if (partes.length === 1 && !rota.endsWith('/')) return redirecionar(res, '/' + sis.id + '/', 301);
   if (partes.length === 1 && metodo === 'GET') {
-    return html(res, 200, paginaSistema(fs.readFileSync(path.join(PUBLICO, sis.pagina), 'utf8'), u, sis));
+    return html(res, 200, paginaSistema(fs.readFileSync(path.join(PUBLICO, sis.pagina), 'utf8'), u, sis, !!usuSetor(u)));
   }
   if (partes.length === 2 && metodo === 'GET' && sis.extras.includes(partes[1])) {
     return enviar(res, 200, fs.readFileSync(path.join(PUBLICO, partes[1])), 'application/json; charset=utf-8', { 'Cache-Control': 'private, max-age=86400' });

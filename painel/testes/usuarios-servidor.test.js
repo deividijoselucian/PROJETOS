@@ -19,7 +19,7 @@ const DADOS = path.join(tmp, 'data'), PUBLICO = path.join(tmp, 'publico');
 fs.mkdirSync(DADOS, { recursive: true });
 fs.mkdirSync(PUBLICO, { recursive: true });
 for (const [arq, txt] of [['frota.html', 'DECONTO'], ['operacao.html', 'Controle'], ['rh.html', 'RH'], ['financeiro.html', 'Financeiro'], ['estoque.html', 'Estoque'], ['relatorios.html', 'Relatórios']]) {
-  fs.writeFileSync(path.join(PUBLICO, arq), `<title>${txt}</title>\n<p>pagina ${arq}</p>`);
+  fs.writeFileSync(path.join(PUBLICO, arq), `<title>${txt}</title>\n<span id="quem"><a href="/" title="Voltar ao Painel Deconto">← Painel<span class="longo">&nbsp;Deconto</span></a></span>\n<p>pagina ${arq}</p>`);
 }
 {
   const usuario = (u, senha, extra) => { const sal = crypto.randomBytes(16).toString('hex'); return Object.assign({ usuario: u, nome: 'Pessoa ' + u, sal, hash: crypto.scryptSync(senha, sal, 32).toString('hex') }, extra); };
@@ -112,6 +112,8 @@ test('quem não tem a lista de sistemas abre todos, como hoje; os só do admin c
   for (const s of TODOS) assert.strictEqual(inicial.includes(`href="/${s}/"`), s !== 'operacao', 'cartão ' + s + ' (o Controle é oculto)');
   assert.ok(!inicial.includes('href="/relatorios/"'), 'sem o cartão dos Relatórios');
   assert.ok(!inicial.includes('id="bloco-usuarios"'), 'joao não vê a tela de Usuários');
+  assert.ok(!inicial.includes('cartao breve') && !inicial.includes('Em desenvolvimento'), 'os cartões "Em desenvolvimento" são só do admin');
+  assert.ok(!inicial.includes('backup'), 'o backup geral é só do admin');
   assert.ok((await (await pedir('GET', '/', undefined, ck.admin)).text()).includes('id="bloco-usuarios"'), 'o admin vê a tela de Usuários');
 });
 
@@ -137,10 +139,10 @@ test('sistema fora da lista: 403 na API, nos arquivos, no backup e nos avisos ao
   const pdf = await pedir('POST', '/rh/api/arquivos', undefined, c, { 'Content-Type': 'application/pdf' });
   assert.strictEqual(pdf.status, 403);
   for (const [s, rota] of [['estoque', 'saldos'], ['financeiro', 'contas'], ['rh', 'jornada'], ['operacao', 'acessos-clientes']]) assert.strictEqual((await pedir('GET', `/${s}/api/${rota}`, undefined, c)).status, 403, rota);
-  const inicial = await (await pedir('GET', '/', undefined, c)).text();
-  assert.ok(inicial.includes('href="/frota/"'));
-  for (const s of ['operacao', 'rh', 'financeiro', 'estoque', 'relatorios']) assert.ok(!inicial.includes(`href="/${s}/"`), 'sem o cartão ' + s);
-  assert.ok(inicial.includes('Cargas'), 'os cartões "Em desenvolvimento" continuam');
+  // só tem o DECONTO: a inicial manda direto para ele (a inicial de quem tem mais de um setor está no fim)
+  const inicial = await pedir('GET', '/', undefined, c);
+  assert.strictEqual(inicial.status, 302);
+  assert.strictEqual(inicial.headers.get('location'), '/frota/');
   const arqOp = path.join(DADOS, 'operacao.json');
   assert.ok(!fs.existsSync(arqOp) || !fs.readFileSync(arqOp, 'utf8').includes('Não pode'), 'nada foi gravado no Controle');
 });
@@ -151,9 +153,8 @@ test('quem ainda tem o Painel do dono (que saiu) na lista: entra e abre o resto;
   assert.deepStrictEqual((await (await pedir('GET', '/api/eu', undefined, c)).json()).sistemas, ['frota']);
   assert.strictEqual((await pedir('GET', '/frota/', undefined, c)).status, 200);
   assert.strictEqual((await pedir('GET', '/frota/api/dados', undefined, c)).status, 200);
-  const inicial = await (await pedir('GET', '/', undefined, c)).text();
-  // só o cartão do DECONTO e os "Em desenvolvimento": nenhum cartão vazio no lugar do dono
-  assert.strictEqual((inicial.match(/class="cartao[ "]/g) || []).length, 1 + SISTEMAS.filter(s => !s.pronto).length);
+  // o dono não conta como setor: só com o DECONTO, a inicial manda direto para ele
+  assert.strictEqual((await pedir('GET', '/', undefined, c)).headers.get('location'), '/frota/');
   for (const cookie of [c, ck.admin]) {
     const tela = await (await pedir('GET', '/', undefined, cookie)).text();
     assert.ok(!tela.includes('/dono/') && !tela.includes('Painel do dono'), 'sem o cartão do dono');
@@ -167,6 +168,10 @@ test('quem ainda tem o Painel do dono (que saiu) na lista: entra e abre o resto;
   const r = await mudar('velho', { sistemas: ['frota', 'rh', 'dono'] });
   assert.strictEqual(r.status, 200);
   assert.deepStrictEqual((await r.json()).usuarios.find(x => x.usuario === 'velho').sistemas, ['frota', 'rh']);
+  // com dois setores tem a inicial: só os dois cartões, nenhum cartão vazio no lugar do dono
+  const inicial = await (await pedir('GET', '/', undefined, c)).text();
+  assert.strictEqual((inicial.match(/class="cartao[ "]/g) || []).length, 2);
+  assert.ok(!inicial.includes('dono'));
 });
 
 test('o admin cria o usuário: o servidor gera a senha e mostra uma vez; por padrão todos os sistemas que não são só do admin', async () => {
@@ -185,7 +190,9 @@ test('o admin cria o usuário: o servidor gera a senha e mostra uma vez; por pad
   const s = (await criar('lia', { sistemas: ['operacao', 'relatorios', 'nada', 'operacao'] })).usuarios.find(x => x.usuario === 'lia');
   assert.deepStrictEqual(s.sistemas, ['operacao']);
   // usuário que não dá, repetido, sem nome
-  for (const [corpo, status] of [[{ usuario: 'x', nome: 'Um' }, 400], [{ usuario: '__proto__', nome: 'Um' }, 400], [{ usuario: 'com espaço', nome: 'Um' }, 400], [{ usuario: 'PEDRO.TESTE', nome: 'Outro' }, 409], [{ usuario: 'admin', nome: 'Outro' }, 409], [{ usuario: 'sem.nome', nome: '  ' }, 400], [{ usuario: 'lista', nome: 'Um', sistemas: 'frota' }, 400]]) {
+  for (const [corpo, status] of [[{ usuario: 'x', nome: 'Um' }, 400], [{ usuario: '__proto__', nome: 'Um' }, 400], [{ usuario: 'com espaço', nome: 'Um' }, 400], [{ usuario: 'PEDRO.TESTE', nome: 'Outro' }, 409], [{ usuario: 'admin', nome: 'Outro' }, 409], [{ usuario: 'sem.nome', nome: '  ' }, 400], [{ usuario: 'lista', nome: 'Um', sistemas: 'frota' }, 400],
+    // sem setor nenhum não cria (o formulário começa sem nenhum marcado); o admin abre todos, não precisa
+    [{ usuario: 'sem.setor', nome: 'Um', sistemas: [] }, 400], [{ usuario: 'sem.setor', nome: 'Um', sistemas: ['nada'] }, 400]]) {
     const r = await pedir('POST', '/api/usuarios', corpo, ck.admin);
     assert.strictEqual(r.status, status, JSON.stringify(corpo));
     assert.ok((await r.json()).erro);
@@ -294,4 +301,101 @@ test('o último admin não deixa de ser admin nem é desligado', async () => {
   assert.strictEqual((await mudar('admin', { admin: true }, cDani)).status, 200, 'volta a ser admin');
   a = await doUsuario('admin');
   assert.strictEqual(a.admin, true);
+});
+
+/* ---------- O painel é do admin; os outros vão direto para o setor ----------
+   Os setores saem de sistemas.js: os que têm cartão e caixa de permissão (prontos, não só do admin, não ocultos). */
+const SETORES = SISTEMAS.filter(s => s.pronto && !s.soAdmin && !s.oculto);
+const OCULTOS = SISTEMAS.filter(s => s.pronto && !s.soAdmin && s.oculto);
+const cartoesDe = html => (html.match(/<a class="cartao" href="\/[^"]+\/"/g) || []).map(c => c.split('"')[3].replace(/\//g, ''));
+const inicialDe = cookie => pedir('GET', '/', undefined, cookie);
+
+test('um setor só: a inicial manda direto para o setor, e lá a volta ao painel dá lugar a "Minha senha"', async () => {
+  const [setor, outro] = SETORES;
+  const d = await criar('um.setor', { sistemas: [setor.id] });
+  const c = await logar('um.setor', d.senha);
+  const r = await inicialDe(c);
+  assert.strictEqual(r.status, 302);
+  assert.strictEqual(r.headers.get('location'), `/${setor.id}/`);
+  // o setor que não é dele volta à inicial, que manda para o dele
+  assert.strictEqual((await pedir('GET', `/${outro.id}/`, undefined, c)).headers.get('location'), '/');
+  const pagina = await (await pedir('GET', `/${setor.id}/`, undefined, c)).text();
+  assert.ok(!pagina.includes('href="/"') && !pagina.includes('Painel Deconto'), 'sem a volta ao painel, que só mandaria de volta para cá');
+  assert.match(pagina, /<a href="\/senha">Minha senha<\/a>/);
+  assert.ok(pagina.includes(`pagina ${setor.pagina}`), 'o resto da página fica igual');
+  // quem tem a tela inicial continua com a volta ao painel
+  for (const cookie of [ck.admin, ck.joao]) {
+    const p = await (await pedir('GET', `/${setor.id}/`, undefined, cookie)).text();
+    assert.ok(p.includes('<a href="/" title="Voltar ao Painel Deconto">← Painel') && !p.includes('/senha'));
+  }
+  // um oculto a mais na lista não conta (não tem cartão): continua indo direto; a página dele, pelo endereço, também sem a volta
+  if (OCULTOS.length) {
+    assert.strictEqual((await mudar('um.setor', { sistemas: [setor.id, OCULTOS[0].id] })).status, 200);
+    assert.strictEqual((await inicialDe(c)).headers.get('location'), `/${setor.id}/`);
+    assert.match(await (await pedir('GET', `/${OCULTOS[0].id}/`, undefined, c)).text(), /<a href="\/senha">Minha senha<\/a>/);
+  }
+  // com dois setores passa a ter a tela inicial e a volta ao painel
+  assert.strictEqual((await mudar('um.setor', { sistemas: [setor.id, outro.id] })).status, 200);
+  assert.strictEqual((await inicialDe(c)).status, 200);
+  assert.ok((await (await pedir('GET', `/${setor.id}/`, undefined, c)).text()).includes('<a href="/" title="Voltar ao Painel Deconto">'));
+});
+
+test('/senha: só o bloco "Trocar a minha senha" (o mesmo da inicial), para quem não tem a tela inicial', async () => {
+  const d = await criar('so.senha', { sistemas: [SETORES[0].id] });
+  const c = await logar('so.senha', d.senha);
+  const r = await pedir('GET', '/senha', undefined, c);
+  assert.strictEqual(r.status, 200);
+  const tela = await r.text();
+  const bloco = h => h.slice(h.indexOf('<form class="bloco" id="f-senha"'), h.indexOf('</form>', h.indexOf('id="f-senha"')));
+  assert.ok(bloco(tela).includes('Trocar a minha senha'));
+  assert.strictEqual(bloco(tela), bloco(await (await inicialDe(ck.admin)).text()), 'o mesmo bloco da inicial do admin');
+  assert.ok(tela.includes("fetch('/api/minha-senha'") && tela.includes('id="sair"'), 'com o script da troca e o Sair');
+  assert.ok(!tela.includes('class="cartao') && !tela.includes('id="bloco-usuarios"') && !tela.includes('backup'), 'sem cartões, usuários nem backup');
+  assert.match(tela, /<a href="\/"[^>]*>← Voltar<\/a>/, 'com a volta (que para ele dá no setor)');
+  assert.ok(tela.includes('Pessoa so.senha'), 'o nome de quem entrou');
+  // a troca vale: a senha velha deixa de entrar
+  assert.strictEqual((await pedir('POST', '/api/minha-senha', { atual: d.senha, nova: 'novaSenha77' }, c)).status, 200);
+  assert.strictEqual((await entrar('so.senha', d.senha)).status, 401);
+  await logar('so.senha', 'novaSenha77');
+  assert.strictEqual((await pedir('GET', '/api/eu', undefined, c)).status, 200, 'a entrada de quem trocou continua');
+  // sem entrar vai para o login; o admin também abre
+  const fora = await pedir('GET', '/senha');
+  assert.deepStrictEqual([fora.status, fora.headers.get('location')], [302, '/entrar']);
+  assert.strictEqual((await pedir('GET', '/senha', undefined, ck.admin)).status, 200);
+});
+
+test('a tela inicial de cada um: o admin com tudo; dois setores só com os dois cartões; nenhum setor com o recado', async () => {
+  const doAdmin = await (await inicialDe(ck.admin)).text();
+  assert.deepStrictEqual(cartoesDe(doAdmin), SISTEMAS.filter(s => s.pronto && !s.oculto).map(s => s.id), 'o admin com todos os que abrem');
+  assert.strictEqual((doAdmin.match(/class="cartao breve"/g) || []).length, SISTEMAS.filter(s => !s.pronto && !s.oculto).length, 'e os "Em desenvolvimento"');
+  for (const marca of ['id="baixar-backup-geral"', 'id="bloco-usuarios"', 'id="f-senha"']) assert.ok(doAdmin.includes(marca), 'admin: ' + marca);
+  // usuário novo: uma caixa por setor, nenhuma marcada (ninguém ganha todos os setores sem querer)
+  const caixas = doAdmin.match(/<input type="checkbox" data-usu-sis="[a-z]+"[^>]*>/g) || [];
+  assert.deepStrictEqual(caixas.map(x => x.split('"')[3]), SETORES.map(s => s.id));
+  assert.ok(!caixas.some(x => x.includes('checked')), 'nenhuma caixa marcada: ' + caixas.join(' '));
+
+  const dois = [SETORES[0].id, SETORES[1].id];
+  const d = await criar('dois.setores', { sistemas: dois });
+  const c = await logar('dois.setores', d.senha);
+  let r = await inicialDe(c);
+  assert.strictEqual(r.status, 200);
+  let tela = await r.text();
+  assert.deepStrictEqual(cartoesDe(tela), dois);
+  assert.strictEqual((tela.match(/class="cartao[ "]/g) || []).length, 2, 'só os dois cartões');
+  for (const s of SISTEMAS.filter(x => !x.pronto)) assert.ok(!tela.includes(s.nome), 'sem o cartão ' + s.nome);
+  assert.ok(!tela.includes('Em desenvolvimento') && !tela.includes('backup') && !tela.includes('id="bloco-usuarios"'), 'sem "Em desenvolvimento", backup e Usuários');
+  assert.ok(tela.includes('id="f-senha"'), 'com a troca da própria senha');
+  // nenhum setor: a inicial com o recado
+  assert.strictEqual((await mudar('dois.setores', { sistemas: [] })).status, 200);
+  r = await inicialDe(c);
+  assert.strictEqual(r.status, 200);
+  tela = await r.text();
+  assert.ok(!tela.includes('class="cartao'), 'sem cartão nenhum');
+  assert.match(tela, /Peça o acesso ao administrador/);
+  assert.ok(!tela.includes('Escolha o sistema'), 'sem "Escolha o sistema"');
+  assert.ok(tela.includes('id="f-senha"'));
+  // admin sem setor marcado cria: abre todos (desligado em seguida, para o admin do teste continuar o único)
+  const chefe = (await criar('chefe.teste', { sistemas: [], admin: true })).usuarios.find(x => x.usuario === 'chefe.teste');
+  assert.deepStrictEqual([chefe.admin, chefe.sistemas], [true, []]);
+  assert.strictEqual((await mudar('chefe.teste', { ativo: false })).status, 200);
 });

@@ -48,11 +48,15 @@ function teste(nome, fn) {
     try { await fn(t); } finally { for (const c of abertos.splice(0)) await c.close().catch(() => {}); }
   });
 }
-async function logado(usuario, senha) {
+async function contexto() {
   const ctx = await navegador.newContext({ viewport: { width: 1280, height: 900 } });
   abertos.push(ctx);
   await ctx.route(u => /^https?:$/.test(u.protocol) && u.host !== `127.0.0.1:${PORTA}`, r => r.abort());
   ctx.on('page', p => p.on('pageerror', e => errosDePagina.push(`[${testeAtual}] ${p.url()}: ${e.message}`)));
+  return ctx;
+}
+async function logado(usuario, senha) {
+  const ctx = await contexto();
   assert.strictEqual((await ctx.request.post(BASE + '/api/entrar', { data: { usuario, senha } })).status(), 200, 'login pela API: ' + usuario);
   return ctx;
 }
@@ -62,7 +66,8 @@ async function pedir(ctx, metodo, rota, corpo) {
   return r.json();
 }
 function dia(n) { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-const SISTEMAS = ['frota', 'rh', 'financeiro', 'estoque']; // sem o Controle de Operação (oculto)
+// os setores com caixa de permissão, de sistemas.js: prontos, não só do admin e não ocultos (o Controle de Operação fica de fora)
+const SETORES = require('../servidor/sistemas').filter(s => s.pronto && !s.soAdmin && !s.oculto);
 const marcados = async (p, sel) => p.$$eval(sel + ' [data-usu-sis]', l => l.filter(c => c.checked).map(c => c.dataset.usuSis));
 
 teste('o admin cria o usuário na tela Usuários: a senha aparece uma vez; sistemas, desligar, religar e senha nova', async () => {
@@ -79,16 +84,21 @@ teste('o admin cria o usuário na tela Usuários: a senha aparece uma vez; siste
   await p.fill('#usu-usuario', 'x');
   await p.click('#f-usu button[type="submit"]');
   await p.locator('#usu-msg.erro', { hasText: 'usuário' }).waitFor();
-  // por padrão todos os sistemas (que não são só do admin) vêm marcados; o Controle não tem caixa (oculto); tira o Estoque
-  assert.deepStrictEqual(await marcados(p, '#f-usu'), SISTEMAS);
+  // uma caixa por setor (o Controle, oculto, não tem) e nenhuma marcada: ninguém ganha todos os setores sem querer
+  assert.deepStrictEqual(await p.$$eval('#f-usu [data-usu-sis]', l => l.map(c => c.dataset.usuSis)), SETORES.map(x => x.id));
+  assert.deepStrictEqual(await marcados(p, '#f-usu'), []);
+  // sem marcar nenhum setor não cria: a mensagem do servidor aparece
   await p.fill('#usu-usuario', 'pessoa.teste');
-  await p.uncheck('#f-usu [data-usu-sis="estoque"]');
+  await p.click('#f-usu button[type="submit"]');
+  await p.locator('#usu-msg.erro', { hasText: 'Marque' }).waitFor();
+  assert.ok(!(await pedir(ctx, 'GET', '/api/usuarios')).some(x => x.usuario === 'pessoa.teste'), 'não criou');
+  for (const id of ['frota', 'rh', 'financeiro']) await p.check(`#f-usu [data-usu-sis="${id}"]`);
   await p.click('#f-usu button[type="submit"]');
   await p.locator('#usu-senha', { hasText: 'pessoa.teste' }).waitFor();
   senhaPessoa = (await p.locator('#usu-senha strong').textContent()).trim();
   assert.match(senhaPessoa, /^[a-hjkmnp-z2-9]{8}$/);
   assert.strictEqual(await p.inputValue('#usu-usuario'), '', 'o formulário limpa');
-  assert.deepStrictEqual(await marcados(p, '#f-usu'), SISTEMAS, 'e volta com todos marcados');
+  assert.deepStrictEqual(await marcados(p, '#f-usu'), [], 'e volta sem nenhum marcado');
   const item = p.locator('#usu-lista [data-usuario="pessoa.teste"]');
   assert.deepStrictEqual(await marcados(p, '#usu-lista [data-usuario="pessoa.teste"]'), ['frota', 'rh', 'financeiro']);
   // tirar o RH na lista grava na hora
@@ -149,6 +159,9 @@ teste('sem o Controle nem o Estoque: o DECONTO abre sem erro de página, e o Con
   const cartoes = await p.$$eval('a.cartao h2', l => l.map(h => h.textContent.trim()));
   assert.deepStrictEqual(cartoes, require('../servidor/sistemas').filter(s => ['frota', 'financeiro'].includes(s.id)).map(s => s.nome));
   assert.strictEqual(await p.locator('#bloco-usuarios').count(), 0, 'sem a tela de Usuários');
+  assert.strictEqual(await p.locator('.cartao.breve').count(), 0, 'sem os cartões "Em desenvolvimento"');
+  assert.strictEqual(await p.locator('#baixar-backup-geral').count(), 0, 'sem o backup geral');
+  assert.strictEqual(await p.locator('#f-senha').count(), 1, 'com a troca da própria senha');
 
   await p.goto(BASE + '/frota/');
   await p.waitForFunction(() => { const e = document.querySelector('#estado'); return !!e && e.textContent.trim() === 'Salvo no servidor'; }, null, { timeout: 15000 });
@@ -170,4 +183,57 @@ teste('sem o Controle nem o Estoque: o DECONTO abre sem erro de página, e o Con
   // o Controle pela barra de endereço: volta à página inicial
   await p.goto(BASE + '/operacao/');
   assert.strictEqual(p.url(), BASE + '/');
+});
+
+teste('um setor só: entra e cai direto no setor, sem a volta ao painel; troca a própria senha em "Minha senha"', async () => {
+  const [setor, outro] = SETORES;
+  assert.ok(fs.existsSync(path.join(PUBLICO, setor.pagina)), 'a página do primeiro setor está na pasta do teste');
+  const adm = await logado('admin', SENHA);
+  const nova = await pedir(adm, 'POST', '/api/usuarios', { usuario: 'um.setor', nome: 'Pessoa De Um Setor', sistemas: [setor.id] });
+  const noSetor = `${BASE}/${setor.id}/`;
+  // entra pela tela de login, como a pessoa
+  const ctx = await contexto();
+  const p = await ctx.newPage();
+  await p.goto(BASE + '/');
+  await p.waitForURL(BASE + '/entrar');
+  await p.fill('#usuario', 'um.setor');
+  await p.fill('#senha', nova.senha);
+  await p.click('#ir');
+  await p.waitForURL(noSetor);
+  await p.locator('#quem-nome', { hasText: 'Pessoa De Um Setor' }).waitFor();
+  assert.strictEqual(await p.locator('#quem a[href="/"]').count(), 0, 'sem a volta ao painel');
+  assert.ok(!(await p.locator('#quem').textContent()).includes('Painel'), 'nem o nome do painel na barra');
+  const link = p.locator('#quem a[href="/senha"]');
+  assert.strictEqual((await link.textContent()).trim(), 'Minha senha');
+  assert.ok(await link.isVisible());
+  // celular: a barra continua cabendo
+  await p.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'sem rolagem para o lado em 390px');
+  assert.ok(await link.isVisible(), '"Minha senha" aparece no celular');
+  await p.setViewportSize({ width: 1280, height: 900 });
+  // a inicial e o setor dos outros, pelo endereço: de volta ao setor dele
+  for (const rota of ['/', `/${outro.id}/`]) {
+    await p.goto(BASE + rota);
+    assert.strictEqual(p.url(), noSetor, rota + ' leva ao setor dele');
+  }
+  // "Minha senha": só o bloco da senha
+  await p.locator('#quem-nome', { hasText: 'Pessoa De Um Setor' }).waitFor();
+  await p.click('#quem a[href="/senha"]');
+  await p.waitForURL(BASE + '/senha');
+  assert.strictEqual(await p.locator('.cartao').count(), 0, 'sem cartões');
+  assert.strictEqual(await p.locator('#bloco-usuarios').count(), 0, 'sem a tela de Usuários');
+  assert.match(await p.locator('.quem').textContent(), /Pessoa De Um Setor/);
+  await p.fill('#atual', nova.senha);
+  await p.fill('#nova', 'novaSenha88');
+  await p.click('#f-senha button[type="submit"]');
+  await p.locator('#msg-senha.ok', { hasText: 'Senha trocada.' }).waitFor();
+  assert.strictEqual((await adm.request.post(BASE + '/api/entrar', { data: { usuario: 'um.setor', senha: nova.senha } })).status(), 401, 'a senha velha não entra mais');
+  await logado('um.setor', 'novaSenha88');
+  // a volta dá no setor
+  await p.click('main a[href="/"]');
+  await p.waitForURL(noSetor);
+  // "Sair" continua lá
+  await p.locator('#quem-nome', { hasText: 'Pessoa De Um Setor' }).waitFor();
+  await p.click('#quem [data-acao="sair"]');
+  await p.waitForURL(BASE + '/entrar');
 });
