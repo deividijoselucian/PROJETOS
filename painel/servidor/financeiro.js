@@ -24,6 +24,11 @@ const PRAZO_RECEBER_DIAS = 30;
 function maisDias(data, n) { const d = new Date(data + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 
 const SEM_EMPRESA = 'Sem empresa';
+/* Empresas do Financeiro (coleção empresas): cada lançamento guarda o id da sua (empresaId), então mudar o nome no
+   cadastro muda em tudo. O nome escrito à mão (o do caminhão no DECONTO, o das contas antigas) cai na empresa do
+   cadastro sem diferença de maiúscula, acento ou espaço; o que não bate com nenhuma fica com o próprio nome. */
+const EMPRESAS_INICIAIS = [['emp-deconto', 'Deconto Auto Socorro Transportes'], ['emp-gp', 'Prestadora GP'], ['emp-md', 'MD Terraplanagem']];
+const chaveEmpresa = s => texto(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toLowerCase();
 const CATEGORIA_DO_ESTOQUE = { 'Combustível': 'Combustível', EPI: 'Outros', Outros: 'Outros' }; // o resto é peça
 const LINK = { 'operacao:km': '/operacao/#operacao', 'operacao:manutencoes': '/operacao/#manutencao', 'frota:manutencoes': '/frota/#manutencao', 'frota:abastecimentos': '/frota/#abastecer', 'rh:multas': '/rh/#multas', 'frota:sinistros': '/frota/#sinistros', 'estoque:movimentos': '/estoque/' };
 LINK['financeiro:despesas'] = '/financeiro/#despesas';
@@ -67,7 +72,13 @@ function calcularFinanceiro(dados, hoje) {
   const camOper = new Map(lista(op.caminhoes).map(c => [c.id, c]));
   // Controle: o mesmo id do DECONTO (os caminhões vieram de lá); senão, pela placa
   const doControle = id => camPorId.get(id) || camPorPlaca.get((camOper.get(id) || {}).placa) || camOper.get(id);
-  const empresaDe = v => texto(v && v.empresa) || SEM_EMPRESA;
+  const cad = lista(fin.empresas).filter(e => temId(e) && texto(e.nome)).sort((a, b) => texto(a.nome).localeCompare(texto(b.nome), 'pt-BR'));
+  const cadPorId = new Map(cad.map(e => [e.id, texto(e.nome)])), cadPorChave = new Map();
+  // o nome de antes de uma empresa renomeada continua valendo (o caminhão ainda está com ele); o nome de hoje de outra ganha dele
+  for (const e of cad) for (const n of Array.isArray(e.nomesAntigos) ? e.nomesAntigos : []) cadPorChave.set(chaveEmpresa(n), texto(e.nome));
+  for (const e of cad) cadPorChave.set(chaveEmpresa(e.nome), texto(e.nome));
+  // de um veículo, uma conta, uma recorrente ou uma máquina: a do cadastro pelo id; senão o nome escrito; senão "Sem empresa"
+  const empresaDe = v => { const t = texto(v && v.empresa); return cadPorId.get(v && v.empresaId) || cadPorChave.get(chaveEmpresa(t)) || t || SEM_EMPRESA; };
   const placa = v => texto(v && v.placa);
   const obras = new Map(lista(op.obras).map(o => [o.id, o]));
   const mats = new Map(lista(est.materiais).map(m => [m.id, m]));
@@ -80,17 +91,20 @@ function calcularFinanceiro(dados, hoje) {
     const valor = positivo(c.valor);
     if (!['pagar', 'receber'].includes(c.tipo) || valor == null || !dataOk(c.vencimento)) continue;
     contas.push(fechar(Object.assign({}, c, {
-      descricao: texto(c.descricao), empresa: texto(c.empresa) || SEM_EMPRESA, categoria: texto(c.categoria), pessoa: texto(c.pessoa),
+      descricao: texto(c.descricao), empresa: empresaDe(c), categoria: texto(c.categoria), pessoa: texto(c.pessoa),
       valor: r2(valor), forma: texto(c.forma), obs: texto(c.obs), origem: null, aPrazo: false,
     }), hoje));
   }
 
   const auto = (sistema, col, reg, c) => {
-    const chave = `${sistema}:${col}:${reg.id}`, sobre = c.tipo === 'pagar' ? aPrazo.get(chave) : null;
+    const chave = `${sistema}:${col}:${reg.id}`, sobre = c.tipo === 'pagar' ? aPrazo.get(chave) : null, escolha = aPrazo.get('empresa:' + chave);
     Object.assign(c, { id: 'auto:' + chave, origem: { sistema, col, id: reg.id, link: LINK[sistema + ':' + col] }, valor: r2(c.valor), vencimento: c.vencimento || reg.data, forma: '', obs: '', aPrazo: false });
     if (sobre && dataOk(sobre.vencimento)) {
       Object.assign(c, { vencimento: sobre.vencimento, situacao: sobre.situacao === 'paga' ? 'paga' : 'aberta', pagoEm: sobre.pagoEm, valorPago: sobre.valorPago, forma: texto(sobre.forma), aPrazo: true });
     }
+    // a que veio sem empresa (compra do Estoque, despesa de viagem, veículo sem empresa): vale a escolhida na tela, num registro
+    // à parte (origem "empresa:<chave>"), para o "a prazo" e o pagamento não mexerem nela
+    if (c.empresa === SEM_EMPRESA && escolha && cadPorId.has(escolha.empresaId)) Object.assign(c, { empresa: cadPorId.get(escolha.empresaId), empresaId: escolha.empresaId });
     contas.push(fechar(c, hoje));
   };
   const valido = reg => temId(reg) && dataOk(reg.data);
@@ -190,7 +204,7 @@ function calcularFinanceiro(dados, hoje) {
       const sobre = aPrazo.get(prefixo + mes), paga = !!sobre && sobre.situacao === 'paga';
       const venc = mes + '-' + String(Math.min(dia, Number(fimDoMes(mes + '-01').slice(8)))).padStart(2, '0');
       auto('financeiro', 'recorrentes', { id: r.id + ':' + mes }, Object.assign({ tipo: r.tipo, valor: (paga && positivo(sobre.valorPago)) || valor, descricao: texto(r.descricao),
-        empresa: texto(r.empresa) || SEM_EMPRESA, categoria: texto(r.categoria), pessoa: texto(r.pessoa), vencimento: paga && dataOk(sobre.vencimento) ? sobre.vencimento : venc,
+        empresa: empresaDe(r), categoria: texto(r.categoria), pessoa: texto(r.pessoa), vencimento: paga && dataOk(sobre.vencimento) ? sobre.vencimento : venc,
         situacao: paga ? 'paga' : 'aberta', pagoEm: paga ? sobre.pagoEm : '', valorPago: paga ? sobre.valorPago : null }, n > 1 && parcela ? { parcela, parcelas: n } : {}));
     }
   }
@@ -206,8 +220,10 @@ function calcularFinanceiro(dados, hoje) {
       situacao: dataOk(d.recebidoEm) ? 'paga' : 'aberta', pagoEm: d.recebidoEm, valorPago: valor });
   }
 
-  const nomes = new Set([...contas.map(c => c.empresa), ...[...cams, ...semis].map(v => texto(v.empresa)).filter(Boolean)]);
-  const empresas = [...nomes].filter(n => n !== SEM_EMPRESA).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  // para os filtros: as do cadastro primeiro (a desativada só enquanto tiver alguma coisa), depois os nomes de fora dele e, por fim, "Sem empresa"
+  const nomes = new Set([...contas.map(c => c.empresa), ...lista(fin.maquinas).map(empresaDe), ...[...cams, ...semis].map(empresaDe).filter(n => n !== SEM_EMPRESA)]);
+  const doCadastro = cad.filter(e => e.ativa !== false || nomes.has(texto(e.nome))).map(e => texto(e.nome));
+  const empresas = doCadastro.concat([...nomes].filter(n => n !== SEM_EMPRESA && !cadPorChave.has(chaveEmpresa(n))).sort((a, b) => a.localeCompare(b, 'pt-BR')));
   if (nomes.has(SEM_EMPRESA)) empresas.push(SEM_EMPRESA);
   contas.sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.id.localeCompare(b.id));
   return { hoje, contas, empresas };
@@ -317,3 +333,4 @@ module.exports = { calcularFinanceiro, fluxoDoMes, avisoPainel, mexeNoFinanceiro
 module.exports.PRAZO_RECEBER_DIAS = PRAZO_RECEBER_DIAS; // o Portal do cliente mostra o mesmo vencimento (portal.js)
 module.exports.maisDias = maisDias;
 module.exports.diaRecebido = diaRecebido;
+module.exports.EMPRESAS_INICIAIS = EMPRESAS_INICIAIS;

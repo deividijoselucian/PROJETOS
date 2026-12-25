@@ -59,6 +59,7 @@ function criarBanco(pastaDados, sistema) {
   fs.mkdirSync(pastaCopias, { recursive: true, mode: 0o700 });
   const existia = fs.existsSync(arq);
   const dados = lerJSON(arq, {});
+  const novas = sistema.cols.filter(c => !(c in dados)); // coleções que ainda não estavam no arquivo
   sistema.cols.forEach(c => { if (!dados[c] || typeof dados[c] !== 'object' || Array.isArray(dados[c])) dados[c] = {}; });
   let timer = null;
   let esperando = []; // quem espera a próxima gravação para responder
@@ -125,6 +126,7 @@ function criarBanco(pastaDados, sistema) {
   }
   return {
     existia,
+    novas,
     todos() { const out = {}; sistema.cols.forEach(c => { out[c] = Object.values(dados[c]); }); (sistema.antigas || []).forEach(c => { out[c] = Object.values(dados[c] || {}); }); return out; },
     lista: col => Object.values(dados[col] || {}),
     pegar: (col, id) => (dados[col] && Object.prototype.hasOwnProperty.call(dados[col], id) ? dados[col][id] : null),

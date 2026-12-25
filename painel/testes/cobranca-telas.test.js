@@ -130,7 +130,7 @@ teste('aba Cobrança no fim: as vencidas a receber por cliente, com total, quant
   const p = await abrir(adm, '/financeiro/');
   await esperarServidor(p);
   const abas = await p.$$eval('nav.abas a', l => l.map(a => a.dataset.aba));
-  assert.deepStrictEqual(abas.slice(-2), ['cobranca', 'maquinas'], 'Cobrança vem antes de Máquinas, a última aba: ' + abas.join(', '));
+  assert.deepStrictEqual(abas.slice(-3), ['cobranca', 'maquinas', 'empresas'], 'Cobrança vem antes de Máquinas e do cadastro das empresas, a última aba: ' + abas.join(', '));
   assert.ok(!(await p.isVisible('#aba-cobranca')), 'começa nas contas');
   await p.click('nav.abas a[data-aba="cobranca"]');
   await p.waitForSelector('#aba-cobranca', { state: 'visible' });

@@ -45,7 +45,8 @@ module.exports = [
     // despesas: as despesas de viagem mandadas pelo app do ponto; só o servidor grava (aprovar e recusar pela rota própria)
     // contatos e cobrancas: a aba Cobrança (o contato de cobrança de cada cliente e o registro de cada cobrança)
     // maquinas e servicos: a aba Máquinas (retroescavadeira e caçambas alugadas por hora; cada serviço com horas, pagamento e atraso)
-    cols: ['contas', 'despesas', 'recorrentes', 'contatos', 'cobrancas', 'maquinas', 'servicos'], soServidor: ['despesas'],
+    // empresas: a aba Empresas (o cadastro; cada conta, recorrente e máquina guarda o id da sua)
+    cols: ['contas', 'despesas', 'recorrentes', 'contatos', 'cobrancas', 'maquinas', 'servicos', 'empresas'], soServidor: ['despesas'],
   },
   { id: 'cargas', numero: 5, nome: 'Cargas', pronto: false, descricao: 'Em desenvolvimento.', cor: '#BA2E29', cols: [] },
   { id: 'monitoramento', numero: 6, nome: 'Monitoramento de Frota', pronto: false, descricao: 'Em desenvolvimento.', cor: '#0E7490', cols: [] },
