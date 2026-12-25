@@ -94,7 +94,7 @@ const salvar = p => p.click('#f-jornada button[type="submit"]');
 teste('dados de antes da aba abrem; o que falta é avisado; as horas e o valor saem do horímetro', async () => {
   const ctx = await logado(), p = await abrir(ctx, '/frota/');
   const abas = await p.$$eval('.aba', as => as.map(a => a.dataset.aba));
-  assert.strictEqual(abas[abas.indexOf('fretes') + 1], 'jornada');
+  assert.ok(abas.indexOf('jornada') > abas.indexOf('fretes'), 'a jornada vem depois dos fretes: ' + abas);
   assert.strictEqual((await p.textContent('.aba[data-aba="jornada"]')).trim(), 'CONTROLE JORNADA MUNCK');
   await p.click('.aba[data-aba="jornada"]');
   assert.strictEqual(new URL(p.url()).hash, '#jornada');

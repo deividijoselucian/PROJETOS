@@ -82,6 +82,7 @@ p { margin: 0; }
 @media (max-width: 520px) { .cat-global > span { display: none; } }
 .abas { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .abas::-webkit-scrollbar { display: none; }
+@media (min-width: 1024px) { .abas { flex-wrap: wrap; } } /* no computador as abas que não cabem descem para outra linha; no celular a barra rola de lado */
 .aba {
   flex: none; position: relative; color: var(--asfalto-muted); text-decoration: none; font-weight: 600; font-size: 0.98rem;
   padding: 12px 12px 14px; min-height: 44px; display: inline-flex; align-items: center; gap: 6px;
@@ -123,17 +124,19 @@ p { margin: 0; }
 .periodos { display: flex; flex-wrap: wrap; gap: 4px; background: var(--sunk); border-radius: 10px; padding: 4px; }
 .seg { font: 600 0.92rem var(--body); color: var(--ink); background: transparent; border: 0; border-radius: 7px; padding: 8px 12px; min-height: 40px; cursor: pointer; }
 .seg:hover { background: var(--surface); }
-.seg[aria-pressed="true"], .seg:has(input:checked) { background: var(--surface); color: var(--accent); box-shadow: var(--sombra); outline: 1px solid var(--line); }
+.seg[aria-pressed="true"], .seg:has(input:checked), .seg[aria-current="page"] { background: var(--surface); color: var(--accent); box-shadow: var(--sombra); outline: 1px solid var(--line); }
 /* escolha de um entre poucos (o tipo do freelance): rádios com cara de botão */
 .escolha .seg { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; position: relative; }
 .escolha .seg input { position: absolute; opacity: 0; }
 .escolha .seg:has(input:focus-visible) { outline: 2px solid var(--accent); }
+#gui-subabas { align-self: flex-start; }
+#gui-subabas a { text-decoration: none; display: inline-flex; align-items: center; }
 .datas { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: 0.92rem; }
 .datas label { display: inline-flex; gap: 6px; align-items: center; }
 
 /* Números do período */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-@media (max-width: 520px) { #fre-kpis, #jor-kpis, #frl-kpis { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { #fre-kpis, #jor-kpis, #frl-kpis, #gui-kpis { grid-template-columns: 1fr 1fr; } }
 .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; container-type: inline-size; }
 .kpi-rot { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
 .kpi-val { font-family: var(--display); font-weight: 700; font-size: 2rem; font-size: min(2rem, 15cqi); line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -424,6 +427,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     <a class="aba" role="tab" href="#abastecer" data-aba="abastecer">Abastecer</a>
     <a class="aba" role="tab" href="#manutencao" data-aba="manutencao">Manutenção</a>
     <a class="aba" role="tab" href="#fretes" data-aba="fretes">FRETES BERTOLINI <span class="cont" id="cont-fretes" hidden></span></a>
+    <a class="aba" role="tab" href="#guincho" data-aba="guincho">GUINCHO</a>
     <a class="aba" role="tab" href="#jornada" data-aba="jornada">CONTROLE JORNADA MUNCK</a>
     <a class="aba" role="tab" href="#freelance" data-aba="freelance">FREELANCE</a>
     <a class="aba" role="tab" href="#documentos" data-aba="documentos">Documentos <span class="cont" id="cont-docs" hidden></span></a>
@@ -752,6 +756,113 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
       </div>
       <div class="tabela-box"><table class="tabela" id="t-fretes"></table></div>
     </section>
+  </section>
+
+  <!-- GUINCHO: os serviços de guincho (feitos pela Deconto ou passados a um terceiro), as seguradoras e os terceirizados.
+       A subaba fica no endereço: #guincho, #guincho/seguradoras, #guincho/terceirizados -->
+  <section class="vista" id="v-guincho" data-vista="guincho" hidden>
+    <nav class="periodos" id="gui-subabas" aria-label="Partes do guincho">
+      <a class="seg" href="#guincho" data-subaba="servicos">Serviços</a><a class="seg" href="#guincho/seguradoras" data-subaba="seguradoras">Seguradoras</a><a class="seg" href="#guincho/terceirizados" data-subaba="terceirizados">Terceirizados</a>
+    </nav>
+
+    <div class="vista" data-sub="servicos">
+      <div class="kpis" id="gui-kpis"></div>
+
+      <form class="ficha" id="f-guincho" novalidate data-col="guinchos">
+        <div class="ficha-cab">
+          <h1 class="h1" data-novo="Lançar serviço de guincho" data-editar="Corrigir serviço de guincho">Lançar serviço de guincho</h1>
+          <button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a correção</button>
+        </div>
+        <div class="campos">
+          <div class="campo"><label for="gui-data">Data</label><input type="date" id="gui-data" name="data"></div>
+          <div class="campo"><label for="gui-seg">Seguradora</label><select id="gui-seg" name="seguradoraId" data-lista="seguradoras"></select><span class="dica">Não está na lista? Cadastre em Seguradoras, no alto desta aba.</span></div>
+          <div class="campo" data-gui="particular" hidden><label for="gui-cliente">Cliente</label><input type="text" id="gui-cliente" name="cliente" autocomplete="off"></div>
+          <div class="campo"><label for="gui-sinistro">Nº do sinistro ou protocolo</label><input type="text" id="gui-sinistro" name="sinistro" autocomplete="off"><span class="dica">Pode ficar em branco.</span></div>
+          <div class="campo"><label for="gui-veiculo">Veículo guinchado</label><input type="text" id="gui-veiculo" name="veiculo" autocomplete="off" placeholder="Placa ou descrição"></div>
+          <div class="campo"><label for="gui-origem">Origem</label><input type="text" id="gui-origem" name="origem" autocomplete="off"></div>
+          <div class="campo"><label for="gui-destino">Destino</label><input type="text" id="gui-destino" name="destino" autocomplete="off"></div>
+          <div class="campo"><label for="gui-km">Km</label><input type="text" id="gui-km" name="km" data-tipo="dec" inputmode="decimal" autocomplete="off"><span class="dica">Pode ficar em branco.</span></div>
+          <div class="campo"><label for="gui-vkm">Valor do km (R$)</label><input type="text" id="gui-vkm" name="valorKm" data-tipo="dec" inputmode="decimal" autocomplete="off"><span class="dica">Pode ficar em branco.</span></div>
+          <div class="campo"><label for="gui-valor">Valor acordado (R$)</label><input type="text" id="gui-valor" name="valor" data-tipo="dec" inputmode="decimal" autocomplete="off"><span class="dica" id="gui-conta" aria-live="polite"></span></div>
+          <div class="campo largo" role="radiogroup" aria-labelledby="gui-quem-rot"><span class="rot" id="gui-quem-rot">Quem fez o serviço</span>
+            <div class="filtros" style="gap:8px 28px"><label class="check"><input type="radio" name="quem" value="deconto"><span>Deconto</span></label><label class="check"><input type="radio" name="quem" value="terceiro"><span>Terceirizado</span></label></div></div>
+          <div class="campo" data-gui="deconto"><label for="gui-cam">Caminhão</label><select id="gui-cam" name="caminhaoId" data-lista="caminhoes"></select></div>
+          <div class="campo" data-gui="deconto"><label for="gui-mot">Motorista</label><select id="gui-mot" name="motoristaId" data-lista="mot-opc"></select></div>
+          <div class="campo" data-gui="terceiro" hidden><label for="gui-ter">Empresa</label><select id="gui-ter" name="terceiroId" data-lista="terceirizados"></select><span class="dica">Não está na lista? Cadastre em Terceirizados.</span></div>
+          <div class="campo" data-gui="terceiro" hidden><label for="gui-motter">Motorista</label><input type="text" id="gui-motter" name="motoristaTerceiro" autocomplete="off"></div>
+          <div class="campo" data-gui="terceiro" hidden><label for="gui-vter">Valor do terceiro (R$)</label><input type="text" id="gui-vter" name="valorTerceiro" data-tipo="dec" inputmode="decimal" autocomplete="off"><span class="dica">O que a Deconto paga a eles.</span></div>
+          <div class="campo largo" data-gui="terceiro" role="radiogroup" aria-labelledby="gui-terpago-rot" hidden><span class="rot" id="gui-terpago-rot">Pagamento ao terceiro</span>
+            <div class="filtros" style="gap:8px 28px"><label class="check"><input type="radio" name="terceiroPago" value="true"><span>Já foi pago</span></label><label class="check"><input type="radio" name="terceiroPago" value="false"><span>Vai ter que pagar</span></label></div></div>
+          <div class="campo" data-gui="terceiro-pago" hidden><label for="gui-terpagoem">Pago ao terceiro em</label><input type="date" id="gui-terpagoem" name="terceiroPagoEm"></div>
+          <div class="campo largo"><label class="check" for="gui-pago"><input type="checkbox" id="gui-pago" name="pago"><span>Pago <span class="hint">(a seguradora ou o cliente já pagou o serviço)</span></span></label></div>
+          <div class="campo" data-gui="pago" hidden><label for="gui-pagoem">Pago em</label><input type="date" id="gui-pagoem" name="pagoEm"></div>
+          <div class="campo largo"><label class="check" for="gui-reemb"><input type="checkbox" id="gui-reemb" name="reembolso"><span>Reembolso</span></label></div>
+          <div class="campo" data-gui="reembolso" hidden><label for="gui-reembem">Reembolsado em</label><input type="date" id="gui-reembem" name="reembolsoEm"><span class="dica">Em branco enquanto não foi reembolsado.</span></div>
+          <div class="campo" data-gui="reembolso" hidden><label for="gui-vreemb">Valor do reembolso (R$)</label><input type="text" id="gui-vreemb" name="valorReembolso" data-tipo="dec" inputmode="decimal" autocomplete="off"><span class="dica">Em branco: o valor acordado.</span></div>
+          <div class="campo largo"><label for="gui-obs">Observação</label><input type="text" id="gui-obs" name="obs" autocomplete="off"></div>
+        </div>
+        <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar serviço" data-editar="Salvar a correção">Salvar serviço</button><p class="f-msg" role="status"></p></div>
+      </form>
+
+      <section class="bloco">
+        <div class="bloco-cab">
+          <div><h2 class="h2">Serviços lançados</h2></div>
+          <div class="filtros">
+            <label class="sr" for="fgui-seg">Seguradora</label><select id="fgui-seg" data-lista="filtro-seguradoras" data-vazio="Todas as seguradoras"></select>
+            <label class="sr" for="fgui-quem">Quem fez</label><select id="fgui-quem"><option value="">Deconto e terceiros</option><option value="deconto">Feitos pela Deconto</option><option value="terceiro">Terceirizados</option></select>
+            <label class="sr" for="fgui-sit">Situação</label><select id="fgui-sit"><option value="">Todas as situações</option><option value="receber">A receber</option><option value="pago">Pagos</option></select>
+            <label class="sr" for="fgui-mes">Mês</label><select id="fgui-mes" data-lista="meses"></select>
+            <button class="btn ghost small" type="button" data-csv="guinchos">Baixar planilha (.csv)</button>
+          </div>
+        </div>
+        <div class="tabela-box"><table class="tabela" id="t-guinchos"></table></div>
+      </section>
+    </div>
+
+    <div class="vista" data-sub="seguradoras" hidden>
+      <form class="ficha" id="f-seguradora" novalidate data-col="seguradoras">
+        <div class="ficha-cab">
+          <h1 class="h1" data-novo="Cadastrar seguradora" data-editar="Editar seguradora">Cadastrar seguradora</h1>
+          <button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a correção</button>
+        </div>
+        <div class="campos">
+          <div class="campo"><label for="seg-nome">Nome da seguradora</label><input type="text" id="seg-nome" name="nome" list="lista-seguradoras" autocomplete="off"></div>
+          <div class="campo"><label for="seg-cnpj">CNPJ</label><input type="text" id="seg-cnpj" name="cnpj" autocomplete="off" placeholder="00.000.000/0000-00"><span class="dica">Pode ficar em branco.</span></div>
+          <div class="campo"><label for="seg-tel">Telefone</label><input type="text" id="seg-tel" name="telefone" inputmode="tel" autocomplete="off"></div>
+          <div class="campo"><label for="seg-email">E-mail</label><input type="text" id="seg-email" name="email" inputmode="email" autocomplete="off"></div>
+          <div class="campo"><label for="seg-contato">Contato</label><input type="text" id="seg-contato" name="contato" autocomplete="off" placeholder="Com quem falar"></div>
+          <div class="campo largo"><label for="seg-obs">Observação</label><input type="text" id="seg-obs" name="obs" autocomplete="off"></div>
+        </div>
+        <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar seguradora" data-editar="Salvar alterações">Salvar seguradora</button><p class="f-msg" role="status"></p></div>
+      </form>
+      <section class="bloco">
+        <div class="bloco-cab"><div><h2 class="h2">Seguradoras</h2><p class="hint">Seguradora com serviço lançado não pode ser apagada.</p></div></div>
+        <div class="tabela-box"><table class="tabela" id="t-seguradoras"></table></div>
+      </section>
+    </div>
+
+    <div class="vista" data-sub="terceirizados" hidden>
+      <form class="ficha" id="f-terceirizado" novalidate data-col="terceirizados">
+        <div class="ficha-cab">
+          <h1 class="h1" data-novo="Cadastrar terceirizado" data-editar="Editar terceirizado">Cadastrar terceirizado</h1>
+          <button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a correção</button>
+        </div>
+        <p class="hint">As outras empresas de guincho, para quem a Deconto passa o serviço.</p>
+        <div class="campos">
+          <div class="campo"><label for="ter-nome">Nome da empresa</label><input type="text" id="ter-nome" name="nome" autocomplete="off"></div>
+          <div class="campo"><label for="ter-cnpj">CNPJ</label><input type="text" id="ter-cnpj" name="cnpj" autocomplete="off" placeholder="00.000.000/0000-00"><span class="dica">Pode ficar em branco.</span></div>
+          <div class="campo"><label for="ter-tel">Telefone</label><input type="text" id="ter-tel" name="telefone" inputmode="tel" autocomplete="off"></div>
+          <div class="campo"><label for="ter-contato">Contato</label><input type="text" id="ter-contato" name="contato" autocomplete="off" placeholder="Com quem falar"></div>
+          <div class="campo"><label for="ter-pix">Chave PIX</label><input type="text" id="ter-pix" name="pix" autocomplete="off"></div>
+          <div class="campo largo"><label for="ter-obs">Observação</label><input type="text" id="ter-obs" name="obs" autocomplete="off"></div>
+        </div>
+        <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar empresa" data-editar="Salvar alterações">Salvar empresa</button><p class="f-msg" role="status"></p></div>
+      </form>
+      <section class="bloco">
+        <div class="bloco-cab"><div><h2 class="h2">Terceirizados</h2><p class="hint">Empresa com serviço lançado não pode ser apagada.</p></div></div>
+        <div class="tabela-box"><table class="tabela" id="t-terceirizados"></table></div>
+      </section>
+    </div>
   </section>
 
   <!-- CONTROLE JORNADA MUNCK: as horas e o valor saem do horímetro -->
@@ -1218,7 +1329,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
    no próprio navegador (localStorage), com cópia em .json.
    ==================================================================== */
 
-const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'acessorios', 'sinistros', 'os', 'pneus', 'fretes', 'jornadas', 'freelas', 'freelancers'];
+const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'acessorios', 'sinistros', 'os', 'pneus', 'fretes', 'jornadas', 'freelas', 'freelancers', 'seguradoras', 'terceirizados', 'guinchos'];
 // só no Painel Deconto, gravadas só pelo servidor (o checklist do app do ponto): ficam fora das cópias e dos exemplos
 const COLS_SERVIDOR = ['checklists', 'pendencias'];
 const D = {};
@@ -1256,8 +1367,8 @@ const SIT_MOT = { ativo: 'Ativo', afastado: 'De férias ou afastado', desligado:
 const PILL_SIT = { rodando: 'ok', parado: '', oficina: 'warn', fora: '', ativo: 'ok', afastado: 'warn', desligado: '' };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const FORM_DA_COL = { abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', pneus: 'f-pneu', fretes: 'f-frete', jornadas: 'f-jornada', freelas: 'f-freela', freelancers: 'f-freelancer' };
-const VISTA_DO_FORM = { 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-pneu': 'pneus', 'f-frete': 'fretes', 'f-jornada': 'jornada', 'f-freela': 'freelance', 'f-freelancer': 'freelance' };
+const FORM_DA_COL = { abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', pneus: 'f-pneu', fretes: 'f-frete', jornadas: 'f-jornada', freelas: 'f-freela', freelancers: 'f-freelancer', guinchos: 'f-guincho', seguradoras: 'f-seguradora', terceirizados: 'f-terceirizado' };
+const VISTA_DO_FORM = { 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-pneu': 'pneus', 'f-frete': 'fretes', 'f-jornada': 'jornada', 'f-freela': 'freelance', 'f-freelancer': 'freelance', 'f-guincho': 'guincho', 'f-seguradora': 'guincho', 'f-terceirizado': 'guincho' };
 
 /* ---------- utilidades ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1948,6 +2059,7 @@ function render() {
   else if (UI.aba === 'abastecer') { renderListaAb(); calcAb(); }
   else if (UI.aba === 'manutencao') renderManut();
   else if (UI.aba === 'fretes') renderFretes();
+  else if (UI.aba === 'guincho') renderGuincho();
   else if (UI.aba === 'jornada') renderJornadas();
   else if (UI.aba === 'freelance') renderFreelance();
   else if (UI.aba === 'documentos') renderDocumentos();
@@ -2006,6 +2118,9 @@ function htmlLista(tipo, el) {
       + '<optgroup label="Caminhões">' + opcoes(todos('caminhoes').filter(c => naCat('caminhao', c)).sort(porPlaca).map(c => ['caminhao:' + c.id, rotuloCam(c)])) + '</optgroup>'
       + '<optgroup label="Semirreboques">' + opcoes(todos('semirreboques').filter(s => naCat('semirreboque', s)).sort(porPlaca).map(s => ['semirreboque:' + s.id, rotuloSemi(s)])) + '</optgroup>';
     case 'freelancers': return `<option value="">${esc(vazio)}</option>` + opcoes(todos(tipo).sort(porNome).map(e => [e.id, e.nome]));
+    case 'seguradoras': return '<option value="">Escolha a seguradora</option>' + opcoes(todos('seguradoras').sort(porNome).map(s => [s.id, s.nome])) + '<option value="particular">Particular (sem seguradora)</option>';
+    case 'filtro-seguradoras': return `<option value="">${esc(vazio)}</option>` + opcoes(todos('seguradoras').sort(porNome).map(s => [s.id, s.nome])) + '<option value="particular">Particular</option>';
+    case 'terceirizados': return '<option value="">Escolha a empresa</option>' + opcoes(todos('terceirizados').sort(porNome).map(t => [t.id, t.nome]));
     // as compras que esperam frete; a do frete em correção entra pelo garantirOpcao
     case 'compras-frete': return '<option value="">Sem compra</option>' + opcoes(comprasEsperando().map(c => [c.chave, rotuloCompra(c)]));
     case 'meses': {
@@ -2013,7 +2128,7 @@ function htmlLista(tipo, el) {
       const set = new Set();
       let m = h.slice(0, 7);
       for (let i = 0; i < 12; i++) { set.add(m); m = mesAnterior(m + '-01').slice(0, 7); }
-      for (const c of ['dias', 'abastecimentos', 'manutencoes', 'fretes', 'jornadas', 'freelas']) for (const x of D[c].values()) if (x.data) set.add(x.data.slice(0, 7));
+      for (const c of ['dias', 'abastecimentos', 'manutencoes', 'fretes', 'jornadas', 'freelas', 'guinchos']) for (const x of D[c].values()) if (x.data) set.add(x.data.slice(0, 7));
       const lista = Array.from(set).sort().reverse();
       return lista.map(v => `<option value="${v}">${esc(MESES[Number(v.slice(5)) - 1].replace(/^./, l => l.toUpperCase()) + ' de ' + v.slice(0, 4))}</option>`).join('') + '<option value="todos">Todos os meses</option>';
     }
@@ -2787,6 +2902,80 @@ function renderFretes() {
       <td>${pillsFrete(r)}${r.entregueEm ? `<div class="fraco">${esc([fmtData(r.entregueEm), r.recebedor].filter(Boolean).join(' · '))}</div>` : ''}${r.arquivo ? celArquivo(r, 'fretes') : ''}</td><td class="acoes">${acoesHTML('fretes', r.id)}</td></tr>${compra ? `<tr class="compra-do-frete"><td colspan="10"><div>${compra}</div></td></tr>` : ''}`; }),
     lista.length > 1 ? `<tr><td colspan="6">Total</td><td class="n">${fR(ped)}</td><td class="n">${fR(total)}</td><td colspan="2"></td></tr>` : null,
     'Nenhum frete com este filtro.');
+}
+
+/* ====================================================================
+   GUINCHO: o serviço é da Deconto (caminhão e motorista da frota) ou passado a um terceiro (a empresa, o motorista,
+   o que a Deconto paga a ela e se já pagou). O Financeiro lê os guinchos para as contas a receber e a pagar.
+   ==================================================================== */
+const SUBABAS_GUINCHO = ['servicos', 'seguradoras', 'terceirizados'];
+const subGuincho = () => { const s = location.hash.split('/')[1]; return SUBABAS_GUINCHO.includes(s) ? s : 'servicos'; };
+const normCnpj = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const fmtCnpj = s => normCnpj(s).replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
+/* CNPJ: 14 caracteres, e os dois últimos conferem os outros. Os 12 primeiros podem ter letra (o CNPJ novo, de julho de 2026) */
+function cnpjValido(s) {
+  if (!/^[A-Z\d]{12}\d\d$/.test(s) || /^0+$/.test(s)) return false;
+  const confere = n => { let t = 0; for (let i = 0; i < n; i++) t += (s.charCodeAt(i) - 48) * ((n - i - 1) % 8 + 2); return (t % 11 < 2 ? 0 : 11 - t % 11) === +s[n]; };
+  return confere(12) && confere(13);
+}
+const nomeSeg = id => { const s = D.seguradoras.get(id); return s ? s.nome : id ? '(apagada)' : 'Particular'; };
+const nomeTer = id => { const t = D.terceirizados.get(id); return t ? t.nome : id ? '(apagada)' : ''; };
+/* os campos de cada escolha: Particular pede o cliente, Deconto o caminhão, Terceirizado a empresa; marcar pago põe hoje na data vazia */
+function ajustarGuincho(campo) {
+  const o = lerForm($('#f-guincho'));
+  const mostra = { particular: o.seguradoraId === 'particular', deconto: o.quem !== 'terceiro', terceiro: o.quem === 'terceiro', 'terceiro-pago': o.quem === 'terceiro' && o.terceiroPago === 'true', pago: o.pago, reembolso: o.reembolso };
+  $$('#f-guincho [data-gui]').forEach(el => { el.hidden = !mostra[el.dataset.gui]; });
+  if (campo === 'pago' && o.pago && !o.pagoEm) $('#gui-pagoem').value = hojeISO();
+  if (campo === 'terceiroPago' && mostra['terceiro-pago'] && !o.terceiroPagoEm) $('#gui-terpagoem').value = hojeISO();
+}
+/* km × valor do km: a conta aparece embaixo do valor acordado e vai para ele enquanto a pessoa não escreveu outro */
+function calcGuincho() {
+  const km = lerNumero($('#gui-km').value), vk = lerNumero($('#gui-vkm').value), v = $('#gui-valor');
+  const conta = km > 0 && vk > 0 ? centavos(km * vk) : null;
+  $('#gui-conta').textContent = conta == null ? '' : `${nf3.format(km)} km × ${fR(vk)} = ${fR(conta)}`;
+  if (conta != null && (!v.value.trim() || v.value === v.dataset.auto)) v.value = v.dataset.auto = nf2.format(conta);
+}
+function renderGuincho() {
+  const sub = subGuincho(), sem = '<span class="sem">—</span>';
+  $$('#v-guincho [data-sub]').forEach(el => { el.hidden = el.dataset.sub !== sub; });
+  $$('#gui-subabas a').forEach(a => a.setAttribute('aria-current', a.dataset.subaba === sub ? 'page' : 'false'));
+  const todas = todos('guinchos'), nServ = (campo, id) => todas.filter(g => g[campo] === id).length;
+  const nomeObs = x => `<div class="forte">${esc(x.nome)}</div>${x.obs ? `<div class="fraco">${esc(x.obs)}</div>` : ''}`;
+  tabela('#t-seguradoras', [['Seguradora'], ['CNPJ'], ['Telefone e e-mail'], ['Contato'], ['Serviços', 'n'], ['', 'n']],
+    todos('seguradoras').sort(porNome).map(s => `<tr><td>${nomeObs(s)}</td><td class="d">${esc(fmtCnpj(s.cnpj)) || sem}</td>
+      <td>${[s.telefone, s.email].filter(Boolean).map(esc).join('<br>') || sem}</td><td>${esc(s.contato) || sem}</td><td class="n">${nServ('seguradoraId', s.id)}</td><td class="acoes">${acoesHTML('seguradoras', s.id)}</td></tr>`),
+    null, 'Nenhuma seguradora cadastrada. Cadastre a primeira para lançar os serviços.');
+  tabela('#t-terceirizados', [['Empresa'], ['CNPJ'], ['Telefone'], ['Contato'], ['Chave PIX'], ['Serviços', 'n'], ['', 'n']],
+    todos('terceirizados').sort(porNome).map(t => `<tr><td>${nomeObs(t)}</td><td class="d">${esc(fmtCnpj(t.cnpj)) || sem}</td>
+      <td class="d">${esc(t.telefone) || sem}</td><td>${esc(t.contato) || sem}</td><td>${esc(t.pix) || sem}</td><td class="n">${nServ('terceiroId', t.id)}</td><td class="acoes">${acoesHTML('terceirizados', t.id)}</td></tr>`),
+    null, 'Nenhuma empresa cadastrada. Cadastre as empresas de guincho para quem a Deconto passa serviço.');
+  // os cartões são do mês escolhido na lista
+  const doMes = todas.filter(g => filtroMes('#fgui-mes', g.data)), mes = $('#fgui-mes').value;
+  const pagos = doMes.filter(g => g.pago), aReceber = doMes.filter(g => !g.pago), aPagar = doMes.filter(g => g.quem === 'terceiro' && !g.terceiroPago);
+  $('#gui-kpis').innerHTML = cartoesKpi([
+    ['servicos', 'Serviços', doMes.length, mes && mes !== 'todos' ? 'Em ' + nomeMes(mes + '-01') : 'Em todos os meses', '', true],
+    ['valor', 'Valor acordado', fR(soma(doMes, g => g.valor)), 'Somando os serviços', ''],
+    ['recebido', 'Recebido', fR(soma(pagos, g => g.valor)), plural(pagos.length, 'serviço pago', 'serviços pagos'), ''],
+    ['receber', 'A receber', fR(soma(aReceber, g => g.valor)), plural(aReceber.length, 'serviço', 'serviços') + ' sem pagamento', aReceber.length ? '<span class="pill warn">cobrar</span>' : ''],
+    ['pagar', 'A pagar aos terceiros', fR(soma(aPagar, g => g.valorTerceiro)), plural(aPagar.length, 'serviço terceirizado', 'serviços terceirizados'), aPagar.length ? '<span class="pill warn">pagar</span>' : ''],
+  ]);
+  const fs = $('#fgui-seg').value, fq = $('#fgui-quem').value, fsit = $('#fgui-sit').value;
+  const lista = doMes.filter(g => (!fs || (g.seguradoraId || 'particular') === fs) && (!fq || g.quem === fq) && (!fsit || (fsit === 'pago') === !!g.pago))
+    .sort((a, b) => (b.data > a.data ? 1 : b.data < a.data ? -1 : 0));
+  UI.listaGuinchos = lista;
+  const pill = (txt, cls) => `<span class="pill ${cls}">${txt}</span>`;
+  tabela('#t-guinchos', [['Data'], ['Seguradora'], ['Origem → destino'], ['Quem fez'], ['Valor<br>acordado', 'n'], ['Recebimento'], ['Terceiro'], ['', 'n']],
+    lista.map(g => `<tr>
+      <td class="d">${esc(fmtData(g.data))}</td>
+      <td><div class="forte">${esc(nomeSeg(g.seguradoraId))}</div>${[g.seguradoraId ? '' : g.cliente, g.sinistro && 'Sinistro ' + g.sinistro, g.veiculo].filter(Boolean).map(x => `<div class="fraco">${esc(x)}</div>`).join('')}</td>
+      <td>${esc(g.origem)} → ${esc(g.destino)}${g.km != null ? `<div class="fraco">${fQtd(g.km, 'km')}</div>` : ''}${g.obs ? `<div class="fraco">${esc(g.obs)}</div>` : ''}</td>
+      <td>${g.quem === 'terceiro' ? `<div class="forte">${esc(nomeTer(g.terceiroId))}</div>${g.motoristaTerceiro ? `<div class="fraco">${esc(g.motoristaTerceiro)}</div>` : ''}` : celVeiculoCam(cam(g.caminhaoId), nomeMot(g.motoristaId))}</td>
+      <td class="n forte">${fR(g.valor)}</td>
+      <td>${g.pago ? pill('Pago em ' + esc(fmtDataCurta(g.pagoEm)), 'ok') : pill('A receber', 'warn')}${g.reembolso ? `<div class="fraco">Reembolso ${fR(g.valorReembolso)}${g.reembolsoEm ? ' em ' + esc(fmtDataCurta(g.reembolsoEm)) : ', a receber'}</div>` : ''}</td>
+      <td>${g.quem === 'terceiro' ? pill(g.terceiroPago ? 'Pago' : 'A pagar', g.terceiroPago ? 'ok' : 'warn') + `<div class="fraco">${fR(g.valorTerceiro)}</div>` : ''}</td>
+      <td class="acoes">${acoesHTML('guinchos', g.id)}</td></tr>`),
+    lista.length > 1 ? `<tr><td colspan="4">Total</td><td class="n">${fR(soma(lista, g => g.valor))}</td><td colspan="3"></td></tr>` : null,
+    'Nenhum serviço com este filtro.');
 }
 
 /* ====================================================================
@@ -3622,6 +3811,9 @@ function planilhaTudo() {
     r(j.valorHora), r(j.valor)]);
   const freelas = todos('freelas').sort(porData).map(x => [dt(x.data), f(nomeFrl(x.freelancerId)), t(cpfFrl(x.freelancerId)), t(placaC(x.caminhaoId)), n(x.kmInicial), n(x.kmFinal), n(x.kmRodados),
     t(nomeTipoFreela(x.tipo)), r(x.valor), t(x.descricao), t(x.obs)]);
+  const guinchos = todos('guinchos').sort(porData).map(g => { const ter = g.quem === 'terceiro'; return [dt(g.data), f(nomeSeg(g.seguradoraId)), t(g.cliente), t(g.sinistro), t(g.veiculo), t(g.origem), t(g.destino), t(g.km), r(g.valorKm), r(g.valor),
+    t(ter ? 'Terceirizado' : 'Deconto'), t(placaC(g.caminhaoId)), t(ter ? g.motoristaTerceiro : nomeMot(g.motoristaId)), t(ter ? nomeTer(g.terceiroId) : ''), r(ter ? g.valorTerceiro : null), t(ter ? (g.terceiroPago ? 'Já foi pago' : 'Vai ter que pagar') : ''), dt(g.terceiroPagoEm),
+    t(g.pago ? 'Sim' : 'Não'), dt(g.pagoEm), t(g.reembolso ? 'Sim' : 'Não'), dt(g.reembolsoEm), r(g.valorReembolso), t(g.obs)]; });
   return montarXlsx([
     aba('Caminhões', 'Caminhões e carros', ['Placa', 'Apelido', 'Categoria', 'Tipo', 'Marca', 'Modelo', 'Ano', 'Renavam', 'Chassi', 'Hodômetro (km)', 'Motorista', 'Semirreboque engatado', 'Situação', 'CRLV vence', 'Seguro', 'Seguro vence', 'Observação'],
       [11, 16, 13, 20, 14, 24, 11, 14, 20, 12, 20, 14, 12, 12, 9, 12, 60], caminhoes),
@@ -3645,6 +3837,8 @@ function planilhaTudo() {
       [12, 11, 22, 20, 20, 18, 40, 11, 11, 12, 14, 14], jornadas),
     aba('Freelance', 'Freelance', ['Data', 'Freelancer', 'CPF', 'Placa', 'Km inicial', 'Km final', 'Km rodados', 'Tipo', 'Valor final', 'Descrição', 'Observação'],
       [12, 26, 16, 11, 11, 11, 11, 12, 14, 40, 40], freelas),
+    aba('Guincho', 'Guincho', ['Data', 'Seguradora', 'Cliente', 'Sinistro ou protocolo', 'Veículo guinchado', 'Origem', 'Destino', 'Km', 'Valor do km', 'Valor acordado', 'Quem fez', 'Placa', 'Motorista', 'Empresa terceirizada', 'Valor do terceiro', 'Pagamento ao terceiro', 'Pago ao terceiro em', 'Pago', 'Pago em', 'Reembolso', 'Reembolsado em', 'Valor do reembolso', 'Observação'],
+      [12, 24, 22, 16, 22, 22, 22, 8, 12, 14, 13, 11, 22, 26, 14, 18, 14, 7, 12, 10, 14, 14, 40], guinchos),
   ]);
 }
 async function baixarTudoExcel() {
@@ -4397,7 +4591,7 @@ function preencherForm(f, o) {
     const t = el.dataset.tipo;
     el.removeAttribute('aria-invalid');
     if (el.type === 'checkbox') el.checked = !!v;
-    else if (el.type === 'radio') el.checked = el.value === v;
+    else if (el.type === 'radio') el.checked = el.value === String(v);
     else if (t === 'int') el.value = v == null || v === '' ? '' : nf0.format(v);
     else if (t === 'dec') el.value = v == null || v === '' ? '' : String(v).replace('.', ',');
     else if (el.tagName === 'SELECT') { if (el.dataset.lista) garantirOpcao(el, v || ''); el.value = v == null ? '' : String(v); }
@@ -4424,6 +4618,9 @@ const PADROES = {
   'f-jornada': () => ({ data: hojeISO() }),
   'f-freela': () => ({ data: hojeISO() }),
   'f-freelancer': () => ({}),
+  'f-guincho': () => ({ data: hojeISO(), quem: 'deconto', terceiroPago: false, pago: false, reembolso: false }),
+  'f-seguradora': () => ({}),
+  'f-terceirizado': () => ({}),
 };
 function limparForm(f, manter) {
   const base = PADROES[f.id]();
@@ -4438,6 +4635,7 @@ function limparForm(f, manter) {
   if (f.id === 'f-frete') { $('#fre-arquivo').value = ''; mostrarArquivoAtual(null, f); ajustarFrete(); calcFrete(); }
   if (f.id === 'f-jornada') calcJornada();
   if (f.id === 'f-freela') calcFreela();
+  if (f.id === 'f-guincho') { delete $('#gui-valor').dataset.auto; ajustarGuincho(); calcGuincho(); }
 }
 function msgForm(f, txt, tipo) { const m = $('.f-msg', f); m.textContent = txt; m.className = 'f-msg ' + (tipo || ''); }
 function marcarErro(f, nome, txt) {
@@ -4617,13 +4815,58 @@ async function salvarForm(f) {
     if (!TIPOS_FREELA[o.tipo]) return marcarErro(f, 'tipo', 'Marque se é diária, serviço ou empreitada.');
     aviso = `Lançamento salvo: ${nomeFrl(o.freelancerId)}, ${nomeTipoFreela(o.tipo)}, ${fR(o.valor)}.`;
     manter = ['data'];
+  } else if (col === 'seguradoras' || col === 'terceirizados') {
+    const qual = col === 'seguradoras' ? 'seguradora' : 'empresa';
+    if (!o.nome) return marcarErro(f, 'nome', `Escreva o nome da ${qual}.`);
+    o.cnpj = normCnpj(o.cnpj);
+    if (o.cnpj && !cnpjValido(o.cnpj)) return marcarErro(f, 'cnpj', 'Confira o CNPJ: tem algum número errado ou faltando. Se não tiver o CNPJ, deixe em branco.');
+    for (const e of D[col].values()) if (e.id !== editando) {
+      if (!String(e.nome).localeCompare(o.nome, 'pt-BR', { sensitivity: 'base' })) return marcarErro(f, 'nome', `Já tem uma ${qual} com este nome.`);
+      if (o.cnpj && e.cnpj === o.cnpj) return marcarErro(f, 'cnpj', `${e.nome} já tem este CNPJ.`);
+    }
+    aviso = `${qual === 'seguradora' ? 'Seguradora' : 'Empresa'} salva: ${o.nome}.`;
+  } else if (col === 'guinchos') {
+    const hoje = hojeISO();
+    if (!o.data) return marcarErro(f, 'data', 'Escolha a data.');
+    if (!o.seguradoraId) return marcarErro(f, 'seguradoraId', 'Escolha a seguradora, ou Particular se não tem seguradora.');
+    if (o.seguradoraId !== 'particular') o.cliente = '';
+    else if (!o.cliente) return marcarErro(f, 'cliente', 'Escreva o nome do cliente.');
+    else o.seguradoraId = '';
+    if (!o.origem) return marcarErro(f, 'origem', 'Escreva a origem.');
+    if (!o.destino) return marcarErro(f, 'destino', 'Escreva o destino.');
+    if (o.km != null && !(o.km >= 0)) return marcarErro(f, 'km', 'Escreva o km só com números, como 85, ou deixe em branco.');
+    if (o.valorKm != null && !(o.valorKm >= 0)) return marcarErro(f, 'valorKm', 'Escreva o valor do km, como 6,50, ou deixe em branco.');
+    if (!(o.valor > 0)) return marcarErro(f, 'valor', 'Escreva o valor acordado, como 450,00.');
+    o.valor = centavos(o.valor);
+    if (o.quem === 'terceiro') {
+      if (!o.terceiroId) return marcarErro(f, 'terceiroId', 'Escolha a empresa terceirizada.');
+      if (!(o.valorTerceiro > 0)) return marcarErro(f, 'valorTerceiro', 'Escreva o valor do terceiro (o que a Deconto paga a eles), como 300,00.');
+      o.valorTerceiro = centavos(o.valorTerceiro);
+      o.terceiroPago = o.terceiroPago === 'true';
+      if (!o.terceiroPago) o.terceiroPagoEm = '';
+      else if (!o.terceiroPagoEm) return marcarErro(f, 'terceiroPagoEm', 'Escolha a data em que o terceiro foi pago.');
+      else if (o.terceiroPagoEm > hoje) return marcarErro(f, 'terceiroPagoEm', 'O pagamento ao terceiro não pode ser depois de hoje.');
+      o.caminhaoId = ''; o.motoristaId = '';
+    } else {
+      if (!o.caminhaoId) return marcarErro(f, 'caminhaoId', 'Escolha o caminhão.');
+      Object.assign(o, { quem: 'deconto', terceiroId: '', motoristaTerceiro: '', valorTerceiro: null, terceiroPago: false, terceiroPagoEm: '' });
+    }
+    if (!o.pago) o.pagoEm = '';
+    else if (!o.pagoEm) return marcarErro(f, 'pagoEm', 'Escolha a data em que foi pago.');
+    else if (o.pagoEm > hoje) return marcarErro(f, 'pagoEm', 'O pagamento não pode ser depois de hoje.');
+    if (!o.reembolso) { o.reembolsoEm = ''; o.valorReembolso = null; }
+    else if (o.reembolsoEm > hoje) return marcarErro(f, 'reembolsoEm', 'O reembolso não pode ser depois de hoje. Se ainda não chegou, deixe a data em branco.');
+    else if (o.valorReembolso != null && !(o.valorReembolso > 0)) return marcarErro(f, 'valorReembolso', 'Escreva o valor do reembolso, como 450,00, ou deixe em branco para ser o valor acordado.');
+    else o.valorReembolso = o.valorReembolso == null ? o.valor : centavos(o.valorReembolso);
+    aviso = `Serviço de guincho salvo: ${o.origem} → ${o.destino}, ${fR(o.valor)}.`;
+    manter = ['data'];
   }
   // foto ou PDF do formulário (documento)
   const campoArq = $('input[type="file"]', f), arq = campoArq && campoArq.files && campoArq.files[0];
   if (arq && !tipoDoArquivo(arq)) { msgForm(f, msgArquivo({ code: 'unsupported_type' }), 'erro'); return; }
   if (arq && arq.size > LIMITE_ARQ) { msgForm(f, msgArquivo({ code: 'too_large' }), 'erro'); return; }
 
-  const id = editando || novoId({ abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', pneus: 'pneu', fretes: 'fre', jornadas: 'jor', freelas: 'frl', freelancers: 'flc' }[col]);
+  const id = editando || novoId({ abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', pneus: 'pneu', fretes: 'fre', jornadas: 'jor', freelas: 'frl', freelancers: 'flc', guinchos: 'gui', seguradoras: 'seg', terceirizados: 'ter' }[col]);
   const reg = Object.assign({}, antigo || {}, o, { id });
   if (!antigo) reg.criadoEm = new Date().toISOString();
   delete reg.exemplo;
@@ -4674,6 +4917,8 @@ function editar(col, id) {
   if (col === 'manutencoes' || col === 'documentos') dados.veiculo = reg.veiculoTipo + ':' + reg.veiculoId;
   // manutenção de antes das peças: o valor que tinha era tudo, vira o serviço
   if (col === 'manutencoes' && dados.servico == null) dados.servico = reg.valor;
+  if (col === 'guinchos' && !reg.seguradoraId) dados.seguradoraId = 'particular';
+  if (col === 'seguradoras' || col === 'terceirizados') dados.cnpj = fmtCnpj(reg.cnpj);
   limparForm(f);
   preencherForm(f, dados);
   modoForm(f, id);
@@ -4684,6 +4929,7 @@ function editar(col, id) {
   if (col === 'fretes') { mostrarArquivoAtual(reg, f); ajustarFrete(); calcFrete(); $('#fre-nf').dataset.auto = (compraDe(reg) || {}).nf || ''; }
   if (col === 'jornadas') calcJornada();
   if (col === 'freelas') calcFreela();
+  if (col === 'guinchos') { ajustarGuincho(); calcGuincho(); }
   f.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const primeiro = $('input, select', f);
   if (primeiro) primeiro.focus({ preventScroll: true });
@@ -4695,7 +4941,7 @@ async function apagarRegistro(col, id) {
   if (!reg) { agendarRender(); return; }
   const ops = [['del', col, id]];
   if (col === 'caminhoes') {
-    const n = todos('dias').filter(r => r.caminhaoId === id).length + todos('abastecimentos').filter(a => a.caminhaoId === id).length + todos('manutencoes').filter(m => m.veiculoTipo === 'caminhao' && m.veiculoId === id).length + todos('documentos').filter(d => d.veiculoTipo === 'caminhao' && d.veiculoId === id).length + todos('fretes').filter(r => r.caminhaoId === id).length + todos('jornadas').filter(j => j.caminhaoId === id).length + todos('freelas').filter(x => x.caminhaoId === id).length;
+    const n = todos('dias').filter(r => r.caminhaoId === id).length + todos('abastecimentos').filter(a => a.caminhaoId === id).length + todos('manutencoes').filter(m => m.veiculoTipo === 'caminhao' && m.veiculoId === id).length + todos('documentos').filter(d => d.veiculoTipo === 'caminhao' && d.veiculoId === id).length + todos('fretes').filter(r => r.caminhaoId === id).length + todos('jornadas').filter(j => j.caminhaoId === id).length + todos('freelas').filter(x => x.caminhaoId === id).length + todos('guinchos').filter(g => g.caminhaoId === id).length;
     if (n) { toast(`O ${mostraPlaca(reg.placa)} tem ${plural(n, 'lançamento', 'lançamentos')}. Para tirar da lista, edite e mude a situação para Fora da frota.`, true); agendarRender(); return; }
   }
   if (col === 'semirreboques') {
@@ -4704,13 +4950,17 @@ async function apagarRegistro(col, id) {
     const c = camDoSemi(id); if (c) ops.push(['set', 'caminhoes', Object.assign({}, c, { semirreboqueId: '' })]);
   }
   if (col === 'motoristas') {
-    const n = todos('dias').filter(r => r.motoristaId === id).length + todos('abastecimentos').filter(a => a.motoristaId === id).length + todos('fretes').filter(r => r.motoristaId === id).length + todos('jornadas').filter(j => j.motoristaId === id).length;
+    const n = todos('dias').filter(r => r.motoristaId === id).length + todos('abastecimentos').filter(a => a.motoristaId === id).length + todos('fretes').filter(r => r.motoristaId === id).length + todos('jornadas').filter(j => j.motoristaId === id).length + todos('guinchos').filter(g => g.motoristaId === id).length;
     if (n) { toast(`${reg.nome} aparece em ${plural(n, 'lançamento', 'lançamentos')}. Para tirar da lista, edite e mude a situação para Desligado.`, true); agendarRender(); return; }
     const c = camDoMot(id); if (c) ops.push(['set', 'caminhoes', Object.assign({}, c, { motoristaId: '' })]);
   }
   if (col === 'freelancers') {
     const n = todos('freelas').filter(x => x.freelancerId === id).length;
     if (n) { toast(`${reg.nome} tem ${plural(n, 'lançamento', 'lançamentos')}. Apague cada lançamento antes de apagar o cadastro.`, true); agendarRender(); return; }
+  }
+  if (col === 'seguradoras' || col === 'terceirizados') {
+    const n = todos('guinchos').filter(g => g[col === 'seguradoras' ? 'seguradoraId' : 'terceiroId'] === id).length;
+    if (n) { toast(`${reg.nome} tem ${plural(n, 'serviço', 'serviços')} de guincho. Troque a ${col === 'seguradoras' ? 'seguradora' : 'empresa'} nesses serviços, ou apague os serviços, antes de apagar.`, true); agendarRender(); return; }
   }
   try {
     await gravarVarios(ops);
@@ -4982,6 +5232,13 @@ function planilha(tipo) {
     (UI.listaFreelas || []).slice().reverse().forEach(x => linhas.push([fmtData(x.data), nomeFrl(x.freelancerId), cpfFrl(x.freelancerId), placaC(x.caminhaoId), x.kmInicial, x.kmFinal, x.kmRodados, nomeTipoFreela(x.tipo), dec(x.valor, 2), x.descricao, x.obs]));
     return ['freelance-' + h + '.csv', csv(linhas)];
   }
+  if (tipo === 'guinchos') {
+    const linhas = [['Data', 'Seguradora', 'Cliente', 'Sinistro ou protocolo', 'Veículo guinchado', 'Origem', 'Destino', 'Km', 'Valor do km (R$)', 'Valor acordado (R$)', 'Quem fez', 'Placa', 'Motorista', 'Empresa terceirizada', 'Valor do terceiro (R$)', 'Pagamento ao terceiro', 'Pago ao terceiro em', 'Pago', 'Pago em', 'Reembolso', 'Reembolsado em', 'Valor do reembolso (R$)', 'Observação']];
+    (UI.listaGuinchos || []).slice().reverse().forEach(g => { const ter = g.quem === 'terceiro'; linhas.push([fmtData(g.data), nomeSeg(g.seguradoraId), g.cliente, g.sinistro, g.veiculo, g.origem, g.destino, g.km == null ? '' : String(g.km).replace('.', ','), dec(g.valorKm, 2), dec(g.valor, 2),
+      ter ? 'Terceirizado' : 'Deconto', placaC(g.caminhaoId), ter ? g.motoristaTerceiro : nomeMot(g.motoristaId), ter ? nomeTer(g.terceiroId) : '', ter ? dec(g.valorTerceiro, 2) : '', ter ? (g.terceiroPago ? 'Já foi pago' : 'Vai ter que pagar') : '', fmtData(g.terceiroPagoEm),
+      g.pago ? 'Sim' : 'Não', fmtData(g.pagoEm), g.reembolso ? 'Sim' : 'Não', fmtData(g.reembolsoEm), dec(g.valorReembolso, 2), g.obs]); });
+    return ['guincho-' + h + '.csv', csv(linhas)];
+  }
   if (tipo === 'documentos') {
     const atuais = docsAtuais();
     const linhas = [['Categoria', 'Veículo', 'Placa', 'Renavam', 'Documento', 'Número', 'Emissão ou início', 'Vencimento', 'Situação', 'Valor (R$)', 'Arquivo', 'Observação', 'Seguradora', 'Apólice', 'Valor do seguro (R$)', 'Pagamento do seguro', 'Parcelas', 'Valor da parcela (R$)']];
@@ -5224,8 +5481,8 @@ function mostrarAba(aba) {
   render();
 }
 function rotear() {
-  const h = (location.hash || '').replace('#', '');
-  mostrarAba(['painel', 'abastecer', 'manutencao', 'fretes', 'jornada', 'freelance', 'documentos', 'relatorio', 'frota', 'pneus'].includes(h) ? h : 'painel');
+  const h = (location.hash || '').replace('#', '').split('/')[0]; // #guincho/seguradoras: a subaba vem depois da barra
+  mostrarAba(['painel', 'abastecer', 'manutencao', 'fretes', 'jornada', 'freelance', 'guincho', 'documentos', 'relatorio', 'frota', 'pneus'].includes(h) ? h : 'painel');
 }
 
 function ligarEventos() {
@@ -5320,7 +5577,9 @@ function ligarEventos() {
     if (el.id === 'ab-cam') { preencherDoCaminhao('ab'); calcAb(); }
     else if (el.id === 'fre-cam') preencherDoCaminhao('fre');
     else if (el.id === 'jor-cam') preencherDoCaminhao('jor');
-    else if (el.id === 'ab-mot' || el.id === 'fre-mot' || el.id === 'jor-mot') delete el.dataset.auto; // escolhido à mão: trocar o caminhão não tira
+    else if (el.id === 'gui-cam') preencherDoCaminhao('gui');
+    else if (el.form && el.form.id === 'f-guincho' && ['seguradoraId', 'quem', 'terceiroPago', 'pago', 'reembolso'].includes(el.name)) ajustarGuincho(el.name);
+    else if (el.id === 'ab-mot' || el.id === 'fre-mot' || el.id === 'jor-mot' || el.id === 'gui-mot') delete el.dataset.auto; // escolhido à mão: trocar o caminhão não tira
     else if (el.id === 'fre-sit') ajustarFrete(true);
     else if (el.id === 'fre-compra') nfDaCompra();
     else if (el.id === 'ab-comb' || el.id === 'ab-data') calcAb();
@@ -5342,7 +5601,7 @@ function ligarEventos() {
       UI.pendTroca = {};
       render();
     }
-    else if (['fa-cam', 'fa-mes', 'fm-veic', 'fm-mes', 'fdoc-veic', 'fdoc-sit', 'mi-veic', 'ffre-cam', 'ffre-sit', 'ffre-mes', 'fjor-cam', 'fjor-mes', 'ffrl-pes', 'ffrl-cam', 'ffrl-tipo', 'ffrl-mes'].includes(el.id)) { UI.confirmar = null; render(); }
+    else if (['fa-cam', 'fa-mes', 'fm-veic', 'fm-mes', 'fdoc-veic', 'fdoc-sit', 'mi-veic', 'ffre-cam', 'ffre-sit', 'ffre-mes', 'fjor-cam', 'fjor-mes', 'ffrl-pes', 'ffrl-cam', 'ffrl-tipo', 'ffrl-mes', 'fgui-seg', 'fgui-quem', 'fgui-sit', 'fgui-mes'].includes(el.id)) { UI.confirmar = null; render(); }
     else if (el.id === 'doc-tipo' || el.id === 'doc-pag') ajustarDoc();
     else if (el.id === 'doc-arquivo') {
       const a = el.files && el.files[0];
@@ -5375,6 +5634,7 @@ function ligarEventos() {
     else if (f.id === 'f-frete') calcFrete();
     else if (f.id === 'f-jornada') calcJornada();
     else if (f.id === 'f-freela') calcFreela();
+    else if (f.id === 'f-guincho' && (e.target.name === 'km' || e.target.name === 'valorKm')) calcGuincho();
     else if (f.id === 'f-doc') calcDoc();
     else if (f.id === 'f-cam' || f.id === 'f-semi') sugerirEmpresa(f);
   });
@@ -5382,6 +5642,7 @@ function ligarEventos() {
     const el = e.target;
     if (el.dataset && el.dataset.tipo === 'int' && el.value) { const n = lerNumero(el.value, true); if (n != null && !isNaN(n)) el.value = nf0.format(n); }
     if (el.name === 'placa' && el.value) el.value = mostraPlaca(normPlaca(el.value));
+    if (el.name === 'cnpj' && normCnpj(el.value).length === 14) el.value = fmtCnpj(el.value);
   });
   document.addEventListener('submit', e => {
     e.preventDefault();
@@ -5800,7 +6061,7 @@ function montarListasFixas() {
   preencher('#mot-sit', Object.entries(SIT_MOT));
   preencher('#pn-tipo', Object.entries(PNEU_TIPOS));
   preencher('#fpn-sit', [['', 'Todas as situações'], ...Object.entries(PNEU_SIT)]);
-  ['f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-pneu', 'f-frete', 'f-jornada', 'f-freela', 'f-freelancer'].forEach(id => limparForm(document.getElementById(id)));
+  ['f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-pneu', 'f-frete', 'f-jornada', 'f-freela', 'f-freelancer', 'f-guincho', 'f-seguradora', 'f-terceirizado'].forEach(id => limparForm(document.getElementById(id)));
 }
 
 async function iniciar() {
