@@ -123,13 +123,17 @@ p { margin: 0; }
 .periodos { display: flex; flex-wrap: wrap; gap: 4px; background: var(--sunk); border-radius: 10px; padding: 4px; }
 .seg { font: 600 0.92rem var(--body); color: var(--ink); background: transparent; border: 0; border-radius: 7px; padding: 8px 12px; min-height: 40px; cursor: pointer; }
 .seg:hover { background: var(--surface); }
-.seg[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: var(--sombra); outline: 1px solid var(--line); }
+.seg[aria-pressed="true"], .seg:has(input:checked) { background: var(--surface); color: var(--accent); box-shadow: var(--sombra); outline: 1px solid var(--line); }
+/* escolha de um entre poucos (o tipo do freelance): rádios com cara de botão */
+.escolha .seg { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; position: relative; }
+.escolha .seg input { position: absolute; opacity: 0; }
+.escolha .seg:has(input:focus-visible) { outline: 2px solid var(--accent); }
 .datas { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: 0.92rem; }
 .datas label { display: inline-flex; gap: 6px; align-items: center; }
 
 /* Números do período */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-@media (max-width: 520px) { #fre-kpis, #jor-kpis, #cmp-kpis { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { #fre-kpis, #jor-kpis, #cmp-kpis, #frl-kpis { grid-template-columns: 1fr 1fr; } }
 .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; container-type: inline-size; }
 .kpi-rot { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
 .kpi-val { font-family: var(--display); font-weight: 700; font-size: 2rem; font-size: min(2rem, 15cqi); line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -236,6 +240,9 @@ input[readonly] { background: var(--sunk); }
 .f-msg.erro { color: var(--bad); }
 .f-msg.ok { color: var(--ok); }
 .fieldset { border: 0; padding: 0; margin: 0; display: contents; }
+fieldset.campo { border: 0; padding: 0; margin: 0; }
+fieldset.campo > legend { padding: 0; margin-bottom: 5px; }
+@media (min-width: 560px) { .campo.duplo { grid-column: span 2; } } /* abaixo disso a ficha tem uma coluna só */
 
 /* Conjuntos */
 .conjuntos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
@@ -416,6 +423,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     <a class="aba" role="tab" href="#compras" data-aba="compras">Compras</a>
     <a class="aba" role="tab" href="#fretes" data-aba="fretes">FRETES BERTOLINI <span class="cont" id="cont-fretes" hidden></span></a>
     <a class="aba" role="tab" href="#jornada" data-aba="jornada">CONTROLE JORNADA MUNCK</a>
+    <a class="aba" role="tab" href="#freelance" data-aba="freelance">FREELANCE</a>
     <a class="aba" role="tab" href="#documentos" data-aba="documentos">Documentos <span class="cont" id="cont-docs" hidden></span></a>
     <a class="aba" role="tab" href="#relatorio" data-aba="relatorio">Relatório</a>
     <a class="aba" role="tab" href="#frota" data-aba="frota">Frota</a>
@@ -837,6 +845,73 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     </section>
   </section>
 
+  <!-- FREELANCE: quem trabalha quando precisa; cada lançamento é um dia, com o caminhão, os km, o valor final e o tipo -->
+  <section class="vista" id="v-freelance" data-vista="freelance" hidden>
+    <div class="kpis" id="frl-kpis"></div>
+
+    <form class="ficha" id="f-freela" novalidate data-col="freelas">
+      <div class="ficha-cab">
+        <h1 class="h1" data-novo="Lançar freelance" data-editar="Corrigir freelance">Lançar freelance</h1>
+        <button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a correção</button>
+      </div>
+      <div class="campos">
+        <div class="campo"><label for="frl-data">Data</label><input type="date" id="frl-data" name="data"></div>
+        <div class="campo"><label for="frl-pes">Freelancer</label><select id="frl-pes" name="freelancerId" data-lista="freelancers" data-vazio="Escolha o freelancer"></select><span class="dica">Não está na lista? Cadastre em Freelancers, no fim desta aba.</span></div>
+        <div class="campo"><label for="frl-cam">Caminhão</label><select id="frl-cam" name="caminhaoId" data-lista="caminhoes"></select></div>
+        <div class="campo"><label for="frl-ki">Km inicial</label><input type="text" id="frl-ki" name="kmInicial" data-tipo="int" inputmode="numeric" autocomplete="off"></div>
+        <div class="campo"><label for="frl-kf">Km final</label><input type="text" id="frl-kf" name="kmFinal" data-tipo="int" inputmode="numeric" autocomplete="off"></div>
+        <div class="campo"><label for="frl-km">Km rodados</label><input type="text" id="frl-km" readonly placeholder="—"><span class="dica">Km final menos o inicial.</span></div>
+        <div class="campo"><label for="frl-valor">Valor final (R$)</label><input type="text" id="frl-valor" name="valor" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+        <fieldset class="campo duplo"><legend class="rot">Tipo</legend>
+          <div class="periodos escolha">
+            <label class="seg"><input type="radio" name="tipo" value="diaria">Diária</label>
+            <label class="seg"><input type="radio" name="tipo" value="servico">Serviço</label>
+            <label class="seg"><input type="radio" name="tipo" value="empreitada">Empreitada</label>
+          </div>
+        </fieldset>
+        <div class="campo largo"><label for="frl-desc">Descrição do trabalho</label><input type="text" id="frl-desc" name="descricao" autocomplete="off"></div>
+        <div class="campo largo"><label for="frl-obs">Observação</label><input type="text" id="frl-obs" name="obs" autocomplete="off"></div>
+      </div>
+      <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar lançamento" data-editar="Salvar a correção">Salvar lançamento</button><p class="f-msg" role="status"></p></div>
+    </form>
+
+    <section class="bloco">
+      <div class="bloco-cab">
+        <div><h2 class="h2">Lançamentos</h2></div>
+        <div class="filtros">
+          <label class="sr" for="ffrl-pes">Freelancer</label><select id="ffrl-pes" data-lista="freelancers" data-vazio="Todos os freelancers"></select>
+          <label class="sr" for="ffrl-cam">Caminhão</label><select id="ffrl-cam" data-lista="filtro-caminhoes" data-vazio="Todos os caminhões"></select>
+          <label class="sr" for="ffrl-tipo">Tipo</label><select id="ffrl-tipo"><option value="">Todos os tipos</option><option value="diaria">Diária</option><option value="servico">Serviço</option><option value="empreitada">Empreitada</option></select>
+          <label class="sr" for="ffrl-mes">Mês</label><select id="ffrl-mes" data-lista="meses"></select>
+          <button class="btn ghost small" type="button" data-csv="freelas">Baixar planilha (.csv)</button>
+        </div>
+      </div>
+      <div class="tabela-box"><table class="tabela" id="t-freelas"></table></div>
+    </section>
+
+    <section class="bloco">
+      <div class="bloco-cab">
+        <div><h2 class="h2">Freelancers</h2><p class="hint">Quem trabalha quando precisa. Cada lançamento é de alguém desta lista.</p></div>
+        <button class="btn small" type="button" data-acao="abrir-form" data-form="f-freelancer">Cadastrar freelancer</button>
+      </div>
+      <form class="ficha" id="f-freelancer" novalidate data-col="freelancers" hidden>
+        <div class="ficha-cab">
+          <h3 class="h2" data-novo="Cadastrar freelancer" data-editar="Editar freelancer">Cadastrar freelancer</h3>
+          <button class="btn ghost small" type="button" data-acao="fechar-form">Fechar</button>
+        </div>
+        <div class="campos">
+          <div class="campo"><label for="flc-nome">Nome</label><input type="text" id="flc-nome" name="nome" autocomplete="off"></div>
+          <div class="campo"><label for="flc-tel">Telefone</label><input type="text" id="flc-tel" name="telefone" inputmode="tel" autocomplete="off"><span class="dica">Pode ficar em branco.</span></div>
+          <div class="campo"><label for="flc-cpf">CPF</label><input type="text" id="flc-cpf" name="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00"><span class="dica">Pode ficar em branco.</span></div>
+          <div class="campo"><label for="flc-pix">Chave PIX</label><input type="text" id="flc-pix" name="pix" autocomplete="off"><span class="dica">Pode ficar em branco.</span></div>
+          <div class="campo largo"><label for="flc-obs">Observação</label><input type="text" id="flc-obs" name="obs" autocomplete="off"></div>
+        </div>
+        <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar freelancer" data-editar="Salvar alterações">Salvar freelancer</button><p class="f-msg" role="status"></p></div>
+      </form>
+      <div class="tabela-box"><table class="tabela" id="t-freelancers"></table></div>
+    </section>
+  </section>
+
   <!-- DOCUMENTOS -->
   <section class="vista" id="v-documentos" data-vista="documentos" hidden>
     <div class="cab"><div class="bloco" style="gap:4px"><h1 class="h1">Documentos</h1><p class="hint">Os documentos de cada caminhão e de cada semirreboque, com o vencimento e a foto ou o PDF guardados junto.</p></div></div>
@@ -1195,7 +1270,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
    no próprio navegador (localStorage), com cópia em .json.
    ==================================================================== */
 
-const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'acessorios', 'sinistros', 'os', 'pneus', 'fretes', 'jornadas', 'compras', 'fornecedores'];
+const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'acessorios', 'sinistros', 'os', 'pneus', 'fretes', 'jornadas', 'compras', 'fornecedores', 'freelas', 'freelancers'];
 // só no Painel Deconto, gravadas só pelo servidor (o checklist do app do ponto): ficam fora das cópias e dos exemplos
 const COLS_SERVIDOR = ['checklists', 'pendencias'];
 const D = {};
@@ -1233,8 +1308,8 @@ const SIT_MOT = { ativo: 'Ativo', afastado: 'De férias ou afastado', desligado:
 const PILL_SIT = { rodando: 'ok', parado: '', oficina: 'warn', fora: '', ativo: 'ok', afastado: 'warn', desligado: '' };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const FORM_DA_COL = { abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', pneus: 'f-pneu', fretes: 'f-frete', jornadas: 'f-jornada', compras: 'f-compra', fornecedores: 'f-fornecedor' };
-const VISTA_DO_FORM = { 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-pneu': 'pneus', 'f-frete': 'fretes', 'f-jornada': 'jornada', 'f-compra': 'compras', 'f-fornecedor': 'compras' };
+const FORM_DA_COL = { abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', pneus: 'f-pneu', fretes: 'f-frete', jornadas: 'f-jornada', compras: 'f-compra', fornecedores: 'f-fornecedor', freelas: 'f-freela', freelancers: 'f-freelancer' };
+const VISTA_DO_FORM = { 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-pneu': 'pneus', 'f-frete': 'fretes', 'f-jornada': 'jornada', 'f-compra': 'compras', 'f-fornecedor': 'compras', 'f-freela': 'freelance', 'f-freelancer': 'freelance' };
 
 /* ---------- utilidades ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1916,6 +1991,7 @@ function render() {
   else if (UI.aba === 'compras') renderCompras();
   else if (UI.aba === 'fretes') renderFretes();
   else if (UI.aba === 'jornada') renderJornadas();
+  else if (UI.aba === 'freelance') renderFreelance();
   else if (UI.aba === 'documentos') renderDocumentos();
   else if (UI.aba === 'relatorio') renderRelatorio();
   else if (UI.aba === 'frota') renderFrota();
@@ -1971,7 +2047,7 @@ function htmlLista(tipo, el) {
     case 'filtro-veiculos': return `<option value="">${esc(vazio)}</option>`
       + '<optgroup label="Caminhões">' + opcoes(todos('caminhoes').filter(c => naCat('caminhao', c)).sort(porPlaca).map(c => ['caminhao:' + c.id, rotuloCam(c)])) + '</optgroup>'
       + '<optgroup label="Semirreboques">' + opcoes(todos('semirreboques').filter(s => naCat('semirreboque', s)).sort(porPlaca).map(s => ['semirreboque:' + s.id, rotuloSemi(s)])) + '</optgroup>';
-    case 'fornecedores': return `<option value="">${esc(vazio)}</option>` + opcoes(todos('fornecedores').sort(porNome).map(e => [e.id, e.nome]));
+    case 'fornecedores': case 'freelancers': return `<option value="">${esc(vazio)}</option>` + opcoes(todos(tipo).sort(porNome).map(e => [e.id, e.nome]));
     case 'compras-frete': { // só as compras que ainda têm saldo; a que já está no frete entra pelo garantirOpcao
       const conta = contasCompras();
       return '<option value="">Sem compra</option>' + opcoes(todos('compras').filter(c => conta(c).saldo > 0).sort(porDataDesc).map(c => [c.id, rotuloCompra(c, conta)]));
@@ -1981,7 +2057,7 @@ function htmlLista(tipo, el) {
       const set = new Set();
       let m = h.slice(0, 7);
       for (let i = 0; i < 12; i++) { set.add(m); m = mesAnterior(m + '-01').slice(0, 7); }
-      for (const c of ['dias', 'abastecimentos', 'manutencoes', 'fretes', 'jornadas', 'compras']) for (const x of D[c].values()) if (x.data) set.add(x.data.slice(0, 7));
+      for (const c of ['dias', 'abastecimentos', 'manutencoes', 'fretes', 'jornadas', 'compras', 'freelas']) for (const x of D[c].values()) if (x.data) set.add(x.data.slice(0, 7));
       const lista = Array.from(set).sort().reverse();
       return lista.map(v => `<option value="${v}">${esc(MESES[Number(v.slice(5)) - 1].replace(/^./, l => l.toUpperCase()) + ' de ' + v.slice(0, 4))}</option>`).join('') + '<option value="todos">Todos os meses</option>';
     }
@@ -1994,6 +2070,7 @@ function rotuloDoValor(tipo, v) {
   if (tipo === 'motoristas' || tipo === 'mot-opc') return nomeMot(v);
   if (tipo === 'compras-frete') return rotuloCompra(D.compras.get(v), contasCompras());
   if (tipo === 'fornecedores') return nomeForn(v);
+  if (tipo === 'freelancers') return nomeFrl(v);
   if (tipo === 'semis-opc') return rotuloSemi(semi(v));
   return rotuloCam(cam(v));
 }
@@ -2831,6 +2908,54 @@ function renderJornadas() {
     'Nenhuma jornada com este filtro.');
 }
 
+/* ====================================================================
+   FREELANCE
+   Quem trabalha quando precisa (freelancers) e os lançamentos (freelas): o dia, o caminhão, os km, o valor final
+   e o tipo (diária, serviço ou empreitada). Os km rodados são guardados já calculados.
+   ==================================================================== */
+const TIPOS_FREELA = { diaria: ['Diária', 'info'], servico: ['Serviço', 'ok'], empreitada: ['Empreitada', 'warn'] };
+const nomeTipoFreela = t => (TIPOS_FREELA[t] || [t || ''])[0];
+const normCpf = s => String(s || '').replace(/\D/g, '');
+const fmtCpf = s => normCpf(s).replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+/* CPF: 11 números, e os dois últimos conferem os outros; 111.111.111-11 e parecidos não valem */
+function cpfValido(s) {
+  if (!/^\d{11}$/.test(s) || /^(\d)\1{10}$/.test(s)) return false;
+  const confere = n => { let t = 0; for (let i = 0; i < n; i++) t += s[i] * (n + 1 - i); return (t % 11 < 2 ? 0 : 11 - t % 11) === +s[n]; };
+  return confere(9) && confere(10);
+}
+const nomeFrl = id => { const x = D.freelancers.get(id); return x ? x.nome : id ? '(apagado)' : ''; };
+const cpfFrl = id => fmtCpf((D.freelancers.get(id) || {}).cpf);
+const kmFreela = o => (o.kmInicial != null && o.kmFinal != null ? o.kmFinal - o.kmInicial : null);
+function calcFreela() {
+  const km = kmFreela(lerForm($('#f-freela')));
+  $('#frl-km').value = km != null && km >= 0 ? nf0.format(km) : '';
+}
+function renderFreelance() {
+  // os cartões são do mês escolhido na lista (e da categoria); os outros filtros só mudam a lista
+  const doMes = todos('freelas').filter(x => camNaCat(x.caminhaoId) && filtroMes('#ffrl-mes', x.data)), mes = $('#ffrl-mes').value;
+  $('#frl-kpis').innerHTML = cartoesKpi([
+    ['lancamentos', 'Lançamentos', doMes.length, !mes || mes === 'todos' ? 'Em todos os meses' : 'Em ' + nomeMes(mes), '', true],
+    ['valor', 'Valor', fR(soma(doMes, x => x.valor)), 'Soma dos valores finais', ''],
+    ['km', 'Km rodados', nf0.format(soma(doMes, x => x.kmRodados)) + ' km', 'Km final menos o inicial', ''],
+    ...Object.entries(TIPOS_FREELA).map(([k, [nome]]) => { const l = doMes.filter(x => x.tipo === k); return [k, nome, fR(soma(l, x => x.valor)), plural(l.length, 'lançamento', 'lançamentos'), '']; }),
+  ]);
+  const fp = $('#ffrl-pes').value, fc = $('#ffrl-cam').value, ft = $('#ffrl-tipo').value, sem = '<span class="sem">—</span>';
+  const lista = doMes.filter(x => (!fp || x.freelancerId === fp) && (!fc || x.caminhaoId === fc) && (!ft || x.tipo === ft)).sort(porDataDesc);
+  UI.listaFreelas = lista;
+  tabela('#t-freelas', [['Data'], ['Freelancer'], ['Caminhão'], ['Km', 'n'], ['Tipo e descrição'], ['Valor final', 'n'], ['', 'n']],
+    lista.map(x => `<tr>
+      <td class="d">${esc(fmtData(x.data))}</td><td class="forte">${esc(nomeFrl(x.freelancerId))}</td><td>${celVeiculoCam(cam(x.caminhaoId), '')}</td>
+      <td class="n">${x.kmInicial == null && x.kmFinal == null ? sem : [x.kmInicial, x.kmFinal].map(k => (k == null ? '—' : nf0.format(k))).join(' → ')}${x.kmRodados == null ? '' : `<br><span class="fraco">${nf0.format(x.kmRodados)} km</span>`}</td>
+      <td class="det"><span class="pill ${(TIPOS_FREELA[x.tipo] || [])[1] || ''}">${esc(nomeTipoFreela(x.tipo))}</span>${x.descricao ? `<div>${esc(x.descricao)}</div>` : ''}${x.obs ? `<div class="fraco">${esc(x.obs)}</div>` : ''}</td>
+      <td class="n forte">${fR(x.valor)}</td><td class="acoes">${acoesHTML('freelas', x.id)}</td></tr>`),
+    lista.length > 1 ? `<tr><td colspan="3">Total</td><td class="n">${nf0.format(soma(lista, x => x.kmRodados))} km</td><td></td><td class="n">${fR(soma(lista, x => x.valor))}</td><td></td></tr>` : null,
+    'Nenhum lançamento com este filtro.');
+  tabela('#t-freelancers', [['Nome'], ['Telefone'], ['CPF'], ['Chave PIX'], ['Observação'], ['', 'n']],
+    todos('freelancers').sort(porNome).map(x => `<tr><td class="forte">${esc(x.nome)}</td><td class="d">${esc(x.telefone) || sem}</td><td class="d">${esc(fmtCpf(x.cpf)) || sem}</td>
+      <td>${esc(x.pix) || sem}</td><td>${esc(x.obs) || sem}</td><td class="acoes">${acoesHTML('freelancers', x.id)}</td></tr>`),
+    null, 'Nenhum freelancer cadastrado. Cadastre o primeiro para lançar.');
+}
+
 /* manutenção no Painel: o período e a categoria do Painel, e o veículo escolhido no bloco.
    Soma o valor e conta os serviços por chave, do maior gasto para o menor */
 function agruparMan(mans, chave) {
@@ -3577,6 +3702,8 @@ function planilhaTudo() {
     r(x.pedagio), r(x.valor), dt(x.prazo), t((SIT_FRETE[x.situacao] || SIT_FRETE.agendado)[0]), dt(x.saiuEm), dt(x.entregueEm), t(x.recebedor), t(x.arquivo ? 'Sim' : 'Não'), t(x.obs)]);
   const jornadas = todos('jornadas').sort(porData).map(j => [dt(j.data), f(placaC(j.caminhaoId)), t(nomeMot(j.motoristaId)), t(j.origem), t(j.destino), t(j.tipo), t(j.descricao), t(j.horimetroInicial), t(j.horimetroFinal), t(j.horas),
     r(j.valorHora), r(j.valor)]);
+  const freelas = todos('freelas').sort(porData).map(x => [dt(x.data), f(nomeFrl(x.freelancerId)), t(cpfFrl(x.freelancerId)), t(placaC(x.caminhaoId)), n(x.kmInicial), n(x.kmFinal), n(x.kmRodados),
+    t(nomeTipoFreela(x.tipo)), r(x.valor), t(x.descricao), t(x.obs)]);
   return montarXlsx([
     aba('Caminhões', 'Caminhões e carros', ['Placa', 'Apelido', 'Categoria', 'Tipo', 'Marca', 'Modelo', 'Ano', 'Renavam', 'Chassi', 'Hodômetro (km)', 'Motorista', 'Semirreboque engatado', 'Situação', 'CRLV vence', 'Seguro', 'Seguro vence', 'Observação'],
       [11, 16, 13, 20, 14, 24, 11, 14, 20, 12, 20, 14, 12, 12, 9, 12, 60], caminhoes),
@@ -3600,6 +3727,8 @@ function planilhaTudo() {
       [12, 11, 22, 20, 12, 18, 12, 26, 11, 11, 8, 12, 14, 12, 12, 12, 12, 20, 12, 40], fretes),
     aba('Controle Jornada Munck', 'Controle Jornada Munck', ['Data', 'Placa', 'Motorista', 'Origem', 'Destino', 'Tipo', 'Descrição', 'Horímetro inicial', 'Horímetro final', 'Horas trabalhadas', 'Valor por hora', 'Valor final'],
       [12, 11, 22, 20, 20, 18, 40, 11, 11, 12, 14, 14], jornadas),
+    aba('Freelance', 'Freelance', ['Data', 'Freelancer', 'CPF', 'Placa', 'Km inicial', 'Km final', 'Km rodados', 'Tipo', 'Valor final', 'Descrição', 'Observação'],
+      [12, 26, 16, 11, 11, 11, 11, 12, 14, 40, 40], freelas),
   ]);
 }
 async function baixarTudoExcel() {
@@ -4337,6 +4466,7 @@ function lerForm(f) {
     if (!el.name) continue;
     const t = el.dataset.tipo;
     if (el.type === 'checkbox') o[el.name] = el.checked;
+    else if (el.type === 'radio') o[el.name] = f.elements[el.name].value; // o marcado, ou '' se nenhum
     else if (t === 'int') o[el.name] = lerNumero(el.value, true);
     else if (t === 'dec') o[el.name] = lerNumero(el.value, false);
     else if (t === 'ano') { const v = el.value.trim(), m = v.match(/^(\d{4})(?:\s*\/\s*(\d{4}))?$/); o[el.name] = m ? m[1] + (m[2] ? '/' + m[2] : '') : v; }
@@ -4351,6 +4481,7 @@ function preencherForm(f, o) {
     const t = el.dataset.tipo;
     el.removeAttribute('aria-invalid');
     if (el.type === 'checkbox') el.checked = !!v;
+    else if (el.type === 'radio') el.checked = el.value === v;
     else if (t === 'int') el.value = v == null || v === '' ? '' : nf0.format(v);
     else if (t === 'dec') el.value = v == null || v === '' ? '' : String(v).replace('.', ',');
     else if (el.tagName === 'SELECT') { if (el.dataset.lista) garantirOpcao(el, v || ''); el.value = v == null ? '' : String(v); }
@@ -4377,6 +4508,8 @@ const PADROES = {
   'f-jornada': () => ({ data: hojeISO() }),
   'f-compra': () => ({ data: hojeISO() }),
   'f-fornecedor': () => ({}),
+  'f-freela': () => ({ data: hojeISO() }),
+  'f-freelancer': () => ({}),
 };
 function limparForm(f, manter) {
   const base = PADROES[f.id]();
@@ -4391,10 +4524,11 @@ function limparForm(f, manter) {
   if (f.id === 'f-frete') { $('#fre-arquivo').value = ''; mostrarArquivoAtual(null, f); ajustarFrete(); calcFrete(); }
   if (f.id === 'f-compra') { $('#cmp-arquivo').value = ''; mostrarArquivoAtual(null, f); }
   if (f.id === 'f-jornada') calcJornada();
+  if (f.id === 'f-freela') calcFreela();
 }
 function msgForm(f, txt, tipo) { const m = $('.f-msg', f); m.textContent = txt; m.className = 'f-msg ' + (tipo || ''); }
 function marcarErro(f, nome, txt) {
-  const el = f.elements[nome];
+  const el = f.elements[nome] instanceof RadioNodeList ? f.elements[nome][0] : f.elements[nome]; // rádios: marca o primeiro
   if (el) { el.setAttribute('aria-invalid', 'true'); el.focus(); }
   msgForm(f, txt, 'erro');
   return false;
@@ -4569,13 +4703,31 @@ async function salvarForm(f) {
     if (todos('compras').some(c => c.id !== editando && c.fornecedorId === o.fornecedorId && !String(c.nf).localeCompare(o.nf, 'pt-BR', { sensitivity: 'base' }))) return marcarErro(f, 'nf', `Esta empresa já tem uma compra com a NF ${o.nf}.`);
     aviso = `Compra salva: NF ${o.nf}, ${fR(o.valor)}.`;
     manter = ['data'];
+  } else if (col === 'freelancers') {
+    if (!o.nome) return marcarErro(f, 'nome', 'Escreva o nome do freelancer.');
+    if (o.cpf && !cpfValido(normCpf(o.cpf))) return marcarErro(f, 'cpf', 'Confira o CPF: tem algum número errado ou faltando. Se não tiver o CPF, deixe em branco.');
+    o.cpf = normCpf(o.cpf);
+    const dono = o.cpf && todos('freelancers').find(x => x.id !== editando && x.cpf === o.cpf);
+    if (dono) return marcarErro(f, 'cpf', `${dono.nome} já tem este CPF.`);
+    aviso = `Freelancer salvo: ${o.nome}.`;
+  } else if (col === 'freelas') {
+    if (!o.data) return marcarErro(f, 'data', 'Escolha a data.');
+    if (!o.freelancerId) return marcarErro(f, 'freelancerId', 'Escolha o freelancer.');
+    if (!o.caminhaoId) return marcarErro(f, 'caminhaoId', 'Escolha o caminhão.');
+    for (const k of ['kmInicial', 'kmFinal']) if (o[k] != null && isNaN(o[k])) return marcarErro(f, k, 'O km tem que ser só números.');
+    o.kmRodados = kmFreela(o);
+    if (o.kmRodados < 0) return marcarErro(f, 'kmFinal', 'O km final não pode ser menor que o inicial.');
+    if (!(o.valor > 0)) return marcarErro(f, 'valor', 'Escreva o valor final, como 350,00.');
+    if (!TIPOS_FREELA[o.tipo]) return marcarErro(f, 'tipo', 'Marque se é diária, serviço ou empreitada.');
+    aviso = `Lançamento salvo: ${nomeFrl(o.freelancerId)}, ${nomeTipoFreela(o.tipo)}, ${fR(o.valor)}.`;
+    manter = ['data'];
   }
   // foto ou PDF do formulário (documento)
   const campoArq = $('input[type="file"]', f), arq = campoArq && campoArq.files && campoArq.files[0];
   if (arq && !tipoDoArquivo(arq)) { msgForm(f, msgArquivo({ code: 'unsupported_type' }), 'erro'); return; }
   if (arq && arq.size > LIMITE_ARQ) { msgForm(f, msgArquivo({ code: 'too_large' }), 'erro'); return; }
 
-  const id = editando || novoId({ abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', pneus: 'pneu', fretes: 'fre', jornadas: 'jor', compras: 'cmp', fornecedores: 'forn' }[col]);
+  const id = editando || novoId({ abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', pneus: 'pneu', fretes: 'fre', jornadas: 'jor', compras: 'cmp', fornecedores: 'forn', freelas: 'frl', freelancers: 'flc' }[col]);
   const reg = Object.assign({}, antigo || {}, o, { id });
   if (!antigo) reg.criadoEm = new Date().toISOString();
   delete reg.exemplo;
@@ -4603,7 +4755,7 @@ async function salvarForm(f) {
     await gravarVarios([principal, ...outras]);
     if (arquivoVelho) Arquivos.apagar(arquivoVelho);
     limparForm(f, manter);
-    if (f.id === 'f-cam' || f.id === 'f-semi' || f.id === 'f-mot' || f.id === 'f-fornecedor') f.hidden = true;
+    if (f.id === 'f-cam' || f.id === 'f-semi' || f.id === 'f-mot' || f.id === 'f-fornecedor' || f.id === 'f-freelancer') f.hidden = true;
     toast(aviso);
     if (col === 'abastecimentos') { const sel = f.elements.caminhaoId; if (sel) sel.focus(); }
   } catch (e) {
@@ -4636,6 +4788,7 @@ function editar(col, id) {
   if (col === 'fretes') { mostrarArquivoAtual(reg, f); ajustarFrete(); calcFrete(); $('#fre-nf').dataset.auto = compraDe(reg).nf || ''; }
   if (col === 'compras') mostrarArquivoAtual(reg, f);
   if (col === 'jornadas') calcJornada();
+  if (col === 'freelas') calcFreela();
   f.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const primeiro = $('input, select', f);
   if (primeiro) primeiro.focus({ preventScroll: true });
@@ -4647,7 +4800,7 @@ async function apagarRegistro(col, id) {
   if (!reg) { agendarRender(); return; }
   const ops = [['del', col, id]];
   if (col === 'caminhoes') {
-    const n = todos('dias').filter(r => r.caminhaoId === id).length + todos('abastecimentos').filter(a => a.caminhaoId === id).length + todos('manutencoes').filter(m => m.veiculoTipo === 'caminhao' && m.veiculoId === id).length + todos('documentos').filter(d => d.veiculoTipo === 'caminhao' && d.veiculoId === id).length + todos('fretes').filter(r => r.caminhaoId === id).length + todos('jornadas').filter(j => j.caminhaoId === id).length;
+    const n = todos('dias').filter(r => r.caminhaoId === id).length + todos('abastecimentos').filter(a => a.caminhaoId === id).length + todos('manutencoes').filter(m => m.veiculoTipo === 'caminhao' && m.veiculoId === id).length + todos('documentos').filter(d => d.veiculoTipo === 'caminhao' && d.veiculoId === id).length + todos('fretes').filter(r => r.caminhaoId === id).length + todos('jornadas').filter(j => j.caminhaoId === id).length + todos('freelas').filter(x => x.caminhaoId === id).length;
     if (n) { toast(`O ${mostraPlaca(reg.placa)} tem ${plural(n, 'lançamento', 'lançamentos')}. Para tirar da lista, edite e mude a situação para Fora da frota.`, true); agendarRender(); return; }
   }
   if (col === 'semirreboques') {
@@ -4663,6 +4816,10 @@ async function apagarRegistro(col, id) {
   if (col === 'fornecedores') {
     const n = todos('compras').filter(c => c.fornecedorId === id).length;
     if (n) { toast(`${reg.nome} tem ${plural(n, 'compra', 'compras')}. Apague cada compra antes de apagar a empresa.`, true); agendarRender(); return; }
+  }
+  if (col === 'freelancers') {
+    const n = todos('freelas').filter(x => x.freelancerId === id).length;
+    if (n) { toast(`${reg.nome} tem ${plural(n, 'lançamento', 'lançamentos')}. Apague cada lançamento antes de apagar o cadastro.`, true); agendarRender(); return; }
   }
   if (col === 'compras') { // o frete cancelado também conta: ele ainda aponta para a compra
     const n = todos('fretes').filter(r => r.compraId === id).length;
@@ -4938,6 +5095,11 @@ function planilha(tipo) {
     (UI.listaJornadas || []).slice().reverse().forEach(j => linhas.push([fmtData(j.data), placaC(j.caminhaoId), nomeMot(j.motoristaId), j.origem, j.destino, j.tipo, j.descricao, dec(j.horimetroInicial, 2), dec(j.horimetroFinal, 2), dec(j.horas, 2), dec(j.valorHora, 2), dec(j.valor, 2)]));
     return ['controle-jornada-munck-' + h + '.csv', csv(linhas)];
   }
+  if (tipo === 'freelas') {
+    const linhas = [['Data', 'Freelancer', 'CPF', 'Placa', 'Km inicial', 'Km final', 'Km rodados', 'Tipo', 'Valor final (R$)', 'Descrição', 'Observação']];
+    (UI.listaFreelas || []).slice().reverse().forEach(x => linhas.push([fmtData(x.data), nomeFrl(x.freelancerId), cpfFrl(x.freelancerId), placaC(x.caminhaoId), x.kmInicial, x.kmFinal, x.kmRodados, nomeTipoFreela(x.tipo), dec(x.valor, 2), x.descricao, x.obs]));
+    return ['freelance-' + h + '.csv', csv(linhas)];
+  }
   if (tipo === 'documentos') {
     const atuais = docsAtuais();
     const linhas = [['Categoria', 'Veículo', 'Placa', 'Renavam', 'Documento', 'Número', 'Emissão ou início', 'Vencimento', 'Situação', 'Valor (R$)', 'Arquivo', 'Observação', 'Seguradora', 'Apólice', 'Valor do seguro (R$)', 'Pagamento do seguro', 'Parcelas', 'Valor da parcela (R$)']];
@@ -5181,7 +5343,7 @@ function mostrarAba(aba) {
 }
 function rotear() {
   const h = (location.hash || '').replace('#', '');
-  mostrarAba(['painel', 'abastecer', 'manutencao', 'compras', 'fretes', 'jornada', 'documentos', 'relatorio', 'frota', 'pneus'].includes(h) ? h : 'painel');
+  mostrarAba(['painel', 'abastecer', 'manutencao', 'compras', 'fretes', 'jornada', 'freelance', 'documentos', 'relatorio', 'frota', 'pneus'].includes(h) ? h : 'painel');
 }
 
 function ligarEventos() {
@@ -5293,12 +5455,12 @@ function ligarEventos() {
       UI.categoria = el.value;
       try { localStorage.setItem(CHAVE_CAT, UI.categoria); } catch (er) { /* sem armazenamento */ }
       if (UI.relCam && !camNaCat(UI.relCam)) UI.relCam = '';
-      ['fa-cam', 'fm-veic', 'fdoc-veic', 'g-cam', 'mi-veic', 'ffre-cam', 'fjor-cam'].forEach(id => { const x = document.getElementById(id); if (x) x.value = ''; });
+      ['fa-cam', 'fm-veic', 'fdoc-veic', 'g-cam', 'mi-veic', 'ffre-cam', 'fjor-cam', 'ffrl-cam'].forEach(id => { const x = document.getElementById(id); if (x) x.value = ''; });
       UI.grafCam = '';
       UI.pendTroca = {};
       render();
     }
-    else if (['fa-cam', 'fa-mes', 'fm-veic', 'fm-mes', 'fdoc-veic', 'fdoc-sit', 'mi-veic', 'ffre-cam', 'ffre-sit', 'ffre-mes', 'fjor-cam', 'fjor-mes', 'fcmp-forn', 'fcmp-sit', 'fcmp-mes'].includes(el.id)) { UI.confirmar = null; render(); }
+    else if (['fa-cam', 'fa-mes', 'fm-veic', 'fm-mes', 'fdoc-veic', 'fdoc-sit', 'mi-veic', 'ffre-cam', 'ffre-sit', 'ffre-mes', 'fjor-cam', 'fjor-mes', 'fcmp-forn', 'fcmp-sit', 'fcmp-mes', 'ffrl-pes', 'ffrl-cam', 'ffrl-tipo', 'ffrl-mes'].includes(el.id)) { UI.confirmar = null; render(); }
     else if (el.id === 'doc-tipo' || el.id === 'doc-pag') ajustarDoc();
     else if (el.id === 'doc-arquivo') {
       const a = el.files && el.files[0];
@@ -5330,6 +5492,7 @@ function ligarEventos() {
     else if (f.id === 'f-man') calcPecas();
     else if (f.id === 'f-frete') calcFrete();
     else if (f.id === 'f-jornada') calcJornada();
+    else if (f.id === 'f-freela') calcFreela();
     else if (f.id === 'f-doc') calcDoc();
     else if (f.id === 'f-cam' || f.id === 'f-semi') sugerirEmpresa(f);
   });
@@ -5756,7 +5919,7 @@ function montarListasFixas() {
   preencher('#mot-sit', Object.entries(SIT_MOT));
   preencher('#pn-tipo', Object.entries(PNEU_TIPOS));
   preencher('#fpn-sit', [['', 'Todas as situações'], ...Object.entries(PNEU_SIT)]);
-  ['f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-pneu', 'f-frete', 'f-jornada', 'f-compra', 'f-fornecedor'].forEach(id => limparForm(document.getElementById(id)));
+  ['f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-pneu', 'f-frete', 'f-jornada', 'f-compra', 'f-fornecedor', 'f-freela', 'f-freelancer'].forEach(id => limparForm(document.getElementById(id)));
 }
 
 async function iniciar() {
