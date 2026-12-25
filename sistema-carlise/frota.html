@@ -129,7 +129,7 @@ p { margin: 0; }
 
 /* Números do período */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-@media (max-width: 520px) { #fre-kpis { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { #fre-kpis, #jor-kpis { grid-template-columns: 1fr 1fr; } }
 .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; container-type: inline-size; }
 .kpi-rot { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
 .kpi-val { font-family: var(--display); font-weight: 700; font-size: 2rem; font-size: min(2rem, 15cqi); line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -212,6 +212,7 @@ input[type="text"], input[type="date"], input:not([type]), select {
 select { cursor: pointer; }
 input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); background: var(--surface); }
 input[aria-invalid="true"] { border-color: var(--bad); }
+input[readonly] { background: var(--sunk); }
 .filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .filtros select { width: auto; max-width: 100%; min-height: 40px; padding: 7px 10px; font-size: 0.92rem; background: var(--surface); }
 .graf .filtros, .bloco-cab > .filtros { max-width: 100%; min-width: 0; }
@@ -413,6 +414,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     <a class="aba" role="tab" href="#abastecer" data-aba="abastecer">Abastecer</a>
     <a class="aba" role="tab" href="#manutencao" data-aba="manutencao">Manutenção</a>
     <a class="aba" role="tab" href="#fretes" data-aba="fretes">FRETES BERTOLINI <span class="cont" id="cont-fretes" hidden></span></a>
+    <a class="aba" role="tab" href="#jornada" data-aba="jornada">CONTROLE JORNADA MUNCK</a>
     <a class="aba" role="tab" href="#documentos" data-aba="documentos">Documentos <span class="cont" id="cont-docs" hidden></span></a>
     <a class="aba" role="tab" href="#relatorio" data-aba="relatorio">Relatório</a>
     <a class="aba" role="tab" href="#frota" data-aba="frota">Frota</a>
@@ -732,6 +734,45 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
         </div>
       </div>
       <div class="tabela-box"><table class="tabela" id="t-fretes"></table></div>
+    </section>
+  </section>
+
+  <!-- CONTROLE JORNADA MUNCK: as horas e o valor saem do horímetro -->
+  <section class="vista" id="v-jornada" data-vista="jornada" hidden>
+    <div class="kpis" id="jor-kpis"></div>
+
+    <form class="ficha" id="f-jornada" novalidate data-col="jornadas">
+      <div class="ficha-cab">
+        <h1 class="h1" data-novo="Lançar jornada do munck" data-editar="Corrigir jornada do munck">Lançar jornada do munck</h1>
+        <button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a correção</button>
+      </div>
+      <div class="campos">
+        <div class="campo"><label for="jor-data">Data</label><input type="date" id="jor-data" name="data"></div>
+        <div class="campo"><label for="jor-cam">Caminhão</label><select id="jor-cam" name="caminhaoId" data-lista="caminhoes"></select></div>
+        <div class="campo"><label for="jor-mot">Motorista</label><select id="jor-mot" name="motoristaId" data-lista="mot-opc"></select></div>
+        <div class="campo"><label for="jor-origem">Origem</label><input type="text" id="jor-origem" name="origem" autocomplete="off"></div>
+        <div class="campo"><label for="jor-destino">Destino</label><input type="text" id="jor-destino" name="destino" autocomplete="off"></div>
+        <div class="campo"><label for="jor-tipo">Tipo</label><input type="text" id="jor-tipo" name="tipo" list="lista-tipos-jornada" autocomplete="off"></div>
+        <div class="campo largo"><label for="jor-desc">Descrição</label><input type="text" id="jor-desc" name="descricao" autocomplete="off"></div>
+        <div class="campo"><label for="jor-hi">Horímetro inicial</label><input type="text" id="jor-hi" name="horimetroInicial" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+        <div class="campo"><label for="jor-hf">Horímetro final</label><input type="text" id="jor-hf" name="horimetroFinal" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+        <div class="campo"><label for="jor-horas">Horas trabalhadas</label><input type="text" id="jor-horas" readonly placeholder="—"><span class="dica">Horímetro final menos o inicial.</span></div>
+        <div class="campo"><label for="jor-vh">Valor por hora (R$)</label><input type="text" id="jor-vh" name="valorHora" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+        <div class="campo"><label for="jor-valor">Valor final (R$)</label><input type="text" id="jor-valor" readonly placeholder="—"><span class="dica">Horas trabalhadas × valor por hora.</span></div>
+      </div>
+      <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar jornada" data-editar="Salvar a correção">Salvar jornada</button><p class="f-msg" role="status"></p></div>
+    </form>
+
+    <section class="bloco">
+      <div class="bloco-cab">
+        <div><h2 class="h2">Jornadas lançadas</h2></div>
+        <div class="filtros">
+          <label class="sr" for="fjor-cam">Caminhão</label><select id="fjor-cam" data-lista="filtro-caminhoes" data-vazio="Todos os caminhões"></select>
+          <label class="sr" for="fjor-mes">Mês</label><select id="fjor-mes" data-lista="meses"></select>
+          <button class="btn ghost small" type="button" data-csv="jornadas">Baixar planilha (.csv)</button>
+        </div>
+      </div>
+      <div class="tabela-box"><table class="tabela" id="t-jornadas"></table></div>
     </section>
   </section>
 
@@ -1076,6 +1117,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
 <datalist id="lista-pecas"></datalist>
 <datalist id="lista-oficinas"></datalist>
 <datalist id="lista-cidades-frete"></datalist>
+<datalist id="lista-tipos-jornada"></datalist>
 <datalist id="lista-empresas"></datalist>
 <datalist id="lista-seguradoras"><option value="Porto Seguro"><option value="Tokio Marine"><option value="Allianz"><option value="HDI"><option value="Mapfre"><option value="Bradesco Seguros"><option value="Sompo"><option value="Zurich"><option value="Yelum (Liberty)"><option value="Suhai"><option value="Azul Seguros"><option value="Itaú Seguros"><option value="SulAmérica"></datalist>
 <datalist id="lista-marcas"><option value="Volvo"><option value="Scania"><option value="Mercedes-Benz"><option value="DAF"><option value="Volkswagen"><option value="Iveco"><option value="Ford"></datalist>
@@ -1092,7 +1134,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
    no próprio navegador (localStorage), com cópia em .json.
    ==================================================================== */
 
-const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'acessorios', 'sinistros', 'os', 'pneus', 'fretes'];
+const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'acessorios', 'sinistros', 'os', 'pneus', 'fretes', 'jornadas'];
 // só no Painel Deconto, gravadas só pelo servidor (o checklist do app do ponto): ficam fora das cópias e dos exemplos
 const COLS_SERVIDOR = ['checklists', 'pendencias'];
 const D = {};
@@ -1130,8 +1172,8 @@ const SIT_MOT = { ativo: 'Ativo', afastado: 'De férias ou afastado', desligado:
 const PILL_SIT = { rodando: 'ok', parado: '', oficina: 'warn', fora: '', ativo: 'ok', afastado: 'warn', desligado: '' };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const FORM_DA_COL = { abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', pneus: 'f-pneu', fretes: 'f-frete' };
-const VISTA_DO_FORM = { 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-pneu': 'pneus', 'f-frete': 'fretes' };
+const FORM_DA_COL = { abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', pneus: 'f-pneu', fretes: 'f-frete', jornadas: 'f-jornada' };
+const VISTA_DO_FORM = { 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-pneu': 'pneus', 'f-frete': 'fretes', 'f-jornada': 'jornada' };
 
 /* ---------- utilidades ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1811,6 +1853,7 @@ function render() {
   else if (UI.aba === 'abastecer') { renderListaAb(); calcAb(); }
   else if (UI.aba === 'manutencao') renderManut();
   else if (UI.aba === 'fretes') renderFretes();
+  else if (UI.aba === 'jornada') renderJornadas();
   else if (UI.aba === 'documentos') renderDocumentos();
   else if (UI.aba === 'relatorio') renderRelatorio();
   else if (UI.aba === 'frota') renderFrota();
@@ -1871,7 +1914,7 @@ function htmlLista(tipo, el) {
       const set = new Set();
       let m = h.slice(0, 7);
       for (let i = 0; i < 12; i++) { set.add(m); m = mesAnterior(m + '-01').slice(0, 7); }
-      for (const c of ['dias', 'abastecimentos', 'manutencoes', 'fretes']) for (const x of D[c].values()) if (x.data) set.add(x.data.slice(0, 7));
+      for (const c of ['dias', 'abastecimentos', 'manutencoes', 'fretes', 'jornadas']) for (const x of D[c].values()) if (x.data) set.add(x.data.slice(0, 7));
       const lista = Array.from(set).sort().reverse();
       return lista.map(v => `<option value="${v}">${esc(MESES[Number(v.slice(5)) - 1].replace(/^./, l => l.toUpperCase()) + ' de ' + v.slice(0, 4))}</option>`).join('') + '<option value="todos">Todos os meses</option>';
     }
@@ -1913,6 +1956,7 @@ function atualizarDatalists() {
   preencher('lista-postos', todos('abastecimentos').map(a => a.posto));
   preencher('lista-oficinas', todos('manutencoes').map(m => m.oficina));
   preencher('lista-cidades-frete', todos('fretes').map(r => r.cidade));
+  preencher('lista-tipos-jornada', todos('jornadas').map(j => j.tipo));
   preencher('lista-empresas', [...todos('caminhoes'), ...todos('semirreboques')].map(v => v.empresa));
 }
 
@@ -2602,6 +2646,44 @@ function renderFretes() {
       <td>${pillsFrete(r)}${r.entregueEm ? `<div class="fraco">${esc([fmtData(r.entregueEm), r.recebedor].filter(Boolean).join(' · '))}</div>` : ''}${r.arquivo ? celArquivo(r, 'fretes') : ''}</td><td class="acoes">${acoesHTML('fretes', r.id)}</td></tr>`; }),
     lista.length > 1 ? `<tr><td colspan="6">Total</td><td class="n">${fR(ped)}</td><td class="n">${fR(total)}</td><td colspan="2"></td></tr>` : null,
     'Nenhum frete com este filtro.');
+}
+
+/* ====================================================================
+   CONTROLE JORNADA MUNCK
+   ==================================================================== */
+/* a conta é feita em centésimos de hora e em centavos inteiros: 10,3 − 10,1 dá 0,2 h e o meio centavo sobe */
+function contaJornada(o) {
+  const h = Math.round((o.horimetroFinal - o.horimetroInicial) * 100);
+  return { horas: h / 100, valor: o.valorHora == null ? null : Math.round(h * Math.round(o.valorHora * 100) / 100) / 100 };
+}
+function calcJornada() {
+  const o = lerForm($('#f-jornada')), c = contaJornada(o), temHoras = o.horimetroInicial != null && o.horimetroFinal != null && c.horas >= 0;
+  $('#jor-horas').value = temHoras ? nf3.format(c.horas) : '';
+  $('#jor-valor').value = temHoras && c.valor != null && c.valor >= 0 ? nf2.format(c.valor) : '';
+}
+/* sem nenhum valor por hora lançado o total é "—", não R$ 0,00 */
+const valorJornadas = lista => (lista.some(j => j.valor != null) ? soma(lista, j => j.valor) : null);
+function renderJornadas() {
+  const daCat = todos('jornadas').filter(j => camNaCat(j.caminhaoId)), doMes = daCat.filter(j => (j.data || '').startsWith(hojeISO().slice(0, 7)));
+  const semValor = doMes.filter(j => j.valor == null).length;
+  $('#jor-kpis').innerHTML = cartoesKpi([
+    ['jornadas', 'Jornadas no mês', doMes.length, 'Lançadas em ' + nomeMes(hojeISO()), '', true],
+    ['horas', 'Horas no mês', fQtd(soma(doMes, j => j.horas), 'h'), 'Trabalhadas pelo horímetro', ''],
+    ['valor', 'Valor no mês', fR(valorJornadas(doMes)), semValor ? plural(semValor, 'jornada', 'jornadas') + ' sem valor por hora' : 'Horas × valor por hora', ''],
+  ]);
+  const fc = $('#fjor-cam').value, sem = '<span class="sem">—</span>';
+  const lista = daCat.filter(j => (!fc || j.caminhaoId === fc) && filtroMes('#fjor-mes', j.data))
+    .sort((a, b) => (b.data > a.data ? 1 : b.data < a.data ? -1 : b.horimetroInicial - a.horimetroInicial));
+  UI.listaJornadas = lista;
+  tabela('#t-jornadas', [['Data'], ['Caminhão'], ['Motorista'], ['Origem e destino'], ['Tipo e descrição'], ['Horímetro', 'n'], ['Horas', 'n'], ['Valor<br>por hora', 'n'], ['Valor<br>final', 'n'], ['', 'n']],
+    lista.map(j => `<tr>
+      <td class="d">${esc(fmtData(j.data))}</td><td>${celVeiculoCam(cam(j.caminhaoId), '')}</td><td>${esc(nomeMot(j.motoristaId)) || sem}</td>
+      <td>${j.origem || j.destino ? `${esc(j.origem) || '—'} → ${esc(j.destino) || '—'}` : sem}</td>
+      <td>${esc(j.tipo)}${j.descricao ? `<div class="fraco">${esc(j.descricao)}</div>` : j.tipo ? '' : sem}</td>
+      <td class="n" style="white-space:normal">${nf3.format(j.horimetroInicial)} → ${nf3.format(j.horimetroFinal)}</td><td class="n forte">${fQtd(j.horas, 'h')}</td>
+      <td class="n">${fR(j.valorHora)}</td><td class="n forte">${fR(j.valor)}</td><td class="acoes">${acoesHTML('jornadas', j.id)}</td></tr>`),
+    lista.length > 1 ? `<tr><td colspan="6">Total</td><td class="n">${fQtd(soma(lista, j => j.horas), 'h')}</td><td></td><td class="n">${fR(valorJornadas(lista))}</td><td></td></tr>` : null,
+    'Nenhuma jornada com este filtro.');
 }
 
 /* manutenção no Painel: o período e a categoria do Painel, e o veículo escolhido no bloco.
@@ -3346,6 +3428,8 @@ function planilhaTudo() {
   const trocas = todos('trocas').sort(porData).map(x => [dt(x.data), f(placaC(x.caminhaoId)), t(apelidoC(x.caminhaoId)), t(partesTroca(x).join(' · '))]);
   const fretes = todos('fretes').sort(porData).map(x => [dt(x.data), f(placaC(x.caminhaoId)), t(nomeMot(x.motoristaId)), t(x.cidade), t(x.nf), t(x.cte), t(x.horimetroInicial), t(x.horimetroFinal), t(freteHoras(x)),
     r(x.pedagio), r(x.valor), dt(x.prazo), t((SIT_FRETE[x.situacao] || SIT_FRETE.agendado)[0]), dt(x.saiuEm), dt(x.entregueEm), t(x.recebedor), t(x.arquivo ? 'Sim' : 'Não'), t(x.obs)]);
+  const jornadas = todos('jornadas').sort(porData).map(j => [dt(j.data), f(placaC(j.caminhaoId)), t(nomeMot(j.motoristaId)), t(j.origem), t(j.destino), t(j.tipo), t(j.descricao), t(j.horimetroInicial), t(j.horimetroFinal), t(j.horas),
+    r(j.valorHora), r(j.valor)]);
   return montarXlsx([
     aba('Caminhões', 'Caminhões e carros', ['Placa', 'Apelido', 'Categoria', 'Tipo', 'Marca', 'Modelo', 'Ano', 'Renavam', 'Chassi', 'Hodômetro (km)', 'Motorista', 'Semirreboque engatado', 'Situação', 'CRLV vence', 'Seguro', 'Seguro vence', 'Observação'],
       [11, 16, 13, 20, 14, 24, 11, 14, 20, 12, 20, 14, 12, 12, 9, 12, 60], caminhoes),
@@ -3365,6 +3449,8 @@ function planilhaTudo() {
     pneuAbaExcel(todos('pneus')),
     aba('Fretes Bertolini', 'Fretes Bertolini', ['Data do atendimento', 'Placa', 'Motorista', 'Cidade', 'NF', 'CT-e ou manifesto', 'Horímetro inicial', 'Horímetro final', 'Horas', 'Pedágio', 'Valor do frete', 'Entregar até', 'Situação', 'Saiu em', 'Entregue em', 'Quem recebeu', 'Comprovante', 'Observação'],
       [12, 11, 22, 20, 12, 18, 11, 11, 8, 12, 14, 12, 12, 12, 12, 20, 12, 40], fretes),
+    aba('Controle Jornada Munck', 'Controle Jornada Munck', ['Data', 'Placa', 'Motorista', 'Origem', 'Destino', 'Tipo', 'Descrição', 'Horímetro inicial', 'Horímetro final', 'Horas trabalhadas', 'Valor por hora', 'Valor final'],
+      [12, 11, 22, 20, 20, 18, 40, 11, 11, 12, 14, 14], jornadas),
   ]);
 }
 async function baixarTudoExcel() {
@@ -4139,6 +4225,7 @@ const PADROES = {
   'f-mot': () => ({ categoria: 'E', situacao: 'ativo' }),
   'f-pneu': () => ({ tipo: 'novo' }),
   'f-frete': () => ({ data: hojeISO(), situacao: 'agendado' }),
+  'f-jornada': () => ({ data: hojeISO() }),
 };
 function limparForm(f, manter) {
   const base = PADROES[f.id]();
@@ -4151,6 +4238,7 @@ function limparForm(f, manter) {
   if (f.id === 'f-man') { $('#man-km').placeholder = ''; ajustarCamposManut(); mostrarPecas([]); }
   if (f.id === 'f-doc') { delete f.dataset.substitui; $('#doc-arquivo').value = ''; $('#doc-arquivo-limpar').hidden = true; mostrarArquivoAtual(null); ajustarDoc(); }
   if (f.id === 'f-frete') { $('#fre-arquivo').value = ''; mostrarArquivoAtual(null, f); ajustarFrete(); calcFrete(); }
+  if (f.id === 'f-jornada') calcJornada();
 }
 function msgForm(f, txt, tipo) { const m = $('.f-msg', f); m.textContent = txt; m.className = 'f-msg ' + (tipo || ''); }
 function marcarErro(f, nome, txt) {
@@ -4295,13 +4383,23 @@ async function salvarForm(f) {
     else if (o.entregueEm < o.data) return marcarErro(f, 'entregueEm', 'A entrega não pode ser antes do atendimento.');
     aviso = `Frete salvo: ${mostraPlaca((cam(o.caminhaoId) || {}).placa || '')}, ${o.cidade}.`;
     manter = ['data'];
+  } else if (col === 'jornadas') {
+    if (!o.data) return marcarErro(f, 'data', 'Escolha a data.');
+    if (!o.caminhaoId) return marcarErro(f, 'caminhaoId', 'Escolha o caminhão.');
+    if (o.horimetroInicial == null || !(o.horimetroInicial >= 0)) return marcarErro(f, 'horimetroInicial', 'Escreva o horímetro inicial, como 1.250,5.');
+    if (o.horimetroFinal == null || !(o.horimetroFinal >= 0)) return marcarErro(f, 'horimetroFinal', 'Escreva o horímetro final, como 1.258,0.');
+    if (o.horimetroFinal < o.horimetroInicial) return marcarErro(f, 'horimetroFinal', 'O horímetro final não pode ser menor que o inicial.');
+    if (o.valorHora != null && !(o.valorHora >= 0)) return marcarErro(f, 'valorHora', 'Escreva o valor por hora, como 150,00, ou deixe em branco.');
+    Object.assign(o, contaJornada(o));
+    aviso = `Jornada salva: ${mostraPlaca((cam(o.caminhaoId) || {}).placa || '')}, ${fQtd(o.horas, 'h')}${o.valor == null ? '' : ', ' + fR(o.valor)}.`;
+    manter = ['data'];
   }
   // foto ou PDF do formulário (documento)
   const campoArq = $('input[type="file"]', f), arq = campoArq && campoArq.files && campoArq.files[0];
   if (arq && !tipoDoArquivo(arq)) { msgForm(f, msgArquivo({ code: 'unsupported_type' }), 'erro'); return; }
   if (arq && arq.size > LIMITE_ARQ) { msgForm(f, msgArquivo({ code: 'too_large' }), 'erro'); return; }
 
-  const id = editando || novoId({ abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', pneus: 'pneu', fretes: 'fre' }[col]);
+  const id = editando || novoId({ abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', pneus: 'pneu', fretes: 'fre', jornadas: 'jor' }[col]);
   const reg = Object.assign({}, antigo || {}, o, { id });
   if (!antigo) reg.criadoEm = new Date().toISOString();
   delete reg.exemplo;
@@ -4359,6 +4457,7 @@ function editar(col, id) {
   if (col === 'manutencoes') { ajustarCamposManut(); mostrarPecas(Array.isArray(reg.pecas) ? reg.pecas : []); }
   if (col === 'documentos') { ajustarDoc(); mostrarArquivoAtual(reg); }
   if (col === 'fretes') { ajustarFrete(); calcFrete(); mostrarArquivoAtual(reg, f); }
+  if (col === 'jornadas') calcJornada();
   f.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const primeiro = $('input, select', f);
   if (primeiro) primeiro.focus({ preventScroll: true });
@@ -4370,7 +4469,7 @@ async function apagarRegistro(col, id) {
   if (!reg) { agendarRender(); return; }
   const ops = [['del', col, id]];
   if (col === 'caminhoes') {
-    const n = todos('dias').filter(r => r.caminhaoId === id).length + todos('abastecimentos').filter(a => a.caminhaoId === id).length + todos('manutencoes').filter(m => m.veiculoTipo === 'caminhao' && m.veiculoId === id).length + todos('documentos').filter(d => d.veiculoTipo === 'caminhao' && d.veiculoId === id).length + todos('fretes').filter(r => r.caminhaoId === id).length;
+    const n = todos('dias').filter(r => r.caminhaoId === id).length + todos('abastecimentos').filter(a => a.caminhaoId === id).length + todos('manutencoes').filter(m => m.veiculoTipo === 'caminhao' && m.veiculoId === id).length + todos('documentos').filter(d => d.veiculoTipo === 'caminhao' && d.veiculoId === id).length + todos('fretes').filter(r => r.caminhaoId === id).length + todos('jornadas').filter(j => j.caminhaoId === id).length;
     if (n) { toast(`O ${mostraPlaca(reg.placa)} tem ${plural(n, 'lançamento', 'lançamentos')}. Para tirar da lista, edite e mude a situação para Fora da frota.`, true); agendarRender(); return; }
   }
   if (col === 'semirreboques') {
@@ -4379,7 +4478,7 @@ async function apagarRegistro(col, id) {
     const c = camDoSemi(id); if (c) ops.push(['set', 'caminhoes', Object.assign({}, c, { semirreboqueId: '' })]);
   }
   if (col === 'motoristas') {
-    const n = todos('dias').filter(r => r.motoristaId === id).length + todos('abastecimentos').filter(a => a.motoristaId === id).length + todos('fretes').filter(r => r.motoristaId === id).length;
+    const n = todos('dias').filter(r => r.motoristaId === id).length + todos('abastecimentos').filter(a => a.motoristaId === id).length + todos('fretes').filter(r => r.motoristaId === id).length + todos('jornadas').filter(j => j.motoristaId === id).length;
     if (n) { toast(`${reg.nome} aparece em ${plural(n, 'lançamento', 'lançamentos')}. Para tirar da lista, edite e mude a situação para Desligado.`, true); agendarRender(); return; }
     const c = camDoMot(id); if (c) ops.push(['set', 'caminhoes', Object.assign({}, c, { motoristaId: '' })]);
   }
@@ -4643,6 +4742,11 @@ function planilha(tipo) {
       fmtData(r.prazo), (SIT_FRETE[r.situacao] || SIT_FRETE.agendado)[0], fmtData(r.saiuEm), fmtData(r.entregueEm), r.recebedor, r.arquivo ? 'sim' : 'não', r.obs]));
     return ['fretes-bertolini-' + h + '.csv', csv(linhas)];
   }
+  if (tipo === 'jornadas') {
+    const linhas = [['Data', 'Placa', 'Motorista', 'Origem', 'Destino', 'Tipo', 'Descrição', 'Horímetro inicial', 'Horímetro final', 'Horas trabalhadas', 'Valor por hora (R$)', 'Valor final (R$)']];
+    (UI.listaJornadas || []).slice().reverse().forEach(j => linhas.push([fmtData(j.data), placaC(j.caminhaoId), nomeMot(j.motoristaId), j.origem, j.destino, j.tipo, j.descricao, dec(j.horimetroInicial, 2), dec(j.horimetroFinal, 2), dec(j.horas, 2), dec(j.valorHora, 2), dec(j.valor, 2)]));
+    return ['controle-jornada-munck-' + h + '.csv', csv(linhas)];
+  }
   if (tipo === 'documentos') {
     const atuais = docsAtuais();
     const linhas = [['Categoria', 'Veículo', 'Placa', 'Renavam', 'Documento', 'Número', 'Emissão ou início', 'Vencimento', 'Situação', 'Valor (R$)', 'Arquivo', 'Observação', 'Seguradora', 'Apólice', 'Valor do seguro (R$)', 'Pagamento do seguro', 'Parcelas', 'Valor da parcela (R$)']];
@@ -4886,7 +4990,7 @@ function mostrarAba(aba) {
 }
 function rotear() {
   const h = (location.hash || '').replace('#', '');
-  mostrarAba(['painel', 'abastecer', 'manutencao', 'fretes', 'documentos', 'relatorio', 'frota', 'pneus'].includes(h) ? h : 'painel');
+  mostrarAba(['painel', 'abastecer', 'manutencao', 'fretes', 'jornada', 'documentos', 'relatorio', 'frota', 'pneus'].includes(h) ? h : 'painel');
 }
 
 function ligarEventos() {
@@ -4971,6 +5075,7 @@ function ligarEventos() {
     const el = e.target;
     if (el.id === 'ab-cam') { preencherDoCaminhao('ab'); calcAb(); }
     else if (el.id === 'fre-cam') preencherDoCaminhao('fre');
+    else if (el.id === 'jor-cam') preencherDoCaminhao('jor');
     else if (el.id === 'fre-sit') ajustarFrete(true);
     else if (el.id === 'ab-comb' || el.id === 'ab-data') calcAb();
     else if (el.classList.contains('p-origem') || el.classList.contains('p-mat')) {
@@ -4986,12 +5091,12 @@ function ligarEventos() {
       UI.categoria = el.value;
       try { localStorage.setItem(CHAVE_CAT, UI.categoria); } catch (er) { /* sem armazenamento */ }
       if (UI.relCam && !camNaCat(UI.relCam)) UI.relCam = '';
-      ['fa-cam', 'fm-veic', 'fdoc-veic', 'g-cam', 'mi-veic', 'ffre-cam'].forEach(id => { const x = document.getElementById(id); if (x) x.value = ''; });
+      ['fa-cam', 'fm-veic', 'fdoc-veic', 'g-cam', 'mi-veic', 'ffre-cam', 'fjor-cam'].forEach(id => { const x = document.getElementById(id); if (x) x.value = ''; });
       UI.grafCam = '';
       UI.pendTroca = {};
       render();
     }
-    else if (['fa-cam', 'fa-mes', 'fm-veic', 'fm-mes', 'fdoc-veic', 'fdoc-sit', 'mi-veic', 'ffre-cam', 'ffre-sit', 'ffre-mes'].includes(el.id)) { UI.confirmar = null; render(); }
+    else if (['fa-cam', 'fa-mes', 'fm-veic', 'fm-mes', 'fdoc-veic', 'fdoc-sit', 'mi-veic', 'ffre-cam', 'ffre-sit', 'ffre-mes', 'fjor-cam', 'fjor-mes'].includes(el.id)) { UI.confirmar = null; render(); }
     else if (el.id === 'doc-tipo' || el.id === 'doc-pag') ajustarDoc();
     else if (el.id === 'doc-arquivo') {
       const a = el.files && el.files[0];
@@ -5022,6 +5127,7 @@ function ligarEventos() {
     if (f.id === 'f-ab') { const k = e.target.id; if (k === 'ab-preco' || k === 'ab-valor') f.dataset.ablFonte = k.slice(3); if (k === 'ab-litros' || k === 'ab-preco' || k === 'ab-valor') ablConta(f); calcAb(); }
     else if (f.id === 'f-man') calcPecas();
     else if (f.id === 'f-frete') calcFrete();
+    else if (f.id === 'f-jornada') calcJornada();
     else if (f.id === 'f-doc') calcDoc();
     else if (f.id === 'f-cam' || f.id === 'f-semi') sugerirEmpresa(f);
   });
@@ -5447,7 +5553,7 @@ function montarListasFixas() {
   preencher('#mot-sit', Object.entries(SIT_MOT));
   preencher('#pn-tipo', Object.entries(PNEU_TIPOS));
   preencher('#fpn-sit', [['', 'Todas as situações'], ...Object.entries(PNEU_SIT)]);
-  ['f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-pneu', 'f-frete'].forEach(id => limparForm(document.getElementById(id)));
+  ['f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-pneu', 'f-frete', 'f-jornada'].forEach(id => limparForm(document.getElementById(id)));
 }
 
 async function iniciar() {
