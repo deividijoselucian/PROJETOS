@@ -235,6 +235,7 @@ teste('conta: a empresa é obrigatória e vem da lista; a conta antiga sem empre
   const lista = await opcoes(p, '#c-empresa');
   assert.strictEqual(lista[0], 'Escolha a empresa');
   assert.deepStrictEqual(lista.filter(o => [DEC, MD, GP].includes(o)), [DEC, MD, GP]);
+  await p.selectOption('#c-tipo', 'pagar'); // a aba abre em Entrada
   await p.fill('#c-desc', 'Conta sem escolher');
   await p.fill('#c-valor', '120');
   await p.fill('#c-venc', dia(2));
