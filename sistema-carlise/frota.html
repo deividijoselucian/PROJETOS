@@ -2849,6 +2849,7 @@ function calcFreela() {
   const km = kmFreela(lerForm($('#f-freela')));
   $('#frl-km').value = km != null && km >= 0 ? nf0.format(km) : '';
 }
+const porDataDesc = (a, b) => (b.data > a.data ? 1 : b.data < a.data ? -1 : 0);
 function renderFreelance() {
   // os cartões são do mês escolhido na lista (e da categoria); os outros filtros só mudam a lista
   const doMes = todos('freelas').filter(x => camNaCat(x.caminhaoId) && filtroMes('#ffrl-mes', x.data)), mes = $('#ffrl-mes').value;
