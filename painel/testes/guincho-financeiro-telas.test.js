@@ -19,7 +19,7 @@ const PUBLICO = path.join(tmp, 'publico');
 const SENHA = 'senhaTeste1';
 fs.mkdirSync(PUBLICO, { recursive: true });
 fs.copyFileSync(path.join(RAIZ, 'financeiro', 'financeiro.html'), path.join(PUBLICO, 'financeiro.html'));
-fs.writeFileSync(path.join(PUBLICO, 'frota.html'), '<title>DECONTO</title>\n<p>pagina DECONTO</p>');
+fs.copyFileSync(path.join(RAIZ, 'sistema-carlise', 'frota.html'), path.join(PUBLICO, 'frota.html'));
 
 let proc = null, navegador = null;
 const errosDePagina = [];
@@ -75,6 +75,7 @@ test('Contas: as do guincho com a categoria Guincho e o link para a aba Guincho 
     for (const suf of ['receber', 'terceiro', 'reembolso']) assert.deepStrictEqual(await p.$$eval(linha(suf) + ' td.acoes > *', l => l.map(e => e.textContent)), ['Abrir no DECONTO'], suf);
     await p.click(linha('terceiro') + ' a.origem');
     await p.waitForURL(BASE + '/frota/#guincho');
+    await p.waitForSelector('.aba[data-aba="guincho"][aria-selected="true"]'); // abre na aba GUINCHO
 
     // Painel: o recebido dos guinchos é uma origem à parte; o pago ao terceiro, a categoria Guincho
     await p.goto(BASE + '/financeiro/');

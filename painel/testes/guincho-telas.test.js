@@ -103,6 +103,9 @@ const linhas = (p, t = '#t-guinchos', parte = 'tbody') => p.$$eval(`${t} ${parte
 const opcoes = (p, sel) => p.$$eval(sel + ' option', os => os.map(o => o.textContent));
 const visivel = (p, sel) => p.isVisible(sel);
 const erro = async (p, form, trecho) => { await p.click(form + ' button[type="submit"]'); assert.match(await p.textContent(form + ' .f-msg'), trecho); };
+// a subaba muda no hashchange, que pode chegar depois do clique (a página acabou de abrir): espera a marcada ser a do endereço
+const assentar = p => p.waitForFunction(() => document.querySelector('#gui-subabas a[aria-current="page"]')?.dataset.subaba === (location.hash.split('/')[1] || 'servicos'));
+const irSub = async (p, nome) => { await p.click(`#gui-subabas a:has-text("${nome}")`); await assentar(p); };
 
 teste('a aba GUINCHO vem depois de FRETES BERTOLINI; as subabas ficam no endereço e voltam ao recarregar', async () => {
   const ctx = await logado(), p = await abrir(ctx, '/frota/');
@@ -117,7 +120,7 @@ teste('a aba GUINCHO vem depois de FRETES BERTOLINI; as subabas ficam no endere�
   assert.ok(await visivel(p, '#f-guincho'));
   assert.ok(!(await visivel(p, '#f-seguradora')) && !(await visivel(p, '#f-terceirizado')));
   assert.match((await linhas(p))[0], /Nenhum serviço/);
-  await p.click('#gui-subabas a:has-text("Seguradoras")');
+  await irSub(p, 'Seguradoras');
   assert.strictEqual(new URL(p.url()).hash, '#guincho/seguradoras');
   assert.deepStrictEqual(await sub(), ['Seguradoras']);
   assert.ok(await visivel(p, '#f-seguradora'));
@@ -127,13 +130,15 @@ teste('a aba GUINCHO vem depois de FRETES BERTOLINI; as subabas ficam no endere�
   await p.waitForFunction(() => document.querySelector('#estado').textContent.trim() === 'Salvo no servidor');
   assert.deepStrictEqual(await sub(), ['Seguradoras'], 'recarregar fica na subaba');
   assert.ok(await visivel(p, '#f-seguradora'));
-  await p.click('#gui-subabas a:has-text("Terceirizados")');
+  await irSub(p, 'Terceirizados');
   assert.strictEqual(new URL(p.url()).hash, '#guincho/terceirizados');
   assert.ok(await visivel(p, '#f-terceirizado'));
   assert.ok(!(await visivel(p, '#f-seguradora')));
   await p.goBack();
+  await assentar(p);
   assert.deepStrictEqual(await sub(), ['Seguradoras'], 'o voltar do navegador volta à subaba anterior');
   await p.click('.aba[data-aba="guincho"]');
+  await assentar(p);
   assert.deepStrictEqual(await sub(), ['Serviços'], 'a aba GUINCHO abre em Serviços');
 });
 
@@ -181,7 +186,7 @@ teste('seguradoras e terceirizados: nome obrigatório, CNPJ conferido, formatado
   assert.strictEqual(segs.length, 2);
   assert.deepStrictEqual([segs.find(x => x.id === s.id).telefone, segs.find(x => x.id === s.id).cnpj], ['(41) 3000-1111', '11222333000181']);
 
-  await p.click('#gui-subabas a:has-text("Terceirizados")');
+  await irSub(p, 'Terceirizados');
   assert.match((await linhas(p, '#t-terceirizados'))[0], /Nenhuma empresa/);
   await erro(p, '#f-terceirizado', /nome da empresa/i);
   await p.fill('#ter-nome', 'Transportes Guincho Exemplo');
@@ -205,7 +210,7 @@ teste('seguradoras e terceirizados: nome obrigatório, CNPJ conferido, formatado
   await p.fill('#ter-cnpj', '98765432000198');
   await erro(p, '#f-terceirizado', /Transportes Guincho Exemplo já tem este CNPJ/);
   // no serviço: as seguradoras, o Particular e os terceirizados
-  await p.click('#gui-subabas a:has-text("Serviços")');
+  await irSub(p, 'Serviços');
   assert.deepStrictEqual(await opcoes(p, '#gui-seg'), ['Escolha a seguradora', 'Outra Seguradora', 'Seguradora Exemplo', 'Particular (sem seguradora)']);
   assert.deepStrictEqual(await opcoes(p, '#gui-ter'), ['Escolha a empresa', 'Transportes Guincho Exemplo']);
   await limpar(ctx);
@@ -434,7 +439,7 @@ teste('seguradora, terceirizado, caminhão e motorista com serviço não são ap
   await p.check('#gui-pago'); await p.check('#gui-reemb');
   assert.ok(await largura() <= 375, 'o formulário de terceiro sem rolagem de lado');
   // a seguradora com serviços, pela tela
-  await p.click('#gui-subabas a:has-text("Seguradoras")');
+  await irSub(p, 'Seguradoras');
   assert.ok(await largura() <= 375, 'Seguradoras sem rolagem de lado');
   assert.match(await p.textContent('#t-seguradoras'), /Seguradora Exemplo/);
   await semToast(p);
@@ -454,12 +459,12 @@ teste('seguradora, terceirizado, caminhão e motorista com serviço não são ap
   await p.click('#t-seguradoras [data-acao="apagar-sim"]');
   await toast(p, 'Apagado');
   assert.ok(!(await lista(ctx, 'seguradoras')).some(x => x.id === 'seg-2'));
-  await p.click('#gui-subabas a:has-text("Terceirizados")');
+  await irSub(p, 'Terceirizados');
   assert.ok(await largura() <= 375, 'Terceirizados sem rolagem de lado');
   // o outro navegador vê o serviço novo e o apagado sem recarregar
   await gravar(ctx, 'guinchos', servico('g-novo', { origem: 'Paranaguá', destino: 'Morretes' }));
   await outro.waitForFunction(() => document.querySelector('#t-guinchos').textContent.includes('Paranaguá → Morretes'), null, { timeout: 15000 });
-  await p.click('#gui-subabas a:has-text("Serviços")');
+  await irSub(p, 'Serviços');
   await semToast(p);
   await p.click('#t-guinchos [data-acao="apagar"][data-alvo="guinchos:g-novo"]');
   await p.click('#t-guinchos [data-acao="apagar-sim"]');
