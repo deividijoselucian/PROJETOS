@@ -10,7 +10,7 @@ module.exports = [
     id: 'frota', numero: 1, nome: 'DECONTO-AUTO-SOCORRO-TRANSPORTES', linha: 'PRESTADORA GP - MD TERRAPLANAGEM', pronto: true, // linha: escrito pequeno embaixo do nome
     descricao: 'Frota: abastecimento, manutenção, documentos com vencimento e relatório.',
     pagina: 'frota.html', arquivos: true, extras: [], cor: '#1C47B5',
-    cols: ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'checklists', 'pendencias', 'acessorios', 'sinistros', 'os', 'pneus', 'fretes', 'jornadas', 'compras', 'fornecedores'],
+    cols: ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'checklists', 'pendencias', 'acessorios', 'sinistros', 'os', 'pneus', 'fretes', 'jornadas', 'compras', 'fornecedores', 'freelas', 'freelancers'],
     // checklist antes da operação: só o servidor grava (o motorista manda pelo app do ponto; "resolvido" pela rota própria)
     soServidor: ['checklists', 'pendencias'],
     // antigas: saíram daqui (as multas foram para o RH); o que ficou gravado ainda é lido (dados, backup, contas), mas ninguém grava
