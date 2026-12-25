@@ -113,7 +113,7 @@ details.bloco summary { cursor: pointer; font-weight: 700; }
   #v-relatorio { display: flex !important; }
   .wrap { padding: 0; max-width: none; }
   .so-impressao { display: block; }
-  .rel-func { break-before: page; }
+  .rel-func:not(:first-of-type) { break-before: page; } /* um funcionário só: sem folha quase vazia antes */
   .tabela { font-size: 10pt; } .tabela th, .tabela td { padding: 3px 6px; }
   .rolar { overflow: visible; }
 }
@@ -246,6 +246,8 @@ details.tabela-dados summary { cursor: pointer; font-weight: 600; color: var(--m
         <label>Cargo <input id="fu-cargo" autocomplete="off"></label>
         <label>Jornada do dia <input id="fu-jornada" placeholder="8:48" autocomplete="off"></label>
         <label>Admissão <input type="date" id="fu-admissao"></label>
+        <label>Salário (R$) <input id="fu-salario" inputmode="decimal" autocomplete="off"></label>
+        <label>PIS <input id="fu-pis" inputmode="numeric" placeholder="000.00000.00-0" autocomplete="off"></label>
         <label>Situação <select id="fu-sit"><option value="ativo">Ativo</option><option value="desligado">Desligado</option></select></label>
         <label class="check"><input type="checkbox" id="fu-motorista"> Motorista — controla jornada</label>
       </div>
@@ -258,6 +260,7 @@ details.tabela-dados summary { cursor: pointer; font-weight: 600; color: var(--m
   <section id="v-relatorio" aria-label="Relatório do mês" hidden>
     <div class="filtros">
       <label>Mês <input type="month" id="m-mes"></label>
+      <label>Funcionário <select id="m-func"><option value="">Todos</option></select></label>
       <div class="botoes"><button class="btn" type="button" data-acao="excel">Baixar Excel</button><button class="btn sec" type="button" data-acao="imprimir">Imprimir ou salvar PDF</button></div>
     </div>
     <div id="m-conteudo" class="lista"></div>
@@ -526,6 +529,13 @@ const diaSemana = s => SEMANA[new Date(s + 'T12:00:00Z').getUTCDay()];
 const minutos = h => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 const fmtHoras = m => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
 const fmtCPF = c => (/^\d{11}$/.test(c || '') ? c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : c || '');
+const fmtPIS = p => (/^\d{11}$/.test(p || '') ? p.replace(/(\d{3})(\d{5})(\d{2})(\d)/, '$1.$2.$3-$4') : p || '');
+// PIS: 11 números; o último confere com os outros 10 (11 menos o resto da soma por 11; 10 e 11 viram 0). Só zeros não vale.
+function pisValido(p) {
+  if (!/^\d{11}$/.test(p) || !Number(p)) return false;
+  const dv = 11 - [3, 2, 9, 8, 7, 6, 5, 4, 3, 2].reduce((t, peso, i) => t + peso * p[i], 0) % 11;
+  return Number(p[10]) === (dv > 9 ? 0 : dv);
+}
 const fmtQuando = iso => { const d = new Date(iso); return d.toLocaleDateString('pt-BR', { timeZone: FUSO }) + ' ' + d.toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' }); };
 const NOME_TIPO = { entrada: 'Entrada', saida: 'Saída' };
 const SITUACAO = { direcao: 'Dirigindo', parado: 'Trabalhando parado', espera: 'Espera', refeicao: 'Refeição', descanso: 'Descanso' }; // as de painel/servidor/jornada.js
@@ -754,6 +764,8 @@ function editarFunc(id) {
   $('#fu-sit').value = f.situacao === 'desligado' ? 'desligado' : 'ativo';
   $('#fu-motorista').checked = f.controlaJornada === true;
   $('#fu-admissao').value = f.admissao || '';
+  $('#fu-salario').value = mulDec(f.salario);
+  $('#fu-pis').value = fmtPIS(f.pis);
   $('#fu-titulo').textContent = 'Editar ' + f.nome;
   $('#fu-cancelar').hidden = false;
   $('#fu-nome').focus();
@@ -797,7 +809,14 @@ async function salvarFunc() {
   if (cpf.length !== 11 && (cpf || $('#fu-sit').value === 'ativo')) return toast('Escreva o CPF (11 números): é com ele que o funcionário entra no app do ponto.', true);
   if (!jornadaMin) return toast('Escreva a jornada do dia em horas, como 8:48.', true);
   const id = editando || novoId('fu-'), antes = D.funcionarios.get(id), agora = new Date().toISOString();
-  const obj = Object.assign({ criadoEm: agora }, antes, { id, nome, cpf, cargo: $('#fu-cargo').value.trim(), jornadaMin, sabadoMin: semana.sabado, situacao: $('#fu-sit').value, controlaJornada: $('#fu-motorista').checked, admissao: $('#fu-admissao').value, alteradoEm: agora });
+  // salário e PIS: em branco pode (quem já estava cadastrado não tem); preenchido tem que estar certo
+  const salario = mulNum($('#fu-salario').value), pisEscrito = $('#fu-pis').value.trim(), pis = pisEscrito.replace(/\D/g, '');
+  if (salario != null && !(salario > 0)) return toast('Escreva o salário só com números, como 2.500,00, ou deixe em branco.', true);
+  if (pisEscrito && !pisValido(pis)) return toast('Confira o PIS: são 11 números e o último não confere com os outros.', true);
+  const mesmoPis = pis && todos('funcionarios').find(x => x.id !== id && x.pis === pis);
+  if (mesmoPis) return toast('Esse PIS já está no cadastro de ' + mesmoPis.nome + '.', true);
+  const obj = Object.assign({ criadoEm: agora }, antes, { id, nome, cpf, cargo: $('#fu-cargo').value.trim(), jornadaMin, sabadoMin: semana.sabado, situacao: $('#fu-sit').value, controlaJornada: $('#fu-motorista').checked, admissao: $('#fu-admissao').value,
+    salario: salario == null ? null : Math.round(salario * 100) / 100, pis, alteradoEm: agora });
   try {
     await api('PUT', 'api/dados/funcionarios/' + encodeURIComponent(id), obj);
     D.funcionarios.set(id, obj);
@@ -811,9 +830,9 @@ async function salvarFunc() {
 function renderFuncionarios() {
   const fs = todos('funcionarios').sort(porNome);
   $('#t-func').innerHTML = fs.length
-    ? '<thead><tr><th>Nome</th><th>Cargo</th><th class="num">Jornada</th><th>Situação</th><th>App do ponto</th></tr></thead><tbody>' + fs.map(f => {
+    ? '<thead><tr><th>Nome</th><th>Cargo</th><th class="num">Jornada</th><th class="num">Salário</th><th>Situação</th><th>App do ponto</th></tr></thead><tbody>' + fs.map(f => {
       const ativo = f.situacao !== 'desligado', id = esc(f.id), tem = D.acessos.has(f.id);
-      return `<tr><td><strong>${esc(f.nome)}</strong><br><span class="hint">${esc(fmtCPF(f.cpf))}</span></td><td>${esc(f.cargo)}</td><td class="num">${textoJornada(f)}</td>`
+      return `<tr><td><strong>${esc(f.nome)}</strong><br><span class="hint">${esc([fmtCPF(f.cpf), f.pis ? 'PIS ' + fmtPIS(f.pis) : ''].filter(Boolean).join(' · '))}</span></td><td>${esc(f.cargo)}</td><td class="num">${textoJornada(f)}</td><td class="num">${f.salario ? mulR(f.salario) : ''}</td>`
         + `<td>${ativo ? '<span class="pill ok">Ativo</span>' : '<span class="pill">Desligado</span>'}</td><td><div class="acoes">`
         + (ativo ? `<button type="button" class="btn${tem ? ' sec' : ''} mini" data-acao="senha" data-id="${id}">${tem ? 'Trocar senha' : 'Senha inicial'}</button>`
           + (tem ? `<button type="button" class="btn sec mini" data-acao="sair-celulares" data-id="${id}">Sair de todos os celulares</button>` : '') : '')
@@ -831,12 +850,22 @@ function diasDoMes(mes) {
 }
 const emitido = () => 'emitido em ' + fmtQuando(new Date().toISOString());
 const obsDia = l => [l.ferias ? 'Férias' : '', l.atf, ...l.problemas, l.ajustado ? 'ajustado pelo RH' : ''].filter(Boolean).join('; ');
+// o filtro de funcionário (Painel e Relatório do mês): todos os cadastrados, o desligado com a marca; devolve o escolhido
+function filtroFuncionario(sel) {
+  const v = sel.value;
+  sel.innerHTML = '<option value="">Todos</option>' + todos('funcionarios').sort(porNome).map(f => `<option value="${esc(f.id)}">${esc(f.nome)}${f.situacao === 'desligado' ? ' (desligado)' : ''}</option>`).join('');
+  sel.value = D.funcionarios.has(v) ? v : '';
+  return sel.value;
+}
+// o cabeçalho de cada funcionário no relatório (tela, impressão e Excel): sem o salário
+const cabFuncionario = f => [f.cpf ? 'CPF ' + fmtCPF(f.cpf) : '', f.pis ? 'PIS ' + fmtPIS(f.pis) : '', f.cargo, 'jornada do dia ' + fmtHoras(f.jornadaMin || 0)];
 /* Por funcionário (os ativos e quem teve registro no mês), cada dia do mês com entradas, saídas,
-   horas e o que passou da jornada daquele dia; os totais somam só os pares completos. */
-function relatorioMes(mes) {
+   horas e o que passou da jornada daquele dia; os totais somam só os pares completos.
+   fid: só esse funcionário (escolhido no filtro, sai mesmo desligado e sem registro no mês). */
+function relatorioMes(mes, fid) {
   const troca = trocas(), dias = diasDoMes(mes);
   const comRegistro = new Set(todos('pontos').filter(p => p.data && p.data.slice(0, 7) === mes).map(p => p.funcionarioId));
-  return todos('funcionarios').filter(f => f.situacao !== 'desligado' || comRegistro.has(f.id)).sort(porNome).map(f => {
+  return todos('funcionarios').filter(f => (fid ? f.id === fid : f.situacao !== 'desligado' || comRegistro.has(f.id))).sort(porNome).map(f => {
     const linhas = dias.map(data => {
       const r = diaDe(f.id, data, troca);
       return { data, tem: r.marcas.length > 0, entradas: r.marcas.filter(m => m.tipo === 'entrada').map(m => m.hora), saidas: r.marcas.filter(m => m.tipo === 'saida').map(m => m.hora),
@@ -848,19 +877,19 @@ function relatorioMes(mes) {
 }
 function renderRelatorio() {
   if (!$('#m-mes').value) $('#m-mes').value = hojeISO().slice(0, 7);
-  const mes = $('#m-mes').value, R = relatorioMes(mes);
+  const mes = $('#m-mes').value, fid = filtroFuncionario($('#m-func')), R = relatorioMes(mes, fid);
   const num = (v, cls) => `<td class="num${cls ? ' ' + cls : ''}">${v}</td>`;
   const resumo = `<section class="bloco"><h2>Resumo de ${nomeMes(mes)}</h2><div class="rolar"><table class="tabela" id="m-resumo"><thead><tr><th>Funcionário</th><th>Cargo</th><th class="num">Jornada do dia</th><th class="num">Dias com registro</th><th class="num">Horas do mês</th><th class="num">Acima da jornada</th><th>Pendências</th></tr></thead><tbody>`
     + (R.map(x => `<tr data-func="${esc(x.f.id)}"><td><strong>${esc(x.f.nome)}</strong><br><span class="hint">${esc(fmtCPF(x.f.cpf))}</span></td><td>${esc(x.f.cargo)}</td>${num(fmtHoras(x.f.jornadaMin || 0))}${num(x.dias)}${num(fmtHoras(x.minutos))}${num(fmtHoras(x.extra))}`
       + `<td>${x.pendentes ? `<span class="pill bad">${x.pendentes} ${x.pendentes === 1 ? 'dia' : 'dias'} com marcação incompleta</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="vazio">Nenhum funcionário.</td></tr>')
     + '</tbody></table></div></section>';
   const blocos = R.map(x => `<section class="bloco rel-func" data-func="${esc(x.f.id)}"><h2>${esc(x.f.nome)}</h2>`
-    + `<p class="hint">${esc([x.f.cpf ? 'CPF ' + fmtCPF(x.f.cpf) : '', x.f.cargo, 'jornada do dia ' + fmtHoras(x.f.jornadaMin || 0), nomeMes(mes)].filter(Boolean).join(' · '))}</p>`
+    + `<p class="hint">${esc([...cabFuncionario(x.f), nomeMes(mes)].filter(Boolean).join(' · '))}</p>`
     + '<div class="rolar"><table class="tabela"><thead><tr><th>Dia</th><th>Entradas</th><th>Saídas</th><th class="num">Horas</th><th class="num">Acima da jornada</th><th>Observação</th></tr></thead><tbody>'
     + x.linhas.map(l => `<tr data-dia="${l.data}"${l.problemas.length ? ' class="marcado"' : ''}><td>${diaSemana(l.data)} ${dataBR(l.data).slice(0, 5)}</td><td>${l.entradas.join(', ')}</td><td>${l.saidas.join(', ')}</td>`
       + `${num(l.tem ? fmtHoras(l.minutos) : '')}${num(l.extra ? fmtHoras(l.extra) : '')}<td>${esc(obsDia(l))}</td></tr>`).join('')
     + `<tr class="total"><td colspan="3">Total do mês</td>${num(fmtHoras(x.minutos), 'total-horas')}${num(fmtHoras(x.extra), 'total-extra')}<td></td></tr></tbody></table></div></section>`).join('');
-  $('#m-conteudo').innerHTML = `<p class="so-impressao"><strong>Deconto · Controle interno de ponto · ${nomeMes(mes)}</strong> · ${emitido()} · não é o ponto oficial (REP-P)</p>` + resumo + blocos;
+  $('#m-conteudo').innerHTML = `<p class="so-impressao"><strong>Deconto · Controle interno de ponto · ${nomeMes(mes)}</strong> · ${emitido()} · não é o ponto oficial (REP-P)</p>` + (fid ? '' : resumo) + blocos; // um só: o bloco dele já traz o total
 }
 
 /* ---------- Excel (xlsx feito aqui mesmo: zip sem compressão, como no Controle de Operação) ---------- */
@@ -964,8 +993,8 @@ function montarXlsx(abas) {
 }
 // horas no Excel: fração do dia, com o formato [h]:mm (soma passando de 24 h)
 const xH = (min, s = XS.hora) => ({ v: min / 1440, s });
-function planilhaMes(mes) {
-  const R = relatorioMes(mes), sub = 'Controle interno de ponto (não é o REP-P) · ' + emitido();
+function planilhaMes(mes, fid) {
+  const R = relatorioMes(mes, fid), sub = 'Controle interno de ponto (não é o REP-P) · ' + emitido();
   const cab = l => l.map(v => ({ v, s: XS.cab }));
   const resumo = { nome: 'Resumo', larguras: [30, 16, 24, 12, 12, 12, 14, 14], linhas: [
     [{ v: 'Ponto de ' + nomeMes(mes), s: XS.titulo }], [{ v: sub, s: XS.fraco }], [],
@@ -975,19 +1004,20 @@ function planilhaMes(mes) {
   ] };
   const abas = R.map(x => ({ nome: x.f.nome, larguras: [12, 7, 18, 18, 10, 12, 36], linhas: [
     [{ v: x.f.nome + ' · ' + nomeMes(mes), s: XS.titulo }],
-    [{ v: [x.f.cpf ? 'CPF ' + fmtCPF(x.f.cpf) : '', x.f.cargo, 'jornada do dia ' + fmtHoras(x.f.jornadaMin || 0), sub].filter(Boolean).join(' · '), s: XS.fraco }], [],
+    [{ v: [...cabFuncionario(x.f), sub].filter(Boolean).join(' · '), s: XS.fraco }], [],
     cab(['Data', 'Dia', 'Entradas', 'Saídas', 'Horas', 'Acima da jornada', 'Observação']),
     ...x.linhas.map(l => [{ d: l.data }, { v: diaSemana(l.data), s: XS.txt }, { v: l.entradas.join(', '), s: XS.txt }, { v: l.saidas.join(', '), s: XS.txt },
       l.tem ? xH(l.minutos) : { v: '', s: XS.txt }, l.extra ? xH(l.extra) : { v: '', s: XS.txt }, { v: obsDia(l), s: l.problemas.length ? XS.marcado : XS.txt }]),
     [{ v: 'Total do mês', s: XS.totalTxt }, { v: '', s: XS.totalTxt }, { v: '', s: XS.totalTxt }, { v: '', s: XS.totalTxt }, xH(x.minutos, XS.horaTotal), xH(x.extra, XS.horaTotal), { v: '', s: XS.totalTxt }],
   ] }));
-  return montarXlsx([resumo, ...abas]);
+  return montarXlsx(fid ? abas : [resumo, ...abas]);
 }
 function baixarExcel() {
-  const mes = $('#m-mes').value || hojeISO().slice(0, 7);
+  const mes = $('#m-mes').value || hojeISO().slice(0, 7), f = D.funcionarios.get($('#m-func').value);
   let arq;
-  try { arq = planilhaMes(mes); } catch (e) { toast('Não consegui montar a planilha.', true); return; }
-  baixar(arq, 'ponto-' + mes + '.xlsx');
+  try { arq = planilhaMes(mes, f && f.id); } catch (e) { toast('Não consegui montar a planilha.', true); return; }
+  // um funcionário só: o nome dele vai no nome do arquivo, sem acento nem espaço
+  baixar(arq, 'ponto-' + mes + (f ? '-' + String(f.nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : '') + '.xlsx');
 }
 function baixar(arq, nome) {
   const url = URL.createObjectURL(arq), a = document.createElement('a');
@@ -2220,9 +2250,8 @@ const tabelaHtml = (cab, linhas, total) => `<thead><tr>${cab.map((c, i) => `<th$
   + (total ? `<tr class="total">${total.map((c, i) => `<td${i ? ' class="num"' : ''}>${esc(c)}</td>`).join('')}</tr>` : '') + '</tbody>';
 function renderPainel() {
   if (!$('#p-mes').value) $('#p-mes').value = hojeISO().slice(0, 7);
-  const sel = $('#p-func'), v = sel.value;
-  sel.innerHTML = '<option value="">Todos</option>' + todos('funcionarios').sort(porNome).map(f => `<option value="${esc(f.id)}">${esc(f.nome)}${f.situacao === 'desligado' ? ' (desligado)' : ''}</option>`).join('');
-  sel.value = D.funcionarios.has(v) ? v : '';
+  const sel = $('#p-func');
+  filtroFuncionario(sel);
   const mes = $('#p-mes').value, P = painelDados(mes, sel.value), t = P.t, meses = P.meses, nm = nomeMes(mes);
   pedirJornadaPainel(mes);
   $('#p-impressao').innerHTML = `<strong>Deconto · Painel do RH · ${nm} · ${esc(P.filtro)}</strong> · ${emitido()} · controle interno, não é o ponto oficial (REP-P)`;
@@ -2454,7 +2483,7 @@ document.addEventListener('click', e => {
   else if (acao === 'painel-excel') baixarExcelPainel();
   else if (acao === 'sair') api('POST', '/api/sair', {}).catch(() => {}).then(() => { location.href = '/entrar'; });
 });
-['#r-dia', '#r-func', '#m-mes', '#j-mes', '#p-mes', '#p-func'].forEach(s => $(s).addEventListener('change', render));
+['#r-dia', '#r-func', '#m-mes', '#m-func', '#j-mes', '#p-mes', '#p-func'].forEach(s => $(s).addEventListener('change', render));
 window.addEventListener('hashchange', render);
 if (window.PAINEL) {
   $('#quem-nome').textContent = window.PAINEL.nome || window.PAINEL.usuario || '';
