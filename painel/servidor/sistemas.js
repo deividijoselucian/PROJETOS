@@ -53,9 +53,10 @@ module.exports = [
   {
     id: 'estoque', numero: 7, nome: 'Compras', pronto: true,
     descricao: 'Estoque de materiais, pneus e tanques de diesel: compras, saídas, medições, saldo e avisos. Ligado ao DECONTO.',
-    pagina: 'estoque.html', arquivos: false, extras: [], cor: '#4D7C0F',
+    pagina: 'estoque.html', arquivos: true, extras: [], cor: '#4D7C0F',
     // o saldo não é guardado: o servidor calcula (estoque.js) com o Abastecimento e as Manutenções dos outros
-    cols: ['materiais', 'movimentos'],
+    // fornecedores: onde as compras são feitas; cada compra guarda o id do seu, o da empresa (do cadastro do Financeiro) e o arquivo da NF
+    cols: ['materiais', 'movimentos', 'fornecedores'],
   },
   {
     id: 'relatorios', numero: 8, nome: 'Relatórios', pronto: true,

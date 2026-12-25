@@ -116,6 +116,11 @@ input[type="text"], input[type="date"], input[type="time"], input:not([type]), s
   border-radius: 8px; padding: 9px 11px; min-height: 44px; width: 100%; min-width: 0;
 }
 select { cursor: pointer; }
+input[type="file"] { font: inherit; font-size: 0.92rem; max-width: 100%; min-width: 0; }
+.campo > label.marcar { font-weight: 400; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.marcar input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.campo .dica a { color: var(--accent); }
+#bloco-forn { scroll-margin-top: 90px; }
 input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); background: var(--surface); }
 [aria-invalid="true"] { border-color: var(--bad) !important; }
 .filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -155,7 +160,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 details.tabela-dados > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 0.92rem; padding: 6px 0; min-height: 36px; }
 /* Baixar PDF: imprime indicadores, gráficos e saldo; sem barra, formulários e botões */
 @media print {
-  .barra, .ficha, .filtros, #bloco-movs, .toast, .dica-graf, details.tabela-dados, button, select { display: none !important; }
+  .barra, .ficha, .filtros, #bloco-movs, #bloco-forn, .toast, .dica-graf, details.tabela-dados, button, select { display: none !important; }
   body { background: #FFFFFF; }
   .wrap { padding: 0; max-width: none; }
   .graficos { grid-template-columns: 1fr; }
@@ -243,13 +248,16 @@ details.tabela-dados > summary { cursor: pointer; color: var(--accent); font-wei
       <div class="campo"><label for="mov-mat">Material ou tanque</label><select id="mov-mat"></select></div>
       <div class="campo"><label for="mov-qtd" id="mov-qtd-rot">Quantidade</label><input id="mov-qtd" inputmode="decimal" autocomplete="off"><span class="dica" id="mov-qtd-dica"></span></div>
       <div class="campo" data-so="entrada"><label for="mov-vu">Valor unitário (R$)</label><input id="mov-vu" inputmode="decimal" autocomplete="off" placeholder="Ex.: 5,89"></div>
-      <div class="campo" data-so="entrada"><label for="mov-forn">Fornecedor</label><input id="mov-forn" autocomplete="off" list="lista-fornecedores"></div>
-      <div class="campo" data-so="entrada"><label for="mov-nota">Nota</label><input id="mov-nota" autocomplete="off"></div>
+      <div class="campo" data-so="entrada"><label for="mov-emp">Empresa</label><select id="mov-emp"></select><span class="dica">De qual das suas empresas é a compra. A lista é a do cadastro do Financeiro.</span></div>
+      <div class="campo" data-so="entrada"><label for="mov-forn">Fornecedor</label><select id="mov-forn"></select><span class="dica">Onde foi comprado. Não está na lista? Cadastre em <a href="#bloco-forn">Fornecedores</a>, no fim da página.</span></div>
+      <div class="campo" data-so="entrada"><label for="mov-nota">Nº da nota fiscal (NF)</label><input id="mov-nota" autocomplete="off"></div>
+      <div class="campo" data-so="entrada"><label for="mov-arq">Arquivo da NF (PDF ou foto)</label><input type="file" id="mov-arq" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif"><span class="dica" id="mov-arq-dica"></span><label class="marcar" id="mov-arq-tirar-box" hidden><input type="checkbox" id="mov-arq-tirar"> Tirar o arquivo desta nota</label></div>
+      <div class="campo" data-so="entrada"><label class="marcar"><input type="checkbox" id="mov-frete"> Precisa de frete</label></div>
       <div class="campo" data-so="saida"><label for="mov-cam">Caminhão (opcional)</label><select id="mov-cam"></select><span class="dica">Não entra no custo do caminhão. Para isso, lance como peça na Manutenção.</span></div>
       <div class="campo" data-so="saida"><label for="mov-quem">Quem pegou</label><input id="mov-quem" autocomplete="off"></div>
       <div class="campo largo"><label for="mov-obs">Observação</label><input id="mov-obs" autocomplete="off"></div>
     </div>
-    <div class="acoes-linha"><button class="btn" type="submit">Salvar</button><span class="f-msg" role="status"></span></div>
+    <div class="acoes-linha"><button class="btn" type="submit">Salvar</button><button class="btn ghost" type="button" data-acao="cancelar-mov" hidden>Cancelar</button><span class="f-msg" role="status"></span></div>
   </form>
 
   <section class="bloco">
@@ -283,9 +291,27 @@ details.tabela-dados > summary { cursor: pointer; color: var(--accent); font-wei
     <div class="bloco-cab"><div><h2 class="h2" id="movs-titulo">Histórico</h2><p class="hint">De onde veio cada entrada e saída. O que tem data igual ou antes de uma medição já está dentro dela.</p></div><button class="btn ghost small" type="button" data-acao="fechar-movs">Fechar</button></div>
     <div class="tabela-box"><table class="tabela" id="movs"></table></div>
   </section>
+
+  <section class="bloco" id="bloco-forn">
+    <div class="bloco-cab">
+      <div><h2 class="h2">Fornecedores</h2><p class="hint">Onde as compras são feitas. Cada compra é de um fornecedor desta lista.</p></div>
+      <button class="btn small" type="button" data-acao="novo-forn">Cadastrar fornecedor</button>
+    </div>
+    <div class="tabela-box"><table class="tabela" id="t-forn"></table></div>
+  </section>
+
+  <form class="ficha" id="f-forn" novalidate hidden>
+    <div class="ficha-cab"><h2 class="h2" id="forn-titulo">Cadastrar fornecedor</h2></div>
+    <div class="campos">
+      <div class="campo"><label for="forn-nome">Nome</label><input id="forn-nome" autocomplete="off" placeholder="Ex.: Auto Peças do Centro"></div>
+      <div class="campo"><label for="forn-cnpj">CNPJ</label><input id="forn-cnpj" autocomplete="off" placeholder="00.000.000/0000-00"><span class="dica">Pode ficar em branco.</span></div>
+      <div class="campo"><label for="forn-tel">Telefone</label><input id="forn-tel" autocomplete="off" inputmode="tel"></div>
+      <div class="campo"><label for="forn-cidade">Cidade</label><input id="forn-cidade" autocomplete="off"></div>
+    </div>
+    <div class="acoes-linha"><button class="btn" type="submit">Salvar</button><button class="btn ghost" type="button" data-acao="fechar-forn">Cancelar</button><span class="f-msg" role="status"></span></div>
+  </form>
   </div>
 </main>
-<datalist id="lista-fornecedores"></datalist>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script>
@@ -302,7 +328,11 @@ const UNIDADES = ['un', 'L', 'kg', 'm'];
 const COMBUSTIVEIS = ['Diesel S10', 'Diesel S500', 'Arla 32'];
 const SITUACAO = { ok: ['ok', 'Ok'], baixo: ['warn', 'Baixo'], zerado: ['bad', 'Zerado'], negativo: ['bad', 'Negativo'] };
 const CAMPOS_MAT = ['nome', 'categoria', 'unidade', 'local', 'minimo', 'capacidade', 'combustivel', 'ativo', 'criadoEm'];
-const S = { materiais: [], movimentos: [], caminhoes: [], porId: new Map() };
+// o arquivo da NF: os mesmos tipos e o mesmo limite do anexo da conta, no Financeiro
+const TIPOS_ARQ = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const LIMITE_ARQ = 15 * 1024 * 1024;
+const DICA_ARQ = 'PDF ou foto, até 15 MB. Nota com vários materiais: anexe uma vez só, que vale para as outras compras do mesmo fornecedor com o mesmo número.';
+const S = { materiais: [], movimentos: [], caminhoes: [], fornecedores: [], empresas: [], porId: new Map() };
 const UI = { mat: '', confirmar: '', modo: 'carregando', semConexao: false };
 
 /* ---------- utilidades ---------- */
@@ -333,6 +363,23 @@ function mostraPlaca(p) { return /^[A-Z]{3}\d{4}$/.test(p || '') ? p.slice(0, 3)
 const nomeTanque = n => (/^tanque\b/i.test(n) ? n : 'Tanque ' + n);
 const ativos = () => S.materiais.filter(m => m.ativo !== false);
 const temMovimento = id => S.movimentos.some(x => x.materialId === id);
+const porNome = (a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR');
+// número do registro de volta para o campo, sem arredondar (o litro tem 3 casas e o preço do diesel, 4)
+const numCampo = n => (n == null ? '' : String(n).replace('.', ','));
+/* CNPJ, como no DECONTO: 14 caracteres, e os dois últimos conferem os outros. Os 12 primeiros podem ter letra (o CNPJ novo, de julho de 2026) */
+const normCnpj = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const fmtCnpj = s => normCnpj(s).replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
+function cnpjValido(s) {
+  if (!/^[A-Z\d]{12}\d\d$/.test(s) || /^0+$/.test(s)) return false;
+  const confere = n => { let t = 0; for (let i = 0; i < n; i++) t += (s.charCodeAt(i) - 48) * ((n - i - 1) % 8 + 2); return (t % 11 < 2 ? 0 : 11 - t % 11) === +s[n]; };
+  return confere(12) && confere(13);
+}
+/* A compra (movimento de entrada daqui) vem com "reg", o registro como foi gravado, e "arquivoNF", o arquivo da NF:
+   o dela ou o de outra compra do mesmo fornecedor com o mesmo número (a conta é do servidor, estoque.js). */
+const comprasDoForn = id => S.movimentos.filter(x => x.reg && x.reg.fornecedorId === id).length;
+const compraEmCorrecao = () => S.movimentos.find(x => x.reg && x.id === $('#f-mov').dataset.editando) || null;
+// a empresa da compra: o nome de hoje no cadastro do Financeiro; a que foi desativada fica com o nome guardado na compra
+const empNome = r => (S.empresas.find(e => e.id === r.empresaId) || {}).nome || r.empresa || '';
 // só os campos do cadastro: o que o servidor calcula (saldo, situação...) não vai para o registro
 const cru = m => Object.fromEntries(CAMPOS_MAT.filter(k => m[k] !== undefined).map(k => [k, m[k]]));
 let toastTimer = null;
@@ -366,6 +413,8 @@ async function lerSaldos() {
   S.materiais = (d.materiais || []).map(m => Object.assign(m, { nome: String(m.nome || '(sem nome)') })); // registro sem nome não quebra a tela
   S.movimentos = d.movimentos || [];
   S.caminhoes = d.caminhoes || [];
+  S.fornecedores = d.fornecedores || [];
+  S.empresas = d.empresas || [];
   S.porId = new Map(S.materiais.map(m => [m.id, m]));
   UI.modo = 'servidor';
   UI.semConexao = false;
@@ -398,6 +447,24 @@ function ouvirServidor() {
 }
 async function gravar(col, obj) { await api('PUT', `api/dados/${col}/${encodeURIComponent(obj.id)}`, obj); pedirSaldos(); }
 async function apagar(col, id) { await api('DELETE', `api/dados/${col}/${encodeURIComponent(id)}`); pedirSaldos(); }
+async function enviarArquivo(arq) {
+  let r;
+  try { r = await fetch('api/arquivos', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': arq.type, 'X-Nome-Arquivo': encodeURIComponent(arq.name || 'documento') }, body: arq }); } catch (e) { throw { code: 'servidor' }; }
+  const d = await r.json().catch(() => null);
+  if (r.status === 401) { location.href = '/entrar'; throw { code: 'sessao' }; }
+  if (!r.ok || !d) throw { code: 'servidor', message: (d && d.erro) || 'Não consegui enviar o arquivo da NF.' };
+  return d;
+}
+/* Apagar a compra que guarda o arquivo da NF: o arquivo passa para outra compra da mesma nota que o usa, para a nota
+   não ficar sem ele. O arquivo em si fica no servidor, como o anexo de uma conta apagada no Financeiro. */
+async function apagarMov(id) {
+  const x = S.movimentos.find(y => y.sistema === 'estoque' && y.id === id), a = x && x.reg && x.reg.arquivo;
+  const outra = a && S.movimentos.find(y => y.reg && y.id !== id && !y.reg.arquivo && y.arquivoNF && y.arquivoNF.id === a.id);
+  if ($('#f-mov').dataset.editando === id) limparMov(false);
+  if (!outra) return apagar('movimentos', id);
+  await api('POST', 'api/lote', { ops: [{ tipo: 'set', col: 'movimentos', obj: Object.assign({}, outra.reg, { arquivo: a }) }, { tipo: 'del', col: 'movimentos', id }] });
+  pedirSaldos();
+}
 
 /* ---------- avisos ---------- */
 function avisosEstoque() {
@@ -434,8 +501,10 @@ function renderListas() {
   const mats = ativos().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   trocarOpcoes($('#mov-mat'), '<option value="">Escolha</option>' + mats.map(m => `<option value="${esc(m.id)}">${esc(m.nome)} (${esc(fQ(m.saldo, m.unidade))})</option>`).join(''));
   trocarOpcoes($('#mov-cam'), '<option value="">Nenhum</option>' + S.caminhoes.filter(c => c.situacao !== 'fora').sort((a, b) => String(a.placa).localeCompare(String(b.placa))).map(c => `<option value="${esc(c.id)}">${esc(mostraPlaca(c.placa))}</option>`).join(''));
-  const forn = new Set(S.movimentos.filter(x => x.tipo === 'entrada' && x.texto).map(x => x.texto.split(' · ')[0]));
-  $('#lista-fornecedores').innerHTML = [...forn].slice(0, 200).map(x => `<option value="${esc(x)}">`).join('');
+  // a empresa: as ativas do cadastro do Financeiro, mais a da compra em correção (a desativada continua em quem já era dela)
+  const r = (compraEmCorrecao() || {}).reg, emps = S.empresas.concat(r && r.empresaId && !S.empresas.some(e => e.id === r.empresaId) ? [{ id: r.empresaId, nome: r.empresa || 'Empresa desativada' }] : []);
+  trocarOpcoes($('#mov-emp'), '<option value="">Escolha a empresa</option>' + emps.sort(porNome).map(e => `<option value="${esc(e.id)}">${esc(e.nome)}</option>`).join(''));
+  trocarOpcoes($('#mov-forn'), '<option value="">Escolha o fornecedor</option>' + S.fornecedores.slice().sort(porNome).map(f => `<option value="${esc(f.id)}">${esc(f.nome)}</option>`).join(''));
   ajustarMov();
 }
 function renderAvisos() {
@@ -499,14 +568,16 @@ function renderMovs() {
   const cab = '<thead><tr><th>Data</th><th>O quê</th><th class="n">Quantidade</th><th>Detalhe</th><th class="n"></th></tr></thead>';
   $('#movs').innerHTML = cab + '<tbody>' + (lista.length ? lista.map(x => {
     const qtd = x.tipo === 'medicao' ? '= ' + fQ(x.qtd, m.unidade) : (x.qtd > 0 ? '+' : '') + fQ(x.qtd, m.unidade);
-    const det = [x.texto, x.tipo === 'entrada' && x.valorUnit != null ? fR(x.valorUnit) + ' cada' : ''].filter(Boolean).map(esc).join(' · ');
+    const det = [x.texto, x.reg ? empNome(x.reg) : '', x.tipo === 'entrada' && x.valorUnit != null ? fR(x.valorUnit) + ' cada' : ''].filter(Boolean).map(esc).join(' · ')
+      + (x.arquivoNF ? ` <a class="lnk nf-arq" href="api/arquivos/${esc(x.arquivoNF.id)}" target="_blank" rel="noopener">Ver a NF</a>` : '')
+      + (x.reg && x.reg.precisaFrete === true ? ' <span class="pill">precisa de frete</span>' : '');
     const marca = !x.conta && x.depoisMedicao ? ' <span class="pill warn">lançado depois da medição</span>' : x.tipo === 'medicao' && !x.conta ? ' <span class="pill">medição antiga</span>' : '';
     const link = LINK[x.sistema + ':' + x.col];
     const chave = x.sistema + ':' + x.id;
     const acao = link ? `<a class="lnk" href="${link[0]}">${link[1]}</a>`
       : UI.confirmar === chave ? `<button class="lnk perigo" type="button" data-acao="apagar-mov-sim" data-id="${esc(x.id)}">Apagar mesmo</button><button class="lnk" type="button" data-acao="apagar-mov-nao">Não</button>`
-      : `<button class="lnk perigo" type="button" data-acao="apagar-mov" data-id="${esc(x.id)}">Apagar</button>`;
-    return `<tr${x.conta ? '' : ' class="apagado"'}><td class="d">${esc(fmtData(x.data))}${x.hora ? ' ' + esc(x.hora) : ''}</td><td class="forte">${esc(nomeMov(x, m))}</td><td class="n">${esc(qtd)}</td><td>${det}${marca}</td><td class="acoes">${acao}</td></tr>`;
+      : (x.reg ? `<button class="lnk" type="button" data-acao="editar-mov" data-id="${esc(x.id)}">Editar</button>` : '') + `<button class="lnk perigo" type="button" data-acao="apagar-mov" data-id="${esc(x.id)}">Apagar</button>`;
+    return `<tr${x.sistema === 'estoque' ? ` data-mov="${esc(x.id)}"` : ''}${x.conta ? '' : ' class="apagado"'}><td class="d">${esc(fmtData(x.data))}${x.hora ? ' ' + esc(x.hora) : ''}</td><td class="forte">${esc(nomeMov(x, m))}</td><td class="n">${esc(qtd)}</td><td>${det}${marca}</td><td class="acoes">${acao}</td></tr>`;
   }).join('') : '<tr><td colspan="5" class="vazio-txt">Nenhum movimento ainda.</td></tr>') + '</tbody>';
 }
 function ajustarMov() {
@@ -530,40 +601,89 @@ function render() {
   renderIndicadores();
   renderSaldo();
   renderMovs();
+  renderForn();
 }
 
 /* ---------- formulários ---------- */
 function limparMov(manterTipo) {
-  const tipo = manterTipo ? $('#mov-tipo').value : 'entrada', data = $('#mov-data').value || hojeISO();
-  ['#mov-qtd', '#mov-vu', '#mov-forn', '#mov-nota', '#mov-quem', '#mov-obs'].forEach(s => { $(s).value = ''; });
+  const f = $('#f-mov'), titulo = $('.h2', f), corrigia = !!f.dataset.editando;
+  const tipo = manterTipo ? $('#mov-tipo').value : 'entrada', data = (!corrigia && $('#mov-data').value) || hojeISO();
+  // depois de uma compra nova, a empresa, o fornecedor e a NF ficam: o próximo material da mesma nota é só escolher e pôr a quantidade
+  ['#mov-qtd', '#mov-vu', '#mov-quem', '#mov-obs', '#mov-arq'].concat(manterTipo && !corrigia ? [] : ['#mov-emp', '#mov-forn', '#mov-nota']).forEach(s => { $(s).value = ''; });
   $('#mov-cam').value = '';
   $('#mov-tipo').value = tipo;
   $('#mov-data').value = data;
   $('#mov-hora').value = agoraHM();
-  msgForm($('#f-mov'), '', '');
+  if (corrigia) { delete f.dataset.editando; f.classList.remove('editando'); titulo.textContent = titulo.dataset.novo; }
+  $('#mov-tipo').disabled = false;
+  $('[data-acao="cancelar-mov"]', f).hidden = true;
+  $('#mov-arq-tirar').checked = false;
+  $('#mov-frete').checked = false;
+  $('#mov-arq-tirar-box').hidden = true;
+  $('#mov-arq-dica').textContent = DICA_ARQ;
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  msgForm(f, '', '');
+  renderListas();
+}
+// corrigir uma compra: o mesmo formulário, com o que foi gravado
+function editarMov(x) {
+  const f = $('#f-mov'), titulo = $('.h2', f), r = x.reg, m = S.porId.get(r.materialId), a = x.arquivoNF, dela = !!(r.arquivo && r.arquivo.id);
+  limparMov(false);
+  f.dataset.editando = r.id;
+  f.classList.add('editando');
+  titulo.dataset.novo = titulo.dataset.novo || titulo.textContent;
+  titulo.textContent = 'Corrigir a compra' + (m ? ' de ' + m.nome : '');
+  $('#mov-tipo').disabled = true;
+  $('[data-acao="cancelar-mov"]', f).hidden = false;
+  renderListas();
+  $('#mov-data').value = r.data;
+  $('#mov-mat').value = r.materialId;
+  $('#mov-qtd').value = numCampo(r.qtd);
+  $('#mov-vu').value = numCampo(r.valorUnit);
+  $('#mov-emp').value = r.empresaId || '';
+  $('#mov-forn').value = r.fornecedorId || '';
+  $('#mov-nota').value = r.nota || '';
+  $('#mov-obs').value = r.obs || '';
+  $('#mov-frete').checked = r.precisaFrete === true;
+  if (a) $('#mov-arq-dica').textContent = dela ? `Arquivo: ${a.nome}. Escolha outro para trocar.` : `Vale o arquivo anexado em outra compra desta nota (${a.nome}). Para trocar ou tirar, corrija aquela compra.`;
+  $('#mov-arq-tirar-box').hidden = !dela;
   ajustarMov();
+  f.scrollIntoView({ block: 'start' });
+  $('#mov-qtd').focus({ preventScroll: true });
 }
 async function salvarMov(f) {
   $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
   const tipo = $('#mov-tipo').value, data = $('#mov-data').value, materialId = $('#mov-mat').value, q = lerNumero($('#mov-qtd').value);
-  const m = S.porId.get(materialId);
+  const m = S.porId.get(materialId), antigo = (compraEmCorrecao() || {}).reg;
+  if (f.dataset.editando && !antigo) { msgForm(f, 'Essa compra não existe mais.', 'erro'); return; }
   if (!data) return erroCampo(f, '#mov-data', 'Escolha a data.');
   if (!m) return erroCampo(f, '#mov-mat', 'Escolha o material ou o tanque.');
   // medição no futuro deixaria tudo o que vem antes dela "dentro" dela: o saldo pararia
   if (tipo === 'medicao' && data > hojeISO()) return erroCampo(f, '#mov-data', 'A medição não pode ter data depois de hoje.');
   if (tipo === 'medicao' ? q == null || isNaN(q) || q < 0 : !(q > 0)) return erroCampo(f, '#mov-qtd', tipo === 'medicao' ? 'Escreva quanto tem agora (0 se acabou).' : 'Escreva a quantidade (ex.: 3 ou 350,5).');
-  const reg = { id: novoId('mv'), tipo, data, materialId, obs: $('#mov-obs').value.trim(), criadoEm: new Date().toISOString() };
+  const agora = new Date().toISOString(), obs = $('#mov-obs').value.trim();
+  const reg = antigo ? Object.assign({}, antigo, { data, materialId, obs, alteradoEm: agora }) : { id: novoId('mv'), tipo, data, materialId, obs, criadoEm: agora };
+  let arq = null;
   if (tipo === 'entrada') {
-    const vu = lerNumero($('#mov-vu').value);
+    const vu = lerNumero($('#mov-vu').value), emp = $('#mov-emp'), forn = S.fornecedores.find(x => x.id === $('#mov-forn').value);
     if (vu != null && (isNaN(vu) || vu < 0)) return erroCampo(f, '#mov-vu', 'O valor tem que ser só números, como 5,89.');
-    Object.assign(reg, { qtd: q, valorUnit: vu, fornecedor: $('#mov-forn').value.trim(), nota: $('#mov-nota').value.trim() });
+    if (!emp.value) return erroCampo(f, '#mov-emp', 'Escolha a empresa.');
+    if (!forn) return erroCampo(f, '#mov-forn', 'Escolha o fornecedor. Se não está na lista, cadastre em Fornecedores, no fim da página.');
+    arq = $('#mov-arq').files[0] || null;
+    if (arq && !TIPOS_ARQ.includes(arq.type)) return erroCampo(f, '#mov-arq', 'O arquivo da NF precisa ser PDF ou foto (JPG, PNG).');
+    if (arq && arq.size > LIMITE_ARQ) return erroCampo(f, '#mov-arq', 'O arquivo da NF passa de 15 MB.');
+    // vale o id do fornecedor e o da empresa; o nome é o do dia
+    Object.assign(reg, { qtd: q, valorUnit: vu, fornecedorId: forn.id, fornecedor: forn.nome, nota: $('#mov-nota').value.trim(), empresaId: emp.value, empresa: emp.selectedOptions[0].textContent, precisaFrete: $('#mov-frete').checked });
+    // shortcut: o arquivo tirado ou trocado continua no disco do servidor, sem uso (como o anexo trocado da conta, no Financeiro); se o disco apertar, mandar para a lixeira com DELETE api/arquivos/<id>
+    if ($('#mov-arq-tirar').checked) delete reg.arquivo;
   } else if (tipo === 'saida') Object.assign(reg, { qtd: q, caminhaoId: $('#mov-cam').value, quem: $('#mov-quem').value.trim() });
   else Object.assign(reg, { valor: q, hora: $('#mov-hora').value || agoraHM() });
   f.dataset.salvando = '1';
   renderEstado();
   try {
+    if (arq) reg.arquivo = await enviarArquivo(arq); // o arquivo sobe antes: a compra só grava com ele no servidor
     await gravar('movimentos', reg);
-    toast(`${{ entrada: 'Compra salva', saida: 'Saída salva', medicao: 'Medição salva' }[tipo]}: ${fQ(q, m.unidade)} de ${m.nome}.`);
+    toast(`${antigo ? 'Compra corrigida' : { entrada: 'Compra salva', saida: 'Saída salva', medicao: 'Medição salva' }[tipo]}: ${fQ(q, m.unidade)} de ${m.nome}.`);
     limparMov(true);
   } catch (e) { msgForm(f, msgErro(e), 'erro'); }
   finally { delete f.dataset.salvando; renderEstado(); }
@@ -608,6 +728,55 @@ async function salvarMat(f) {
     delete f.dataset.editando;
   } catch (e) { msgForm(f, msgErro(e), 'erro'); }
   finally { delete f.dataset.salvando; renderEstado(); }
+}
+/* ---------- fornecedores (onde as compras são feitas) ---------- */
+function renderForn() {
+  const cab = '<thead><tr><th>Fornecedor</th><th>CNPJ</th><th>Telefone</th><th>Cidade</th><th class="n"></th></tr></thead>';
+  const b = (acao, txt, f, perigo) => `<button class="lnk${perigo ? ' perigo' : ''}" type="button" data-acao="${acao}" data-id="${esc(f.id)}">${txt}</button>`;
+  $('#t-forn').innerHTML = cab + '<tbody>' + (S.fornecedores.length ? S.fornecedores.slice().sort(porNome).map(f => `<tr data-forn="${esc(f.id)}"><td class="forte">${esc(f.nome)}</td>
+      <td class="d">${esc(fmtCnpj(f.cnpj)) || '—'}</td><td class="d">${esc(f.telefone) || '—'}</td><td>${esc(f.cidade) || '—'}</td>
+      <td class="acoes">${b('editar-forn', 'Editar', f)}${b('apagar-forn', 'Apagar', f, true)}</td></tr>`).join('')
+    : '<tr><td colspan="5" class="vazio-txt">Nenhum fornecedor cadastrado. Comece por “Cadastrar fornecedor”: cada compra pede um desta lista.</td></tr>') + '</tbody>';
+}
+function abrirForn(x) {
+  const f = $('#f-forn');
+  f.hidden = false;
+  if (x) f.dataset.editando = x.id; else delete f.dataset.editando;
+  f.classList.toggle('editando', !!x);
+  $('#forn-titulo').textContent = x ? 'Editar ' + x.nome : 'Cadastrar fornecedor';
+  $('#forn-nome').value = x ? x.nome : '';
+  $('#forn-cnpj').value = x ? fmtCnpj(x.cnpj) : '';
+  $('#forn-tel').value = x ? x.telefone || '' : '';
+  $('#forn-cidade').value = x ? x.cidade || '' : '';
+  msgForm(f, '', '');
+  f.scrollIntoView({ block: 'start' });
+  $('#forn-nome').focus({ preventScroll: true });
+}
+async function salvarForn(f) {
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const editando = f.dataset.editando, antigo = S.fornecedores.find(x => x.id === editando);
+  const nome = $('#forn-nome').value.trim().replace(/\s+/g, ' '), cnpj = normCnpj($('#forn-cnpj').value), agora = new Date().toISOString();
+  if (!nome) return erroCampo(f, '#forn-nome', 'Escreva o nome do fornecedor.');
+  if (cnpj && !cnpjValido(cnpj)) return erroCampo(f, '#forn-cnpj', 'Confira o CNPJ: tem algum número errado ou faltando. Se não tiver o CNPJ, deixe em branco.');
+  for (const x of S.fornecedores) if (x.id !== editando) {
+    if (!String(x.nome).localeCompare(nome, 'pt-BR', { sensitivity: 'base' })) return erroCampo(f, '#forn-nome', 'Já existe um fornecedor com esse nome.');
+    if (cnpj && x.cnpj === cnpj) return erroCampo(f, '#forn-cnpj', `${x.nome} já tem este CNPJ.`);
+  }
+  f.dataset.salvando = '1';
+  renderEstado();
+  try {
+    await gravar('fornecedores', { id: editando || novoId('forn'), nome, cnpj, telefone: $('#forn-tel').value.trim(), cidade: $('#forn-cidade').value.trim(), criadoEm: (antigo && antigo.criadoEm) || agora, alteradoEm: agora });
+    toast(`${nome} salvo.`);
+    f.hidden = true;
+    delete f.dataset.editando;
+  } catch (e) { msgForm(f, msgErro(e), 'erro'); }
+  finally { delete f.dataset.salvando; renderEstado(); }
+}
+function apagarForn(id) {
+  const x = S.fornecedores.find(y => y.id === id), n = comprasDoForn(id);
+  if (!x) return;
+  if (n) { toast(`${x.nome} tem ${plural(n, 'compra', 'compras')}: não dá para apagar.`, true); return; }
+  apagar('fornecedores', id).then(() => toast(`${x.nome} apagado.`), er => toast(msgErro(er), true));
 }
 async function mudarAtivo(id, ativo) {
   const m = S.porId.get(id);
@@ -777,10 +946,10 @@ function planilhaEstoque() {
   const mats = S.materiais.slice().sort((a, b) => (a.ativo === false) - (b.ativo === false) || a.nome.localeCompare(b.nome, 'pt-BR'));
   const sit = m => m.ativo === false ? { v: 'Desativado', s: XS.neutro } : { v: (SITUACAO[m.situacao] || [, ''])[1], s: { ok: XS.ok, baixo: XS.breve }[m.situacao] || XS.vencido };
   const saldo = mats.map(m => [xF(m.nome), xT(m.categoria), xT(m.unidade), xT(m.local), xN(m.saldo), xN(m.minimo), sit(m), xR(m.precoMedio), xR(m.saldo > 0 && m.precoMedio ? m.saldo * m.precoMedio : ''), xN(m.capacidade)]);
-  const movs = S.movimentos.map(x => { const m = S.porId.get(x.materialId) || {}; return [{ d: x.data, s: XS.data }, xF(m.nome), xT(nomeMov(x, m)), xN(x.qtd), xT(m.unidade), xR(x.valorUnit), xT(x.texto), xT(x.conta ? 'Sim' : x.depoisMedicao ? 'Não (lançado depois da medição)' : 'Não (antes da última medição)')]; });
+  const movs = S.movimentos.map(x => { const m = S.porId.get(x.materialId) || {}; return [{ d: x.data, s: XS.data }, xF(m.nome), xT(nomeMov(x, m)), xN(x.qtd), xT(m.unidade), xR(x.valorUnit), xT(x.texto), xT(x.conta ? 'Sim' : x.depoisMedicao ? 'Não (lançado depois da medição)' : 'Não (antes da última medição)'), xT(x.reg ? (x.reg.precisaFrete === true ? 'Sim' : 'Não') : '')]; });
   return montarXlsx([
     abaSimples('Saldo', 'Saldo do estoque', sub, ['Material', 'Categoria', 'Unidade', 'Local', 'Saldo', 'Mínimo', 'Situação', 'Preço médio', 'Valor em estoque', 'Capacidade (L)'], [30, 14, 9, 18, 11, 11, 13, 13, 15, 13], saldo),
-    abaSimples('Movimentos', 'Entradas e saídas', sub, ['Data', 'Material', 'O quê', 'Quantidade', 'Unidade', 'Valor unitário', 'Detalhe', 'Conta no saldo'], [12, 30, 26, 12, 9, 13, 40, 30], movs),
+    abaSimples('Movimentos', 'Entradas e saídas', sub, ['Data', 'Material', 'O quê', 'Quantidade', 'Unidade', 'Valor unitário', 'Detalhe', 'Conta no saldo', 'Precisa de frete'], [12, 30, 26, 12, 9, 13, 40, 30, 16], movs),
   ]);
 }
 async function baixarExcel(montar = planilhaEstoque, nome = 'estoque') {
@@ -1071,10 +1240,16 @@ function ligarEventos() {
       }
       case 'historico': UI.mat = id; UI.confirmar = ''; render(); $('#bloco-movs').scrollIntoView({ block: 'start' }); break;
       case 'fechar-movs': UI.mat = ''; render(); break;
-      case 'lancar': $('#mov-tipo').value = b.dataset.tipo; $('#mov-mat').value = id; ajustarMov(); $('#f-mov').scrollIntoView({ block: 'start' }); $('#mov-qtd').focus({ preventScroll: true }); break;
+      case 'lancar': if ($('#f-mov').dataset.editando) limparMov(false); $('#mov-tipo').value = b.dataset.tipo; $('#mov-mat').value = id; ajustarMov(); $('#f-mov').scrollIntoView({ block: 'start' }); $('#mov-qtd').focus({ preventScroll: true }); break;
       case 'apagar-mov': UI.confirmar = 'estoque:' + b.dataset.id; renderMovs(); break;
       case 'apagar-mov-nao': UI.confirmar = ''; renderMovs(); break;
-      case 'apagar-mov-sim': UI.confirmar = ''; apagar('movimentos', b.dataset.id).then(() => toast('Apagado.'), er => toast(msgErro(er), true)); break;
+      case 'apagar-mov-sim': UI.confirmar = ''; apagarMov(b.dataset.id).then(() => toast('Apagado.'), er => toast(msgErro(er), true)); break;
+      case 'editar-mov': { const x = S.movimentos.find(y => y.reg && y.id === b.dataset.id); if (x) editarMov(x); break; }
+      case 'cancelar-mov': limparMov(false); break;
+      case 'novo-forn': abrirForn(null); break;
+      case 'editar-forn': abrirForn(S.fornecedores.find(x => x.id === b.dataset.id)); break;
+      case 'fechar-forn': $('#f-forn').hidden = true; delete $('#f-forn').dataset.editando; break;
+      case 'apagar-forn': apagarForn(b.dataset.id); break;
       case 'excel': baixarExcel(); break;
       case 'ind-excel': baixarExcel(planilhaIndicadores, 'estoque-indicadores'); break;
       case 'ind-pdf': imprimir(); break;
@@ -1095,6 +1270,7 @@ function ligarEventos() {
     e.preventDefault();
     if (e.target.id === 'f-mov') salvarMov(e.target);
     else if (e.target.id === 'f-mat') salvarMat(e.target);
+    else if (e.target.id === 'f-forn') salvarForn(e.target);
   });
 }
 

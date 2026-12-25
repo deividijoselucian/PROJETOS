@@ -21,6 +21,7 @@ const temId = r => typeof r.id === 'string' && r.id !== '';
 const centavos = n => Math.round(n * 100);
 const r2 = n => Math.round(n * 100) / 100;
 const PRAZO_RECEBER_DIAS = 30;
+const { arquivosDasNotas } = require('./estoque'); // o arquivo da NF de cada compra
 function maisDias(data, n) { const d = new Date(data + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 
 const SEM_EMPRESA = 'Sem empresa';
@@ -82,6 +83,7 @@ function calcularFinanceiro(dados, hoje) {
   const placa = v => texto(v && v.placa);
   const obras = new Map(lista(op.obras).map(o => [o.id, o]));
   const mats = new Map(lista(est.materiais).map(m => [m.id, m]));
+  const nomeForn = new Map(lista(est.fornecedores).map(f => [f.id, texto(f.nome)])), arquivoNF = arquivosDasNotas(est.movimentos);
   const registros = lista(fin.contas).filter(temId);
   const aPrazo = new Map(registros.filter(c => typeof c.origem === 'string').map(c => [c.origem, c]));
   const contas = [];
@@ -175,10 +177,13 @@ function calcularFinanceiro(dados, hoje) {
   for (const x of lista(est.movimentos).filter(valido)) {
     const q = positivo(x.qtd), vu = positivo(x.valorUnit), mat = mats.get(x.materialId) || {};
     if (x.tipo !== 'entrada' || q == null || vu == null) continue;
-    auto('estoque', 'movimentos', x, paga(q * vu, {
-      descricao: ['Compra', texto(mat.nome) || 'no sistema Compras', texto(x.nota) ? 'nota ' + texto(x.nota) : ''].filter(Boolean).join(' · '),
-      empresa: SEM_EMPRESA, categoria: CATEGORIA_DO_ESTOQUE[mat.categoria] || 'Peças', pessoa: texto(x.fornecedor), pagoEm: x.data,
-    }));
+    // a empresa é a da compra (a antiga, sem empresa, ainda se escolhe aqui); o fornecedor é o do cadastro, ou o escrito na
+    // compra antiga; o arquivo da NF fica nos arquivos de lá e abre pelo Financeiro (servidor.js)
+    const nf = texto(x.nota), arquivo = arquivoNF(x);
+    auto('estoque', 'movimentos', x, paga(q * vu, Object.assign({
+      descricao: ['Compra', texto(mat.nome) || 'no sistema Compras', nf ? 'NF ' + nf : ''].filter(Boolean).join(' · '),
+      empresa: empresaDe(x), categoria: CATEGORIA_DO_ESTOQUE[mat.categoria] || 'Peças', pessoa: nomeForn.get(x.fornecedorId) || texto(x.fornecedor), nf, pagoEm: x.data,
+    }, arquivo ? { arquivo } : {})));
   }
   // despesa de viagem aprovada: reembolso ao funcionário, aberto até ser pago aqui (o registro "a prazo" com a
   // origem); vence no fim do mês da despesa, no acerto do mês. O funcionário não tem empresa no RH.
@@ -296,7 +301,7 @@ function avisoPainel(contas) {
 }
 
 // gravações dos outros sistemas que mudam as contas (as do próprio Financeiro já chegam a quem ouve)
-const MEXE_NO_FINANCEIRO = { frota: ['abastecimentos', 'manutencoes', 'sinistros', 'caminhoes', 'semirreboques'], operacao: ['km', 'manutencoes', 'caminhoes', 'obras'], estoque: ['movimentos', 'materiais'] };
+const MEXE_NO_FINANCEIRO = { frota: ['abastecimentos', 'manutencoes', 'sinistros', 'caminhoes', 'semirreboques'], operacao: ['km', 'manutencoes', 'caminhoes', 'obras'], estoque: ['movimentos', 'materiais', 'fornecedores'] };
 MEXE_NO_FINANCEIRO.frota.push('dias'); // receita do DECONTO
 MEXE_NO_FINANCEIRO.operacao.push('contratos'); // contrato mensal de locação
 MEXE_NO_FINANCEIRO.rh = ['multas']; // as multas foram do DECONTO para o RH

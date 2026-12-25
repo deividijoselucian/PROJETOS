@@ -21,6 +21,19 @@ function diasAntes(hoje, n) {
 // no mesmo dia, os lançamentos vêm antes da medição (estão "dentro" dela); medições pela hora
 const ordem = (a, b) => a.data.localeCompare(b.data) || (a.tipo === 'medicao') - (b.tipo === 'medicao') || a.hora.localeCompare(b.hora) || a.criadoEm.localeCompare(b.criadoEm);
 
+/* O arquivo da NF de uma compra: o dela; sem um, o de outra compra do mesmo fornecedor (do cadastro) com o mesmo
+   número de NF. Uma nota com vários materiais são várias compras, e o arquivo é anexado uma vez só. Com mais de um
+   arquivo na mesma nota, as que não têm o seu ficam com o da compra lançada primeiro. Devolve compra → arquivo ou null. */
+function arquivosDasNotas(movimentos) {
+  const tem = x => !!x.arquivo && typeof x.arquivo.id === 'string' && x.arquivo.id !== '';
+  const chave = x => { const nf = typeof x.nota === 'string' ? x.nota.trim().toLowerCase() : ''; return x.tipo === 'entrada' && x.fornecedorId && nf ? x.fornecedorId + '\n' + nf : ''; };
+  const daNota = new Map();
+  for (const x of lista(movimentos).filter(x => tem(x) && chave(x)).sort((a, b) => String(a.criadoEm || '').localeCompare(String(b.criadoEm || '')) || String(a.id).localeCompare(String(b.id)))) {
+    if (!daNota.has(chave(x))) daNota.set(chave(x), x.arquivo);
+  }
+  return x => (tem(x) ? x.arquivo : daNota.get(chave(x)) || null);
+}
+
 function calcularSaldos(dados, hoje) {
   const est = dados.estoque || {}, fr = dados.frota || {}, op = dados.operacao || {};
   const mats = lista(est.materiais).filter(m => typeof m.id === 'string' && m.id);
@@ -35,6 +48,8 @@ function calcularSaldos(dados, hoje) {
   };
   const placaFrota = new Map([...lista(fr.caminhoes), ...lista(fr.semirreboques)].map(c => [c.id, mostraPlaca(c.placa)]));
   const placaOper = new Map(lista(op.caminhoes).map(c => [c.id, mostraPlaca(c.placa)]));
+  const fornecedores = lista(est.fornecedores).filter(f => typeof f.id === 'string' && f.id);
+  const nomeForn = new Map(fornecedores.map(f => [f.id, f.nome])), arquivoNF = arquivosDasNotas(est.movimentos);
 
   for (const x of lista(est.movimentos)) {
     const base = { data: x.data, hora: x.hora, sistema: 'estoque', col: 'movimentos', id: x.id, criadoEm: x.criadoEm };
@@ -47,8 +62,9 @@ function calcularSaldos(dados, hoje) {
       const entrada = x.tipo === 'entrada', vu = numero(x.valorUnit);
       juntar(x.materialId, Object.assign(base, {
         tipo: x.tipo, qtd: entrada ? q : -q, valorUnit: entrada && vu != null && vu >= 0 ? vu : null, caminhaoId: entrada ? '' : x.caminhaoId || '',
-        texto: (entrada ? [x.fornecedor, x.nota ? 'nota ' + x.nota : '', x.obs] : [placaFrota.get(x.caminhaoId), x.quem, x.obs]).filter(Boolean).join(' · '),
-      }));
+        // o fornecedor: o nome de hoje no cadastro; na compra antiga, o que foi escrito
+        texto: (entrada ? [nomeForn.get(x.fornecedorId) || x.fornecedor, x.nota ? 'NF ' + String(x.nota).trim() : '', x.obs] : [placaFrota.get(x.caminhaoId), x.quem, x.obs]).filter(Boolean).join(' · '),
+      }, entrada ? { reg: x, arquivoNF: arquivoNF(x) } : {})); // reg: o registro como foi gravado, para a página corrigir a compra
     }
   }
   for (const a of lista(fr.abastecimentos)) {
@@ -98,7 +114,8 @@ function calcularSaldos(dados, hoje) {
     materiais,
     movimentos: movs.sort((a, b) => ordem(b, a)),
     caminhoes: lista(fr.caminhoes).filter(c => c.id).map(c => ({ id: c.id, placa: c.placa, situacao: c.situacao })),
+    fornecedores,
   };
 }
 
-module.exports = { calcularSaldos };
+module.exports = { calcularSaldos, arquivosDasNotas };

@@ -966,7 +966,10 @@ async function rotear(req, res) {
       return json(res, 200, arquivos.guardar(buf, { nome, tipo }));
     }
     if (resto.length === 2 && metodo === 'GET') {
-      const a = arquivos.abrir(resto[1]);
+      // o arquivo da NF de uma compra fica nos arquivos do sistema das compras: quem abre o Financeiro vê a conta dela,
+      // então abre o arquivo por aqui também. Só abrir, e só o arquivo que está numa compra.
+      const daCompra = id => (sis.id === 'financeiro' && arquivosDe.estoque && bancos.estoque.lista('movimentos').some(x => x && x.arquivo && x.arquivo.id === id) ? arquivosDe.estoque.abrir(id) : null);
+      const a = arquivos.abrir(resto[1]) || daCompra(resto[1]);
       if (!a) return json(res, 404, { erro: 'Arquivo não encontrado.' });
       return mandarArquivo(res, a);
     }
@@ -979,7 +982,10 @@ async function rotear(req, res) {
   // saldo do Estoque, calculado na hora com os dados dos três sistemas (que já estão na memória)
   if (sis.id === 'estoque' && resto[0] === 'saldos' && resto.length === 1 && metodo === 'GET') {
     const de = id => (bancos[id] ? bancos[id].todos() : undefined);
-    return json(res, 200, calcularSaldos({ estoque: banco.todos(), frota: de('frota'), operacao: de('operacao') }, new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })));
+    const r = calcularSaldos({ estoque: banco.todos(), frota: de('frota'), operacao: de('operacao') }, new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }));
+    // a empresa de cada compra é do cadastro do Financeiro, e quem lança a compra pode não abrir o Financeiro: daqui saem só o id e o nome das ativas
+    r.empresas = bancos.financeiro ? bancos.financeiro.lista('empresas').filter(e => e && e.ativa !== false && typeof e.nome === 'string' && e.nome.trim()).map(e => ({ id: e.id, nome: e.nome.trim() })) : [];
+    return json(res, 200, r);
   }
   // Financeiro: contas lançadas + automáticas, calculadas na hora, e o fluxo do mês (?mes=AAAA-MM&empresa=)
   if (sis.id === 'financeiro' && resto[0] === 'contas' && resto.length === 1 && metodo === 'GET') {
