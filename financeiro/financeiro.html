@@ -108,6 +108,7 @@ h1, h2, h3, p { margin: 0; }
 .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 14px; }
 .campo { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .campo.largo { grid-column: 1 / -1; }
+@media (min-width: 600px) { .campo:has(> #c-tipo) { grid-column: span 2; } } /* "Entrada (dinheiro que entrou)" inteiro na caixa; no celular a coluna já é uma só */
 .campo > label { font-weight: 600; font-size: 0.9rem; }
 .campo .dica { font-size: 0.82rem; color: var(--muted); }
 input[type="text"], input[type="date"], input[type="month"], input:not([type]), select {
@@ -218,7 +219,7 @@ a.kpi small .nao-imprime { color: var(--accent); text-decoration: underline; tex
   </section>
 
   <div id="tudo" class="bloco" style="gap:20px" hidden>
-  <div class="bloco" style="gap:4px"><h1 class="h1">Financeiro</h1><p class="hint">Contas lançadas aqui e as que entram sozinhas: dias do DECONTO a receber, manutenções, abastecimentos no posto e compras do Estoque (já pagas na data).</p></div>
+  <div class="bloco" style="gap:4px"><h1 class="h1">Financeiro</h1><p class="hint">Contas, entradas e saídas lançadas aqui e as que entram sozinhas: dias do DECONTO a receber, manutenções, abastecimentos no posto e compras do Estoque (já pagas na data).</p></div>
   <nav class="abas" aria-label="Seções"><a href="#painel" data-aba="painel">Painel</a><a href="#contas" data-aba="contas">Contas</a><a href="#despesas" data-aba="despesas">Despesas <span class="cont" id="cont-despesas" hidden></span></a><a href="#recorrentes" data-aba="recorrentes">Recorrentes</a><a href="#cobranca" data-aba="cobranca">Cobrança <span class="cont" id="cob-cont" title="Promessas de pagamento vencidas" hidden></span></a><a href="#maquinas" data-aba="maquinas">Máquinas</a><a href="#empresas" data-aba="empresas">Empresas</a></nav>
 
   <section class="bloco" id="aba-painel" style="gap:20px">
@@ -266,13 +267,14 @@ a.kpi small .nao-imprime { color: var(--accent); text-decoration: underline; tex
   </form>
 
   <form class="ficha" id="f-conta" novalidate>
-    <div class="bloco-cab"><h2 class="h2" id="c-titulo">Lançar conta</h2><button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a correção</button></div>
+    <div class="bloco-cab"><div><h2 class="h2" id="c-titulo">Lançar conta, entrada ou saída</h2><p class="hint">Entrada e Saída: o dinheiro que já entrou ou já saiu, na data. A pagar e A receber: a conta com vencimento, que se paga ou se recebe depois.</p></div><button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a correção</button></div>
     <div class="campos">
-      <div class="campo"><label for="c-tipo">Tipo</label><select id="c-tipo"><option value="pagar">A pagar</option><option value="receber">A receber</option></select></div>
+      <div class="campo"><label for="c-tipo">Tipo</label><select id="c-tipo"><option value="entrada">Entrada (dinheiro que entrou)</option><option value="saida">Saída (dinheiro que saiu)</option><option value="pagar">A pagar</option><option value="receber">A receber</option></select></div>
       <div class="campo"><label for="c-desc">Descrição</label><input id="c-desc" autocomplete="off" placeholder="Ex.: Aluguel do pátio"></div>
       <div class="campo"><label for="c-empresa">Empresa</label><select id="c-empresa"></select></div>
       <div class="campo"><label for="c-cat">Categoria</label><input id="c-cat" autocomplete="off" list="lista-categorias"></div>
       <div class="campo"><label for="c-pessoa" id="c-pessoa-rot">Fornecedor</label><input id="c-pessoa" autocomplete="off" list="lista-pessoas"></div>
+      <div class="campo"><label for="c-nf">Nº da nota fiscal</label><input id="c-nf" autocomplete="off" placeholder="Se tiver"></div>
       <div class="campo"><label for="c-valor">Valor (R$)</label><input id="c-valor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 1.500,00"><span class="dica" id="c-valor-dica"></span></div>
       <div class="campo"><label for="c-venc" id="c-venc-rot">Vencimento</label><input type="date" id="c-venc"></div>
       <div class="campo" id="c-parcelas-box"><label for="c-parcelas">Parcelas</label><input id="c-parcelas" inputmode="numeric" autocomplete="off" value="1"><span class="dica">Divide o valor e vence uma por mês.</span></div>
@@ -478,10 +480,15 @@ a.kpi small .nao-imprime { color: var(--accent); text-decoration: underline; tex
    chega pelos avisos ao vivo e a página busca as contas de novo.
    ==================================================================== */
 const PAINEL = window.PAINEL || null;
-const CATEGORIAS = ['Combustível', 'Manutenção', 'Peças', 'Salários', 'Impostos', 'Aluguel', 'Serviços', 'Outros'];
+const CATEGORIAS = ['Combustível', 'Manutenção', 'Peças', 'Salários', 'Impostos', 'Aluguel', 'Serviços', 'Outros', 'Outras despesas'];
 const FORMAS = ['Pix', 'Boleto', 'Dinheiro', 'Cartão'];
 // só os campos do registro: o que o servidor calcula (prazo, origem...) não vai para a gravação
-const CAMPOS = ['id', 'tipo', 'descricao', 'empresa', 'empresaId', 'categoria', 'pessoa', 'valor', 'vencimento', 'situacao', 'pagoEm', 'valorPago', 'forma', 'obs', 'arquivo', 'grupo', 'parcela', 'parcelas', 'criadoEm', 'alteradoEm'];
+const CAMPOS = ['id', 'tipo', 'descricao', 'empresa', 'empresaId', 'categoria', 'pessoa', 'nf', 'valor', 'vencimento', 'situacao', 'pagoEm', 'valorPago', 'direto', 'forma', 'obs', 'arquivo', 'grupo', 'parcela', 'parcelas', 'criadoEm', 'alteradoEm'];
+/* Entrada e Saída (o dinheiro que já entrou ou já saiu): é uma conta a receber ou a pagar que já nasce paga na data, com o valor todo,
+   com os mesmos campos que o "Pagar" grava (situacao, pagoEm, valorPago) e a marca "direto". Por isso conta no Painel, no fluxo e
+   nos relatórios como qualquer conta paga. Não tem "Reabrir": nunca foi conta aberta; corrige-se ou apaga-se. */
+const DIRETO = { entrada: 'receber', saida: 'pagar' };
+const tipoTxt = c => (c.direto ? (c.tipo === 'receber' ? 'Entrada' : 'Saída') : c.tipo === 'receber' ? 'A receber' : 'A pagar');
 const TIPOS_ARQ = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const LIMITE_ARQ = 15 * 1024 * 1024;
 const ORIGEM = { operacao: ['do Controle', 'Abrir no Controle'], frota: ['do DECONTO', 'Abrir no DECONTO'], estoque: ['do Estoque', 'Abrir no Estoque'] };
@@ -497,6 +504,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 function novoId(prefixo) { return prefixo + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 const hojeISO = () => S.hoje || iso(new Date());
+// o dia mais novo entre o do servidor e o deste aparelho: a página pode ter ficado aberta desde ontem
+const hojeAgora = () => (hojeISO() > iso(new Date()) ? hojeISO() : iso(new Date()));
 const agoraHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 const fmtData = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '';
 const fmtDM = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '';
@@ -686,7 +695,7 @@ function renderFluxo() {
     + (f.dias.length ? `<tfoot><tr><td>Total</td><td class="n">${esc(fR(t.entradas))}</td><td class="n">${esc(fR(t.entradasPrev))}</td><td class="n">${esc(fR(t.saidas))}</td><td class="n">${esc(fR(t.saidasPrev))}</td><td class="n${t.saldo < 0 ? ' neg' : ''}">${esc(fR(t.saldo))}</td></tr></tfoot>` : '');
 }
 function situacaoHTML(c) {
-  if (c.situacao === 'paga') return `<span class="pill ok">${c.tipo === 'receber' ? 'Recebida' : 'Paga'} em ${esc(fmtDM(c.pagoEm))}</span>`;
+  if (c.situacao === 'paga') return `<span class="pill ok">${c.direto ? (c.tipo === 'receber' ? 'Entrou' : 'Saiu') : c.tipo === 'receber' ? 'Recebida' : 'Paga'} em ${esc(fmtDM(c.pagoEm))}</span>`;
   if (c.situacao === 'cancelada') return '<span class="pill">Cancelada</span>';
   return { vencida: '<span class="pill bad">Vencida</span>', hoje: '<span class="pill warn">Vence hoje</span>' }[c.prazo] || '<span class="pill warn">Aberta</span>';
 }
@@ -707,7 +716,7 @@ function acoesHTML(c) {
   }
   if (UI.confirmar === c.id) return b('apagar-sim', 'Apagar mesmo', true) + b('apagar-nao', 'Não');
   const l = c.situacao === 'aberta' ? [b('pagar', nomeBotao(c)), b('editar', 'Editar'), b('cancelar', 'Cancelar', true)]
-    : c.situacao === 'paga' ? [b('reabrir', 'Reabrir'), b('editar', 'Editar')] : [b('reabrir', 'Reabrir')];
+    : c.situacao === 'paga' ? [c.direto ? '' : b('reabrir', 'Reabrir'), b('editar', 'Editar')] : [b('reabrir', 'Reabrir')];
   return l.join('') + b('apagar', 'Apagar', true);
 }
 // a automática que veio sem empresa (compra do Estoque, despesa de viagem, veículo sem empresa) escolhe-se aqui; a da recorrente, na recorrente
@@ -715,16 +724,18 @@ const empBotao = c => (c.origem && c.origem.col !== 'recorrentes' && (c.empresa 
 const contasDaTela = () => S.contas.filter(c => dataDa(c).slice(0, 7) === UI.mes && doFiltro(c)).sort((a, b) => dataDa(a).localeCompare(dataDa(b)) || a.descricao.localeCompare(b.descricao, 'pt-BR'));
 function renderContas() {
   const lista = contasDaTela();
-  const n = t => lista.filter(c => c.tipo === t && c.situacao !== 'cancelada').length;
-  $('#contas-resumo').textContent = `${nomeMes(UI.mes)}: ${plural(n('pagar'), 'conta a pagar', 'contas a pagar')} e ${plural(n('receber'), 'a receber', 'a receber')}. As pagas aparecem no mês em que foram pagas.`;
+  const n = (t, direto) => lista.filter(c => c.tipo === t && !c.direto === !direto && c.situacao !== 'cancelada').length;
+  const diretas = [[n('receber', true), 'entrada', 'entradas'], [n('pagar', true), 'saída', 'saídas']].filter(x => x[0]).map(x => plural(...x)).join(' e '); // não são contas a pagar nem a receber
+  $('#contas-resumo').textContent = `${nomeMes(UI.mes)}: ${plural(n('pagar'), 'conta a pagar', 'contas a pagar')} e ${plural(n('receber'), 'a receber', 'a receber')}${diretas && ', ' + diretas}. As pagas aparecem no mês em que foram pagas.`;
   const cab = '<thead><tr><th>Data</th><th>Conta</th><th>Empresa</th><th>Categoria</th><th class="n">Valor</th><th>Situação</th><th class="n"></th></tr></thead>';
   if (!lista.length) { $('#t-contas').innerHTML = cab + '<tbody><tr><td colspan="7" class="vazio-txt">Nenhuma conta neste mês.</td></tr></tbody>'; return; }
   $('#t-contas').innerHTML = cab + '<tbody>' + lista.map(c => {
     const det = [c.pessoa, c.origem ? recorOrigem(c)[0] : '', c.obs].filter(Boolean).map(esc).join(' · ');
     const anexo = c.arquivo && c.arquivo.id ? ` <a class="lnk anexo" href="api/arquivos/${esc(c.arquivo.id)}" target="_blank" rel="noopener">Anexo</a>` : '';
+    const nota = c.nf ? ` <span class="fraco" style="white-space:nowrap">NF ${esc(c.nf)}</span>` : '';
     const pago = c.situacao === 'paga' && c.valorPago !== c.valor ? `<div class="fraco">${c.tipo === 'receber' ? 'recebido' : 'pago'} ${esc(fR(c.valorPago))}</div>` : '';
     return `<tr data-conta="${esc(c.id)}"${c.situacao === 'cancelada' ? ' class="apagado"' : ''}><td class="d">${esc(fmtData(c.vencimento))}</td>
-      <td><span class="pill ${c.tipo}">${c.tipo === 'receber' ? 'A receber' : 'A pagar'}</span> <span class="forte">${esc(c.descricao + parcelaTxt(c))}</span>${anexo}${det ? `<div class="fraco">${det}</div>` : ''}</td>
+      <td><span class="pill ${c.tipo}">${tipoTxt(c)}</span> <span class="forte">${esc(c.descricao + parcelaTxt(c))}</span>${nota}${anexo}${det ? `<div class="fraco">${det}</div>` : ''}</td>
       <td>${esc(c.empresa)}${empBotao(c)}</td><td>${esc(c.categoria)}</td><td class="n forte">${esc(fR(c.valor))}${pago}</td><td>${situacaoHTML(c)}</td><td class="acoes">${acoesHTML(c)}</td></tr>`;
   }).join('') + '</tbody>';
 }
@@ -747,19 +758,25 @@ function render() {
 
 /* ---------- conta lançada ---------- */
 function ajustarConta() {
-  const receber = $('#c-tipo').value === 'receber', n = lerNumero($('#c-parcelas').value), v = lerNumero($('#c-valor').value);
-  $('#c-pessoa-rot').textContent = receber ? 'Cliente' : 'Fornecedor';
-  $('#c-venc-rot').textContent = n > 1 ? '1º vencimento' : 'Vencimento';
+  const f = $('#f-conta'), t = $('#c-tipo').value, direto = !!DIRETO[t], n = direto ? 1 : lerNumero($('#c-parcelas').value), v = lerNumero($('#c-valor').value);
+  $('#c-pessoa-rot').textContent = (DIRETO[t] || t) === 'receber' ? 'Cliente' : 'Fornecedor';
+  $('#c-venc-rot').textContent = direto ? 'Data' : n > 1 ? '1º vencimento' : 'Vencimento';
+  $('#c-parcelas-box').hidden = direto || !!f.dataset.editando;
+  // entrada e saída: a data é a do dia em que o dinheiro entrou ou saiu; a de hoje já vem escrita e não passa de hoje (max).
+  // Na troca entre elas e a conta com vencimento a data muda de sentido: a que não serve no novo recomeça (a que ainda não
+  // chegou só pode ser vencimento; a de hoje ou de antes, o dia do dinheiro). Na correção fica a que a conta tem
+  const venc = $('#c-venc'), hoje = hojeAgora(), trocou = !!venc.max !== direto;
+  if (!f.dataset.editando && (direto ? !venc.value || (trocou && venc.value > hoje) : trocou && venc.value <= hoje)) venc.value = direto ? hoje : '';
+  venc.max = direto ? hoje : '';
   $('#c-valor-dica').textContent = n > 1 && v > 0 ? `Valor total: ${n} parcelas de ${fR(Math.floor(Math.round(v * 100) / n) / 100)}.` : '';
 }
 function limparConta() {
   const f = $('#f-conta');
   delete f.dataset.editando;
   f.classList.remove('editando');
-  $('#c-titulo').textContent = 'Lançar conta';
+  $('#c-titulo').textContent = 'Lançar conta, entrada ou saída';
   $('#f-conta [data-acao="cancelar-edicao"]').hidden = true;
-  $('#c-parcelas-box').hidden = false;
-  ['#c-desc', '#c-cat', '#c-pessoa', '#c-valor', '#c-venc', '#c-obs', '#c-arquivo'].forEach(s => { $(s).value = ''; });
+  ['#c-desc', '#c-cat', '#c-pessoa', '#c-nf', '#c-valor', '#c-venc', '#c-obs', '#c-arquivo'].forEach(s => { $(s).value = ''; });
   empEscolher('#c-empresa', ''); // cada conta pede a sua empresa
   $('#c-parcelas').value = '1';
   $('#c-forma').value = '';
@@ -774,12 +791,12 @@ function editarConta(c) {
   f.classList.add('editando');
   $('#c-titulo').textContent = 'Corrigir ' + c.descricao + parcelaTxt(c);
   $('#f-conta [data-acao="cancelar-edicao"]').hidden = false;
-  $('#c-parcelas-box').hidden = true;
-  $('#c-tipo').value = c.tipo;
+  $('#c-tipo').value = c.direto ? (c.tipo === 'receber' ? 'entrada' : 'saida') : c.tipo;
   $('#c-desc').value = c.descricao;
   empEscolher('#c-empresa', (empDe(c) || {}).id); // a conta antiga, sem empresa do cadastro, pede a escolha
   $('#c-cat').value = c.categoria || '';
   $('#c-pessoa').value = c.pessoa || '';
+  $('#c-nf').value = c.nf || '';
   $('#c-valor').value = nf2.format(c.valor);
   $('#c-venc').value = c.vencimento;
   $('#c-forma').value = c.forma || '';
@@ -793,14 +810,15 @@ async function salvarConta(f) {
   if (f.dataset.salvando) return;
   $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
   const editando = f.dataset.editando, antigo = editando ? S.porId.get(editando) : null;
-  const tipo = $('#c-tipo').value, descricao = $('#c-desc').value.trim(), valor = lerNumero($('#c-valor').value), venc = $('#c-venc').value;
-  const n = editando ? 1 : lerNumero($('#c-parcelas').value || '1'), arq = $('#c-arquivo').files[0];
+  const escolha = $('#c-tipo').value, direto = !!DIRETO[escolha], tipo = DIRETO[escolha] || escolha, descricao = $('#c-desc').value.trim(), valor = lerNumero($('#c-valor').value), venc = $('#c-venc').value;
+  const n = editando || direto ? 1 : lerNumero($('#c-parcelas').value || '1'), arq = $('#c-arquivo').files[0];
   if (editando && !antigo) { msgForm(f, 'Essa conta não existe mais.', 'erro'); return; }
   if (!descricao) return erroCampo(f, '#c-desc', 'Escreva a descrição.');
   const emp = empDoForm(f, '#c-empresa');
   if (!emp) return;
   if (!(valor > 0)) return erroCampo(f, '#c-valor', 'Escreva o valor (ex.: 1.500,00).');
-  if (!venc) return erroCampo(f, '#c-venc', 'Escolha o vencimento.');
+  if (!venc) return erroCampo(f, '#c-venc', direto ? 'Escolha a data.' : 'Escolha o vencimento.');
+  if (direto && venc > hojeAgora()) return erroCampo(f, '#c-venc', 'Essa data ainda não chegou. Para o que ainda vai entrar ou sair, escolha A receber ou A pagar.');
   if (!Number.isInteger(n) || n < 1 || n > 60) return erroCampo(f, '#c-parcelas', 'Parcelas: de 1 a 60.');
   if (arq && !TIPOS_ARQ.includes(arq.type)) return erroCampo(f, '#c-arquivo', 'O anexo precisa ser PDF ou foto (JPG, PNG).');
   if (arq && arq.size > LIMITE_ARQ) return erroCampo(f, '#c-arquivo', 'O anexo passa de 15 MB.');
@@ -808,15 +826,19 @@ async function salvarConta(f) {
   renderEstado();
   try {
     const agora = new Date().toISOString();
-    const base = { tipo, descricao, empresa: emp.empresa, empresaId: emp.empresaId, categoria: $('#c-cat').value.trim(), pessoa: $('#c-pessoa').value.trim(), forma: $('#c-forma').value, obs: $('#c-obs').value.trim(), alteradoEm: agora };
+    const base = { tipo, descricao, empresa: emp.empresa, empresaId: emp.empresaId, categoria: $('#c-cat').value.trim(), pessoa: $('#c-pessoa').value.trim(), nf: $('#c-nf').value.trim(), forma: $('#c-forma').value, obs: $('#c-obs').value.trim(), alteradoEm: agora };
+    const pago = direto ? { situacao: 'paga', pagoEm: venc, valorPago: r2(valor), direto: true } : {}; // o que o "Pagar" grava (salvarBaixa), já na hora
     const arquivo = arq ? await enviarArquivo(arq) : null; // o anexo sobe antes: a conta só grava com ele no servidor
     if (arquivo) base.arquivo = arquivo;
     if (editando) {
-      await gravar(Object.assign(cru(antigo), base, { id: editando, valor: r2(valor), vencimento: venc }));
+      const novo = Object.assign(cru(antigo), base, { id: editando, valor: r2(valor), vencimento: venc }, pago);
+      // a entrada ou saída corrigida para conta com vencimento passa a ser conta aberta
+      if (antigo.direto && !direto) { delete novo.direto; delete novo.pagoEm; delete novo.valorPago; novo.situacao = 'aberta'; }
+      await gravar(novo);
       toast(`${descricao} corrigida.`);
     } else if (n === 1) {
-      await gravar(Object.assign(base, { id: novoId('ct'), valor: r2(valor), vencimento: venc, situacao: 'aberta', criadoEm: agora }));
-      toast(`${tipo === 'receber' ? 'Conta a receber' : 'Conta a pagar'} salva: ${descricao}, ${fR(valor)}.`);
+      await gravar(Object.assign(base, { id: novoId('ct'), valor: r2(valor), vencimento: venc, situacao: 'aberta', criadoEm: agora }, pago));
+      toast(`${direto ? tipoTxt({ tipo, direto }) : tipo === 'receber' ? 'Conta a receber' : 'Conta a pagar'} salva: ${descricao}, ${fR(valor)}.`);
     } else {
       // centavos inteiros: o que sobra da divisão vai na 1ª parcela
       const grupo = novoId('gr'), total = Math.round(valor * 100), parte = Math.floor(total / n);
@@ -827,6 +849,7 @@ async function salvarConta(f) {
       pedirContas();
       toast(`${descricao}: ${n} parcelas salvas, a 1ª vence em ${fmtData(venc)}.`);
     }
+    if (!editando) try { localStorage.setItem('fin-tipo', escolha); } catch (e) { /* sem memória neste navegador: a aba abre em Entrada */ }
     limparConta();
   } catch (e) { msgForm(f, msgErro(e), 'erro'); }
   finally { delete f.dataset.salvando; renderEstado(); }
@@ -1082,14 +1105,14 @@ function abaSimples(nome, titulo, sub, colunas, larguras, linhas) {
 function planilhaFinanceiro() {
   const emp = $('#f-empresa').value, d = new Date();
   const sub = ['Financeiro Deconto', nomeMes(UI.mes), emp, 'emitido em ' + fmtData(iso(d)) + ' às ' + agoraHM()].filter(Boolean).join(' · ');
-  const contas = contasDaTela().map(c => [{ d: c.vencimento, s: XS.data }, xT(c.tipo === 'receber' ? 'A receber' : 'A pagar'), xF(c.descricao + parcelaTxt(c)), xT(c.empresa), xT(c.categoria), xT(c.pessoa),
+  const contas = contasDaTela().map(c => [{ d: c.vencimento, s: XS.data }, xT(tipoTxt(c)), xF(c.descricao + parcelaTxt(c)), xT(c.nf), xT(c.empresa), xT(c.categoria), xT(c.pessoa),
     xR(c.valor), xT(situacaoTxt(c)), { d: c.pagoEm, s: XS.data }, xR(c.valorPago), xT(c.forma), xT(c.origem ? recorOrigem(c)[0].replace('do ', '') : 'Lançada'), xT(c.obs)]);
   const f = S.fluxo, t = f.totais;
   const aba = abaSimples('Fluxo de caixa', 'Fluxo de caixa de ' + nomeMes(f.mes), sub, ['Dia', 'Recebido', 'A receber', 'Pago', 'A pagar', 'Saldo'], [12, 15, 15, 15, 15, 16],
     f.dias.map(x => [{ d: x.data, s: XS.data }, xR(x.entradas), xR(x.entradasPrev), xR(x.saidas), xR(x.saidasPrev), { v: x.saldo, s: XS.moedaForte }]));
   if (f.dias.length) aba.linhas.push([{ v: 'Total', s: XS.grupo }, ...[t.entradas, t.entradasPrev, t.saidas, t.saidasPrev, t.saldo].map(v => ({ v, s: XS.moedaForte }))]);
   return montarXlsx([
-    abaSimples('Contas', 'Contas do mês', sub, ['Vencimento', 'Tipo', 'Descrição', 'Empresa', 'Categoria', 'Fornecedor / cliente', 'Valor', 'Situação', 'Pago em', 'Valor pago', 'Forma', 'De onde', 'Observação'], [12, 11, 34, 22, 14, 24, 13, 11, 12, 13, 10, 12, 30], contas),
+    abaSimples('Contas', 'Contas do mês', sub, ['Vencimento', 'Tipo', 'Descrição', 'Nº da nota fiscal', 'Empresa', 'Categoria', 'Fornecedor / cliente', 'Valor', 'Situação', 'Pago em', 'Valor pago', 'Forma', 'De onde', 'Observação'], [12, 11, 34, 17, 22, 14, 24, 13, 11, 12, 13, 10, 12, 30], contas),
     aba,
   ]);
 }
@@ -1133,7 +1156,7 @@ function ligarEventos() {
     if (el.id === 'f-mes') trocarMes();
     else if (el.id === 'f-empresa') { render(); pedirContas(); }
     else if (el.id === 'f-tipo') render();
-    else if (el.id === 'c-tipo') ajustarConta();
+    else if (el.id === 'c-tipo') { ajustarConta(); $('#c-venc').removeAttribute('aria-invalid'); msgForm($('#f-conta'), '', ''); } // o aviso da data manda trocar o tipo: trocado, some
   });
   document.addEventListener('input', e => {
     e.target.removeAttribute('aria-invalid');
@@ -2347,6 +2370,9 @@ function iniciar() {
   $('#c-forma').innerHTML = formas;
   $('#b-forma').innerHTML = formas;
   ligarEventos();
+  // a aba Contas abre com a opção do último lançamento; na primeira vez, Entrada (a primeira da lista)
+  try { $('#c-tipo').value = localStorage.getItem('fin-tipo') || 'entrada'; } catch (e) { /* sem memória neste navegador */ }
+  if (!$('#c-tipo').value) $('#c-tipo').value = 'entrada';
   limparConta();
   render();
   if (!PAINEL) return;

@@ -237,6 +237,7 @@ teste('Financeiro: anexo PDF abre e "Baixar backup" leva o anexo', async () => {
   const ctx = await logado();
   const p = await abrir(ctx, '/financeiro/#contas');
   await esperarServidor(p);
+  await p.selectOption('#c-tipo', 'pagar'); // a aba abre em Entrada
   await p.fill('#c-desc', 'Boleto da oficina');
   await p.selectOption('#c-empresa', { label: 'Prestadora GP' });
   await p.fill('#c-valor', '640');
