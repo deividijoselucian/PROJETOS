@@ -38,7 +38,7 @@ compartilhado com o DECONTO.
 5. **Manutenção**: data, caminhão, serviço (do caminhão ou do munck: hidráulico, cabo de aço,
    lubrificação, inspeção e laudo NR-11/NR-12, estrutura), o que foi feito, oficina, km, mão de obra /
    serviço, peças e a próxima por km ou por data. No Painel Deconto, cada peça vem "do estoque" (sai
-   do saldo do Estoque, pelo preço médio) ou "comprada para esta manutenção"; o total (serviço + peças)
+   do saldo do sistema Compras, pelo preço médio) ou "comprada para esta manutenção"; o total (serviço + peças)
    é o que entra no relatório. "Próximas manutenções" mostra a última de cada serviço em cada
    caminhão com o que falta; a aba mostra quantas estão vencidas.
 6. **Relatório**: período (este mês, mês passado, últimos 30 dias, este ano ou datas

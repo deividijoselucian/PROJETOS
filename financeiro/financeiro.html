@@ -214,11 +214,11 @@ a.kpi small .nao-imprime { color: var(--accent); text-decoration: underline; tex
 <main class="wrap">
   <section class="bloco" id="sem-painel" hidden>
     <h1 class="h1">Financeiro</h1>
-    <p>O Financeiro funciona dentro do Painel Deconto: as contas do DECONTO e do Estoque são calculadas no servidor.</p>
+    <p>O Financeiro funciona dentro do Painel Deconto: as contas do DECONTO e do sistema Compras são calculadas no servidor.</p>
   </section>
 
   <div id="tudo" class="bloco" style="gap:20px" hidden>
-  <div class="bloco" style="gap:4px"><h1 class="h1">Financeiro</h1><p class="hint">Contas lançadas aqui e as que entram sozinhas: dias do DECONTO a receber, manutenções, abastecimentos no posto e compras do Estoque (já pagas na data).</p></div>
+  <div class="bloco" style="gap:4px"><h1 class="h1">Financeiro</h1><p class="hint">Contas lançadas aqui e as que entram sozinhas: dias do DECONTO a receber, manutenções, abastecimentos no posto e compras de material, do sistema Compras (já pagas na data).</p></div>
   <nav class="abas" aria-label="Seções"><a href="#painel" data-aba="painel">Painel</a><a href="#contas" data-aba="contas">Contas</a><a href="#despesas" data-aba="despesas">Despesas <span class="cont" id="cont-despesas" hidden></span></a><a href="#recorrentes" data-aba="recorrentes">Recorrentes</a><a href="#cobranca" data-aba="cobranca">Cobrança <span class="cont" id="cob-cont" title="Promessas de pagamento vencidas" hidden></span></a><a href="#maquinas" data-aba="maquinas">Máquinas</a><a href="#empresas" data-aba="empresas">Empresas</a></nav>
 
   <section class="bloco" id="aba-painel" style="gap:20px">
@@ -484,7 +484,7 @@ const FORMAS = ['Pix', 'Boleto', 'Dinheiro', 'Cartão'];
 const CAMPOS = ['id', 'tipo', 'descricao', 'empresa', 'empresaId', 'categoria', 'pessoa', 'valor', 'vencimento', 'situacao', 'pagoEm', 'valorPago', 'forma', 'obs', 'arquivo', 'grupo', 'parcela', 'parcelas', 'criadoEm', 'alteradoEm'];
 const TIPOS_ARQ = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const LIMITE_ARQ = 15 * 1024 * 1024;
-const ORIGEM = { operacao: ['do Controle', 'Abrir no Controle'], frota: ['do DECONTO', 'Abrir no DECONTO'], estoque: ['do Estoque', 'Abrir no Estoque'] };
+const ORIGEM = { operacao: ['do Controle', 'Abrir no Controle'], frota: ['do DECONTO', 'Abrir no DECONTO'], estoque: ['de Compras', 'Abrir em Compras'] };
 ORIGEM.rh = ['do RH', 'Abrir no RH']; // as multas
 const GRUPOS = [['vencida', 'Vencidas', 'bad'], ['hoje', 'Vencem hoje', 'warn'], ['semana', 'Próximos 7 dias', '']];
 const S = { contas: [], empresas: [], cadEmpresas: [], fluxo: null, hoje: '', porId: new Map() };
@@ -1083,7 +1083,7 @@ function planilhaFinanceiro() {
   const emp = $('#f-empresa').value, d = new Date();
   const sub = ['Financeiro Deconto', nomeMes(UI.mes), emp, 'emitido em ' + fmtData(iso(d)) + ' às ' + agoraHM()].filter(Boolean).join(' · ');
   const contas = contasDaTela().map(c => [{ d: c.vencimento, s: XS.data }, xT(c.tipo === 'receber' ? 'A receber' : 'A pagar'), xF(c.descricao + parcelaTxt(c)), xT(c.empresa), xT(c.categoria), xT(c.pessoa),
-    xR(c.valor), xT(situacaoTxt(c)), { d: c.pagoEm, s: XS.data }, xR(c.valorPago), xT(c.forma), xT(c.origem ? recorOrigem(c)[0].replace('do ', '') : 'Lançada'), xT(c.obs)]);
+    xR(c.valor), xT(situacaoTxt(c)), { d: c.pagoEm, s: XS.data }, xR(c.valorPago), xT(c.forma), xT(c.origem ? recorOrigem(c)[0].replace(/^d[eo] /, '') : 'Lançada'), xT(c.obs)]);
   const f = S.fluxo, t = f.totais;
   const aba = abaSimples('Fluxo de caixa', 'Fluxo de caixa de ' + nomeMes(f.mes), sub, ['Dia', 'Recebido', 'A receber', 'Pago', 'A pagar', 'Saldo'], [12, 15, 15, 15, 15, 16],
     f.dias.map(x => [{ d: x.data, s: XS.data }, xR(x.entradas), xR(x.entradasPrev), xR(x.saidas), xR(x.saidasPrev), { v: x.saldo, s: XS.moedaForte }]));
@@ -2065,7 +2065,7 @@ mqMaqLimpar();
    serviços das máquinas, que entram como contas a receber: o pago na data do pagamento; o que falta vence na
    data do serviço (o atraso conta dela, como na aba Máquinas). */
 const PN_ORIGEM = { 'operacao:km': 'Controle: operações', 'operacao:contratos': 'Controle: contratos', 'frota:dias': 'DECONTO: fretes', 'frota:sinistros': 'DECONTO: sinistros', 'financeiro:recorrentes': 'Recorrentes', 'financeiro:despesas': 'Despesas de viagem' };
-const pnDeOnde = c => (c.maquina ? 'Máquinas' : !c.origem ? 'Lançadas' + (c.categoria ? ' · ' + c.categoria : '') : PN_ORIGEM[c.origem.sistema + ':' + c.origem.col] || (ORIGEM[c.origem.sistema] || ['Outros'])[0].replace(/^do /, ''));
+const pnDeOnde = c => (c.maquina ? 'Máquinas' : !c.origem ? 'Lançadas' + (c.categoria ? ' · ' + c.categoria : '') : PN_ORIGEM[c.origem.sistema + ':' + c.origem.col] || (ORIGEM[c.origem.sistema] || ['Outros'])[0].replace(/^d[eo] /, ''));
 const pnMes = (m, n) => somarMeses(m + '-01', n).slice(0, 7);
 const pnDia = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const pnSoma = (l, f) => r2(l.reduce((t, c) => t + f(c), 0));

@@ -293,6 +293,14 @@ teste('Financeiro: automáticos aparecem uma vez com link; "a prazo" vira conta 
     assert.match(await texto(p, linha(x)), /Paga/);
     assert.strictEqual(await p.locator(`${linha(x)} [data-acao="editar"], ${linha(x)} [data-acao="apagar"], ${linha(x)} [data-acao="cancelar"]`).count(), 0, 'automática não se edita aqui');
   }
+  // a compra aponta o sistema pelo nome (Compras): na linha, no link, na frase do topo e na planilha
+  const MV = linha('auto:estoque:movimentos:mv-fin');
+  assert.strictEqual(await texto(p, MV + ' a.origem'), 'Abrir em Compras');
+  assert.match(await texto(p, MV), /Auto Peças Sul · de Compras/);
+  assert.match(await texto(p, '#tudo .hint'), /compras de material, do sistema Compras \(já pagas na data\)/);
+  const [planilha] = await Promise.all([p.waitForEvent('download'), p.click('[data-acao="excel"]')]);
+  const xlsx = fs.readFileSync(await planilha.path()).toString('utf8');
+  assert.ok(xlsx.includes('>Compras</t>') && xlsx.includes('>DECONTO</t>') && !xlsx.includes('de Compras'), 'na coluna da origem vai só o nome do sistema');
   // o valor vem da origem: corrigiu no DECONTO, muda aqui sem recarregar
   await p.evaluate(() => { window.__semRecarregar = 'sim'; });
   await pedir(ctx, 'PUT', '/frota/api/dados/manutencoes/man-fin', man(720));

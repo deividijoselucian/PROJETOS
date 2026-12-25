@@ -1,4 +1,4 @@
-<title>Estoque</title>
+<title>Compras</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -174,7 +174,7 @@ details.tabela-dados > summary { cursor: pointer; color: var(--accent); font-wei
         <path d="M6 12.5L17 7l11 5.5V27H6z" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round"/>
         <rect x="10" y="17" width="6" height="5" fill="#F2C230"/><rect x="18" y="17" width="6" height="5" fill="#FFFFFF"/><rect x="14" y="22" width="6" height="5" fill="#F2C230"/>
       </svg>
-      <div><div class="marca-nome">Estoque</div><div class="marca-sub">Materiais, pneus e tanques de diesel</div></div>
+      <div><div class="marca-nome">Compras</div><div class="marca-sub">Materiais, pneus e tanques de diesel</div></div>
     </div>
     <div class="barra-dir">
       <span class="quem" id="quem" hidden><a href="/" title="Voltar ao Painel Deconto">← Painel<span class="longo">&nbsp;Deconto</span></a><span id="quem-nome"></span><a href="api/backup" download id="baixar-backup">Baixar backup</a><button type="button" data-acao="sair">Sair</button></span>
@@ -185,12 +185,12 @@ details.tabela-dados > summary { cursor: pointer; color: var(--accent); font-wei
 
 <main class="wrap">
   <section class="bloco" id="sem-painel" hidden>
-    <h1 class="h1">Estoque</h1>
-    <p>O Estoque funciona dentro do Painel Deconto: o saldo é calculado no servidor, junto com o DECONTO.</p>
+    <h1 class="h1">Compras</h1>
+    <p>O sistema Compras funciona dentro do Painel Deconto: o saldo é calculado no servidor, junto com o DECONTO.</p>
   </section>
 
   <div id="tudo" hidden>
-  <div class="bloco" style="gap:4px"><h1 class="h1">Estoque</h1><p class="hint">O saldo é calculado sozinho: compras, saídas e medições daqui, mais o diesel abastecido no DECONTO e as peças usadas nas manutenções do DECONTO.</p></div>
+  <div class="bloco" style="gap:4px"><h1 class="h1">Compras</h1><p class="hint">O saldo é calculado sozinho: compras, saídas e medições daqui, mais o diesel abastecido no DECONTO e as peças usadas nas manutenções do DECONTO.</p></div>
 
   <section class="bloco" id="bloco-ind" hidden>
     <div class="bloco-cab">
@@ -750,7 +750,7 @@ function montarXlsx(abas) {
       + abas.map((a, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')
       + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>' },
     { nome: '_rels/.rels', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>' },
-    { nome: 'docProps/core.xml', texto: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Estoque</dc:title><dc:creator>Painel Deconto</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0, 19)}Z</dcterms:created></cp:coreProperties>` },
+    { nome: 'docProps/core.xml', texto: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Compras</dc:title><dc:creator>Painel Deconto</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0, 19)}Z</dcterms:created></cp:coreProperties>` },
     { nome: 'docProps/app.xml', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Painel Deconto</Application></Properties>' },
     { nome: 'xl/workbook.xml', texto: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>'
       + abas.map((a, i) => `<sheet name="${xmlEsc(a.nome)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') + '</sheets>'
@@ -773,7 +773,7 @@ function abaSimples(nome, titulo, sub, colunas, larguras, linhas) {
     linhas: [[{ v: titulo, s: XS.titulo }], [{ v: sub + ' · ' + plural(linhas.length, 'linha', 'linhas'), s: XS.fraco }], [], colunas.map(c => ({ v: c, s: XS.cab })), ...linhas] };
 }
 function planilhaEstoque() {
-  const d = new Date(), sub = 'Estoque Deconto · emitido em ' + fmtData(iso(d)) + ' às ' + agoraHM();
+  const d = new Date(), sub = 'Compras Deconto · emitido em ' + fmtData(iso(d)) + ' às ' + agoraHM();
   const mats = S.materiais.slice().sort((a, b) => (a.ativo === false) - (b.ativo === false) || a.nome.localeCompare(b.nome, 'pt-BR'));
   const sit = m => m.ativo === false ? { v: 'Desativado', s: XS.neutro } : { v: (SITUACAO[m.situacao] || [, ''])[1], s: { ok: XS.ok, baixo: XS.breve }[m.situacao] || XS.vencido };
   const saldo = mats.map(m => [xF(m.nome), xT(m.categoria), xT(m.unidade), xT(m.local), xN(m.saldo), xN(m.minimo), sit(m), xR(m.precoMedio), xR(m.saldo > 0 && m.precoMedio ? m.saldo * m.precoMedio : ''), xN(m.capacidade)]);

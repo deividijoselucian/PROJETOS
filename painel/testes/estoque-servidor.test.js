@@ -159,8 +159,8 @@ async function ouvir(rota) {
 test('sem login, /estoque/api/saldos dá 401', async () => {
   assert.strictEqual((await fetch(BASE + '/estoque/api/saldos')).status, 401);
 });
-test('tela inicial tem o cartão Estoque e a página abre', async () => {
-  assert.match(await (await pedir('/')).text(), /href="\/estoque\/"/);
+test('tela inicial tem o cartão Compras (o endereço e o número não mudam) e a página abre', async () => {
+  assert.match(await (await pedir('/')).text(), /href="\/estoque\/"[^>]*><span class="num">Sistema 7<\/span><h2>Compras<\/h2>/);
   assert.match(await (await pedir('/estoque/')).text(), /window\.PAINEL = \{[^<]*"sistema":"estoque"/);
 });
 test('saldos juntam Estoque, DECONTO e Controle e acompanham correção e apagar', async () => {

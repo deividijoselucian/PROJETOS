@@ -52,6 +52,11 @@ test('vencidas, vencendo hoje e em 7 dias; paga e cancelada não avisam', () => 
   assert.strictEqual(avisoPainel([]), '');
 });
 
+test('compra de material sem nome: a descrição aponta o sistema Compras', () => {
+  const r = calc({ estoque: { movimentos: [{ id: 'mv-s', tipo: 'entrada', materialId: 'sumiu', data: '2026-11-01', qtd: 2, valorUnit: 10 }] } });
+  assert.strictEqual(por(r, 'auto:estoque:movimentos:mv-s').descricao, 'Compra · no sistema Compras');
+});
+
 test('automáticos do Controle, DECONTO e Estoque, uma vez cada, com empresa e link', () => {
   const r = calc({
     frota: {

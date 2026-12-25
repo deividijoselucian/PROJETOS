@@ -94,6 +94,16 @@ const linhaSaldo = (p, mid) => p.$$eval(`#t-saldo tr[data-mat="${mid}"] td`, tds
 const semEspaco = s => s.replace(/\s+/g, ' ');
 
 // ---------- Estoque ----------
+teste('o sistema se chama Compras: o cartão, a aba do navegador, a barra e o título da página', async () => {
+  const nome = require('../servidor/sistemas').find(s => s.id === 'estoque').nome;
+  assert.strictEqual(nome, 'Compras');
+  const p = await abrir(await logado(), '/');
+  assert.strictEqual(await texto(p, 'a.cartao[href="/estoque/"] h2'), nome);
+  await p.click('a.cartao[href="/estoque/"]');
+  await esperarServidor(p);
+  assert.deepStrictEqual([await p.title(), await texto(p, '.marca-nome'), await texto(p, '#tudo h1'), await texto(p, '#sem-painel h1')], [nome, nome, nome, nome]);
+  assert.match(await texto(p, '#sem-painel p'), /^O sistema Compras funciona dentro do Painel Deconto/);
+});
 teste('Estoque: cadastra tanque e filtro, compra, saída e medição; saldo, barra, avisos, histórico e Excel', async () => {
   const ctx = await logado();
   const p = await abrir(ctx, '/estoque/');
@@ -230,6 +240,8 @@ teste('DECONTO: abastecer no tanque tira os litros do Estoque e o valor vem pelo
   await p.selectOption('#ab-cam', 'cam-tq');
   await p.selectOption('#ab-onde', tq);
   assert.strictEqual(await p.isVisible('#ab-posto'), false, 'no tanque não pede o posto');
+  await p.fill('#ab-litros', '9000');
+  await esperarTexto(p, '#ab-calc', 'No tanque tem 3.000 L: confira a medição no sistema Compras.');
   await p.fill('#ab-litros', '300');
   assert.strictEqual(await p.inputValue('#ab-valor'), '1.650,00');
   assert.match(await texto(p, '#ab-onde-dica'), /3\.000 L/);

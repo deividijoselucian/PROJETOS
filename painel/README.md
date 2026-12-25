@@ -31,7 +31,7 @@ A tela inicial completa é do admin: quem tem um sistema só entra direto nele (
 4. **Financeiro**: em desenvolvimento.
 5. **Cargas**: em desenvolvimento.
 6. **Monitoramento de Frota**: em desenvolvimento (integração futura).
-7. **Estoque** (`/estoque/`): materiais, pneus e tanques de diesel, com saldo calculado no servidor
+7. **Compras** (`/estoque/`; antes "Estoque"): materiais, pneus e tanques de diesel, com saldo calculado no servidor
    junto com o Abastecimento do DECONTO e as peças das Manutenções do DECONTO e do Controle
    ([estoque/README.md](../estoque/README.md)).
 8. **Relatórios** (`/relatorios/`, só o admin): os índices do mês por empresa e por caminhão
@@ -60,7 +60,7 @@ A tela inicial completa é do admin: quem tem um sistema só entra direto nele (
   (entrar, trocar a senha, câmera), o manifest e o service worker ficam em `servidor/paginas.js`;
   os ícones do app, em `servidor/icones/`.
 - `testes/servidor.test.js`: os testes do servidor.
-- Estoque: `servidor/estoque.js` (o cálculo do saldo), a página `estoque/estoque.html` e os testes
+- Compras: `servidor/estoque.js` (o cálculo do saldo), a página `estoque/estoque.html` e os testes
   `testes/estoque-servidor.test.js` e `testes/estoque-telas.test.js`.
 
 ## Testes

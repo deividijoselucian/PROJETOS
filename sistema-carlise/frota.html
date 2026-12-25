@@ -1644,7 +1644,7 @@ function ajustarTanque(escolher) {
   const atual = escolher !== undefined ? escolher || '' : sel.value;
   const tqs = ESTOQUE.materiais.filter(m => m.tanque && (m.ativo !== false || m.id === atual)).sort(porNome);
   let html = '<option value="">Posto</option>' + tqs.map(t => `<option value="${esc(t.id)}">${esc(t.nome)}</option>`).join('');
-  if (atual && !tqs.some(t => t.id === atual)) html += `<option value="${esc(atual)}">Tanque do Estoque</option>`;
+  if (atual && !tqs.some(t => t.id === atual)) html += `<option value="${esc(atual)}">Tanque do sistema Compras</option>`;
   if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; }
   sel.value = atual;
   $('#ab-onde-box').hidden = !ESTOQUE.ok;
@@ -2551,7 +2551,7 @@ function calcAb() {
     const tem = emEstoque(t.id, f.dataset.editando), fonte = f.dataset.ablFonte;
     $('#ab-onde-dica').textContent = `No tanque: ${fQtd(tem, 'L')}${t.precoMedio != null ? ' · preço médio ' + fR(t.precoMedio) + '/L' : ''}.`;
     if (t.precoMedio != null && (fonte === 'tanque' || !fonte && !$('#ab-preco').value.trim() && !$('#ab-valor').value.trim())) { $('#ab-preco').value = ablFmt(t.precoMedio); f.dataset.ablFonte = 'tanque'; ablConta(f); }
-    if (l > tem) partes.push(`<span class="aviso">No tanque tem ${fQtd(tem, 'L')}: confira a medição no Estoque.</span>`);
+    if (l > tem) partes.push(`<span class="aviso">No tanque tem ${fQtd(tem, 'L')}: confira a medição no sistema Compras.</span>`);
   }
   // registro antigo, sem o valor por litro: vem pelo total
   if (!f.dataset.ablFonte && !$('#ab-preco').value.trim()) ablConta(f);
