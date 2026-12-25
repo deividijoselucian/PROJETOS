@@ -94,10 +94,10 @@ const linhas = (p, t) => p.$$eval(t + ' tbody tr', trs => trs.map(tr => tr.textC
 const arquivosNoDisco = () => { const d = path.join(DADOS, 'arquivos', 'frota'); return fs.existsSync(d) ? fs.readdirSync(d).filter(n => !n.endsWith('.json')).length : 0; };
 const salvar = async p => { await p.evaluate(() => { document.querySelector('#toast').textContent = ''; }); await p.click('#f-frete button[type="submit"]'); };
 
-teste('a aba fica depois das Compras; o frete vai de agendado a entregue, com quem recebeu e o comprovante', async () => {
+teste('a aba fica ao lado da Manutenção; o frete vai de agendado a entregue, com quem recebeu e o comprovante', async () => {
   const ctx = await logado(), p = await abrir(ctx, '/frota/');
   const abas = await p.$$eval('.aba', as => as.map(a => a.dataset.aba));
-  assert.strictEqual(abas[abas.indexOf('compras') + 1], 'fretes');
+  assert.strictEqual(abas[abas.indexOf('manutencao') + 1], 'fretes');
   assert.match(await p.textContent('.aba[data-aba="fretes"]'), /^FRETES BERTOLINI/);
   await p.click('.aba[data-aba="fretes"]');
   // sem os campos obrigatórios não grava
@@ -227,7 +227,7 @@ teste('a correção não desfaz o que mudou com ela aberta: a entrega marcada po
   await p.fill('#fre-obs', 'Avaria na caixa');
   await salvar(p);
   await toast(p, 'Frete salvo');
-  assert.deepStrictEqual(await um('f-a'), Object.assign({}, entregue, { obs: 'Avaria na caixa', compraId: '' })); // o frete de antes das Compras ganha o campo, em branco
+  assert.deepStrictEqual(await um('f-a'), Object.assign({}, entregue, { obs: 'Avaria na caixa', compraChave: '' })); // o frete de antes da ligação com o sistema Compras ganha o campo, em branco
   // (b) a mesma pessoa clica em Saiu com a correção aberta
   await p.click('#t-fretes [data-acao="editar"][data-alvo="fretes:f-b"]');
   await p.click('#t-entregas [data-acao="frete-saiu"][data-alvo="fretes:f-b"]');
