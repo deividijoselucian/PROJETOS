@@ -17,13 +17,13 @@ com gráficos e o extrato de cada caminhão.
 3. **Abastecer**: diesel S10, S500 ou Arla 32, litros, valor, km do hodômetro, posto, e se
    completou o tanque. Com tanque cheio, calcula o km/l de um tanque ao outro e marca o
    tanque que ficou abaixo da média do caminhão. No Painel Deconto, "Onde abasteceu" escolhe o posto
-   ou um tanque do Estoque: os litros saem do tanque e o valor vem pelo preço médio das compras.
+   ou um tanque do sistema Compras: os litros saem do tanque e o valor vem pelo preço médio das compras.
    "Consumo por caminhão": o km/l do último tanque, a média dos tanques dos 90 dias antes dele, a
    diferença e o L/h do munck nos últimos 90 dias (litros de diesel ÷ horas das operações do Controle,
    quando houver horas), com um gráfico do km/l de cada tanque. Quando o último tanque fica 20% pior que
    a média (com pelo menos 3 tanques antes), avisa no Painel.
 4. **Manutenção**: serviço, mão de obra / serviço, peças, oficina e km.
-   Cada peça vem "do estoque" (no Painel Deconto; sai do saldo do Estoque) ou é "comprada para esta
+   Cada peça vem "do estoque" (no Painel Deconto; sai do saldo do sistema Compras) ou é "comprada para esta
    manutenção"; o total (serviço + peças) é o que os relatórios usam. O Painel também avisa tanque
    abaixo do mínimo e material no mínimo. (A aba Preventiva e a "próxima por km ou data" saíram da tela;
    o que já estava lançado continua guardado.)

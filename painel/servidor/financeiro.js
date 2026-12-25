@@ -176,7 +176,7 @@ function calcularFinanceiro(dados, hoje) {
     const q = positivo(x.qtd), vu = positivo(x.valorUnit), mat = mats.get(x.materialId) || {};
     if (x.tipo !== 'entrada' || q == null || vu == null) continue;
     auto('estoque', 'movimentos', x, paga(q * vu, {
-      descricao: ['Compra', texto(mat.nome) || 'no Estoque', texto(x.nota) ? 'nota ' + texto(x.nota) : ''].filter(Boolean).join(' · '),
+      descricao: ['Compra', texto(mat.nome) || 'no sistema Compras', texto(x.nota) ? 'nota ' + texto(x.nota) : ''].filter(Boolean).join(' · '),
       empresa: SEM_EMPRESA, categoria: CATEGORIA_DO_ESTOQUE[mat.categoria] || 'Peças', pessoa: texto(x.fornecedor), pagoEm: x.data,
     }));
   }
