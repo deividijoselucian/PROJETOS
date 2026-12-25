@@ -277,7 +277,7 @@ test('contas juntam o lançado com Controle, DECONTO e Estoque; o fluxo filtra m
   assert.match(d.hoje, /^\d{4}-\d{2}-\d{2}$/);
   for (const id of ['aluguel', 'auto:frota:abastecimentos:ab-1', 'auto:operacao:km:op-f', 'auto:estoque:movimentos:mv-1']) assert.ok(d.contas.some(c => c.id === id), id);
   assert.deepStrictEqual(d.fluxo.totais, { entradas: 0, saidas: 800, entradasPrev: 2000, saidasPrev: 1500, saldo: -300 });
-  assert.deepStrictEqual(d.empresas, [D, 'Sem empresa']);
+  assert.deepStrictEqual(d.empresas, ['Deconto Auto Socorro Transportes', 'MD Terraplanagem', 'Prestadora GP', D, 'Sem empresa'], 'as do cadastro primeiro, depois o nome que só está no caminhão');
   assert.strictEqual((await contas('?mes=2026-11')).fluxo.totais.saidas, 1200);
   const sem = await contas('?mes=xx');
   assert.deepStrictEqual([sem.fluxo.mes, sem.fluxo.empresa], [sem.hoje.slice(0, 7), '']);

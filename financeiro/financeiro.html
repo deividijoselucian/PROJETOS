@@ -172,6 +172,11 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 }
 /* aba Painel (a 1ª): como as outras, mostra só a sua seção; os cartões, os gráficos e depois o que precisa de atenção */
 #tudo[data-aba="painel"] > :not(:first-child):not(.abas):not(#aba-painel), #tudo:not([data-aba="painel"]) > #aba-painel { display: none !important; }
+/* aba Empresas (o cadastro) e a tabela "Por empresa" do Painel: a linha da empresa escolhida no filtro fica marcada */
+#tudo[data-aba="empresas"] > :not(:first-child):not(.abas):not(#aba-empresas), #tudo:not([data-aba="empresas"]) > #aba-empresas { display: none !important; }
+#pn-t-empresas tr[aria-current="true"] td { background: var(--accent-soft); }
+#pn-t-empresas .lnk { text-align: left; padding-left: 0; }
+#emp-t td.acoes { white-space: normal; } /* no celular os dois botões ficam um embaixo do outro, sem sair da tela */
 .h3 { font-family: var(--display); font-weight: 600; font-size: 1.1rem; line-height: 1.2; }
 .kpi small { font-size: 0.82rem; color: var(--muted); overflow-wrap: anywhere; }
 .kpi small.alerta { color: var(--bad); font-weight: 700; }
@@ -184,6 +189,8 @@ a.kpi small .nao-imprime { color: var(--accent); text-decoration: underline; tex
   body:has(#tudo[data-aba="painel"]) .barra, #tudo[data-aba="painel"] > :not(#aba-painel), #aba-painel .nao-imprime, #aba-painel details { display: none !important; }
   #aba-painel .so-impressao { display: block; }
   #aba-painel .graficos > .bloco { break-inside: avoid; }
+  #aba-painel .tabela-box { overflow: visible; }
+  #aba-painel .lnk { color: inherit; text-decoration: none; padding: 0; min-height: 0; }
 }
 .dica-graf { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 0.84rem; line-height: 1.4; padding: 6px 10px; border-radius: 7px; white-space: nowrap; transform: translate(-50%, calc(-100% - 10px)); font-variant-numeric: tabular-nums; z-index: 3; }
 </style>
@@ -212,12 +219,12 @@ a.kpi small .nao-imprime { color: var(--accent); text-decoration: underline; tex
 
   <div id="tudo" class="bloco" style="gap:20px" hidden>
   <div class="bloco" style="gap:4px"><h1 class="h1">Financeiro</h1><p class="hint">Contas lançadas aqui e as que entram sozinhas: dias do DECONTO a receber, manutenções, abastecimentos no posto e compras do Estoque (já pagas na data).</p></div>
-  <nav class="abas" aria-label="Seções"><a href="#painel" data-aba="painel">Painel</a><a href="#contas" data-aba="contas">Contas</a><a href="#despesas" data-aba="despesas">Despesas <span class="cont" id="cont-despesas" hidden></span></a><a href="#recorrentes" data-aba="recorrentes">Recorrentes</a><a href="#cobranca" data-aba="cobranca">Cobrança <span class="cont" id="cob-cont" title="Promessas de pagamento vencidas" hidden></span></a><a href="#maquinas" data-aba="maquinas">Máquinas</a></nav>
+  <nav class="abas" aria-label="Seções"><a href="#painel" data-aba="painel">Painel</a><a href="#contas" data-aba="contas">Contas</a><a href="#despesas" data-aba="despesas">Despesas <span class="cont" id="cont-despesas" hidden></span></a><a href="#recorrentes" data-aba="recorrentes">Recorrentes</a><a href="#cobranca" data-aba="cobranca">Cobrança <span class="cont" id="cob-cont" title="Promessas de pagamento vencidas" hidden></span></a><a href="#maquinas" data-aba="maquinas">Máquinas</a><a href="#empresas" data-aba="empresas">Empresas</a></nav>
 
   <section class="bloco" id="aba-painel" style="gap:20px">
     <div class="so-impressao"><h1 class="h1" id="pn-imp-titulo"></h1><p class="hint" id="pn-imp-ref"></p></div>
     <div class="bloco-cab nao-imprime">
-      <div><h2 class="h2">Painel</h2><p class="hint">O resumo do dinheiro: o que entrou, o que saiu e o que está em aberto. Junta as contas lançadas, as que entram sozinhas e os serviços das máquinas (as máquinas não têm empresa: contam em "Sem empresa"). As canceladas não contam.</p></div>
+      <div><h2 class="h2">Painel</h2><p class="hint">O resumo do dinheiro: o que entrou, o que saiu e o que está em aberto. Junta as contas lançadas, as que entram sozinhas e os serviços das máquinas (cada serviço conta na empresa da máquina). As canceladas não contam.</p></div>
       <div class="filtros">
         <select id="pn-periodo" aria-label="Período"><option value="mes">Este mês</option><option value="passado">Mês passado</option><option value="12m">Últimos 12 meses</option><option value="ano">Este ano</option></select>
         <select id="pn-empresa" aria-label="Empresa"><option value="">Todas as empresas</option></select>
@@ -226,6 +233,10 @@ a.kpi small .nao-imprime { color: var(--accent); text-decoration: underline; tex
       </div>
     </div>
     <div class="kpis" id="pn-kpis"></div>
+    <div class="bloco">
+      <div><h3 class="h2">Por empresa</h3><p class="hint"><span id="pn-emp-resumo"></span><span class="nao-imprime"> Toque na empresa para ver o Painel só dela.</span></p></div>
+      <div class="tabela-box"><table class="tabela" id="pn-t-empresas"></table></div>
+    </div>
     <div class="bloco"><h3 class="h2">Gráficos</h3><div class="graficos" id="pn-graficos"></div></div>
     <div class="bloco">
       <div class="bloco-cab"><div><h3 class="h2">Máquinas</h3><p class="hint" id="pn-mq-resumo"></p></div><a class="lnk nao-imprime" href="#maquinas">Abrir Máquinas</a></div>
@@ -249,6 +260,7 @@ a.kpi small .nao-imprime { color: var(--accent); text-decoration: underline; tex
       <div class="campo" data-so="pagar"><label for="b-valor" id="b-valor-rot">Valor pago (R$)</label><input id="b-valor" inputmode="decimal" autocomplete="off"></div>
       <div class="campo" data-so="pagar"><label for="b-forma">Forma</label><select id="b-forma"></select></div>
       <div class="campo" data-so="prazo"><label for="b-venc">Vencimento</label><input type="date" id="b-venc"><span class="dica">Vira conta a pagar aberta até ser paga.</span></div>
+      <div class="campo" data-so="empresa"><label for="b-empresa">Empresa</label><select id="b-empresa"></select><span class="dica">Esta conta entrou sozinha, sem empresa: escolha de qual ela é.</span></div>
     </div>
     <div class="acoes-linha"><button class="btn" type="submit">Salvar</button><button class="btn ghost" type="button" data-acao="fechar-baixa">Fechar</button><span class="f-msg" role="status"></span></div>
   </form>
@@ -258,7 +270,7 @@ a.kpi small .nao-imprime { color: var(--accent); text-decoration: underline; tex
     <div class="campos">
       <div class="campo"><label for="c-tipo">Tipo</label><select id="c-tipo"><option value="pagar">A pagar</option><option value="receber">A receber</option></select></div>
       <div class="campo"><label for="c-desc">Descrição</label><input id="c-desc" autocomplete="off" placeholder="Ex.: Aluguel do pátio"></div>
-      <div class="campo"><label for="c-empresa">Empresa</label><input id="c-empresa" autocomplete="off" list="lista-empresas"></div>
+      <div class="campo"><label for="c-empresa">Empresa</label><select id="c-empresa"></select></div>
       <div class="campo"><label for="c-cat">Categoria</label><input id="c-cat" autocomplete="off" list="lista-categorias"></div>
       <div class="campo"><label for="c-pessoa" id="c-pessoa-rot">Fornecedor</label><input id="c-pessoa" autocomplete="off" list="lista-pessoas"></div>
       <div class="campo"><label for="c-valor">Valor (R$)</label><input id="c-valor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 1.500,00"><span class="dica" id="c-valor-dica"></span></div>
@@ -322,7 +334,7 @@ a.kpi small .nao-imprime { color: var(--accent); text-decoration: underline; tex
         <div class="campo"><label for="recor-tipo">Tipo</label><select id="recor-tipo"><option value="pagar">A pagar</option><option value="receber">A receber</option></select></div>
         <div class="campo"><label for="recor-desc">Descrição</label><input id="recor-desc" autocomplete="off" placeholder="Ex.: Internet do escritório"></div>
         <div class="campo"><label for="recor-cat">Categoria</label><input id="recor-cat" autocomplete="off" list="lista-categorias"></div>
-        <div class="campo"><label for="recor-empresa">Empresa</label><input id="recor-empresa" autocomplete="off" list="lista-empresas"></div>
+        <div class="campo"><label for="recor-empresa">Empresa</label><select id="recor-empresa"></select></div>
         <div class="campo"><label for="recor-pessoa" id="recor-pessoa-rot">Fornecedor</label><input id="recor-pessoa" autocomplete="off" list="lista-pessoas"></div>
         <div class="campo"><label for="recor-valor">Valor por mês (R$)</label><input id="recor-valor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 1.500,00"><span class="dica">Mudar o valor muda só os meses ainda não pagos.</span></div>
         <div class="campo"><label for="recor-dia">Dia do vencimento</label><input id="recor-dia" inputmode="numeric" autocomplete="off" placeholder="Ex.: 10"><span class="dica">Dia 31 em mês curto vence no último dia.</span></div>
@@ -432,6 +444,7 @@ a.kpi small .nao-imprime { color: var(--accent); text-decoration: underline; tex
         <div class="campos">
           <div class="campo"><label for="mq-maq-nome">Nome</label><input id="mq-maq-nome" autocomplete="off" placeholder="Ex.: Caçamba 03"></div>
           <div class="campo"><label for="mq-maq-tipo">Tipo</label><select id="mq-maq-tipo"><option>Retroescavadeira</option><option>Caçamba</option><option>Outro</option></select></div>
+          <div class="campo"><label for="mq-maq-empresa">Empresa</label><select id="mq-maq-empresa"></select><span class="dica">Os serviços desta máquina contam nesta empresa.</span></div>
           <div class="campo"><label for="mq-maq-placa">Placa ou nº</label><input id="mq-maq-placa" autocomplete="off"></div>
           <div class="campo"><label for="mq-maq-obs">Observação</label><input id="mq-maq-obs" autocomplete="off"></div>
         </div>
@@ -439,9 +452,18 @@ a.kpi small .nao-imprime { color: var(--accent); text-decoration: underline; tex
       </form>
     </div>
   </section>
+
+  <section class="bloco" id="aba-empresas" style="gap:20px">
+    <div><h2 class="h2">Empresas</h2><p class="hint">Cada conta, recorrente e máquina é de uma destas empresas. Mudar o nome muda também em tudo o que já foi lançado. A empresa desativada não aparece mais para lançar; o que já foi lançado nela continua.</p></div>
+    <div class="tabela-box"><table class="tabela" id="emp-t"></table></div>
+    <form class="ficha" id="emp-f" novalidate>
+      <div class="bloco-cab"><h2 class="h2" id="emp-titulo">Nova empresa</h2><button class="btn ghost small" type="button" data-acao="emp-cancelar" hidden>Cancelar a correção</button></div>
+      <div class="campos"><div class="campo"><label for="emp-nome">Nome</label><input id="emp-nome" autocomplete="off"></div></div>
+      <div class="acoes-linha"><button class="btn" type="submit">Salvar</button><span class="f-msg" role="status"></span></div>
+    </form>
+  </section>
   </div>
 </main>
-<datalist id="lista-empresas"></datalist>
 <datalist id="lista-categorias"></datalist>
 <datalist id="lista-pessoas"></datalist>
 <datalist id="mq-clientes"></datalist>
@@ -459,13 +481,13 @@ const PAINEL = window.PAINEL || null;
 const CATEGORIAS = ['Combustível', 'Manutenção', 'Peças', 'Salários', 'Impostos', 'Aluguel', 'Serviços', 'Outros'];
 const FORMAS = ['Pix', 'Boleto', 'Dinheiro', 'Cartão'];
 // só os campos do registro: o que o servidor calcula (prazo, origem...) não vai para a gravação
-const CAMPOS = ['id', 'tipo', 'descricao', 'empresa', 'categoria', 'pessoa', 'valor', 'vencimento', 'situacao', 'pagoEm', 'valorPago', 'forma', 'obs', 'arquivo', 'grupo', 'parcela', 'parcelas', 'criadoEm', 'alteradoEm'];
+const CAMPOS = ['id', 'tipo', 'descricao', 'empresa', 'empresaId', 'categoria', 'pessoa', 'valor', 'vencimento', 'situacao', 'pagoEm', 'valorPago', 'forma', 'obs', 'arquivo', 'grupo', 'parcela', 'parcelas', 'criadoEm', 'alteradoEm'];
 const TIPOS_ARQ = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const LIMITE_ARQ = 15 * 1024 * 1024;
 const ORIGEM = { operacao: ['do Controle', 'Abrir no Controle'], frota: ['do DECONTO', 'Abrir no DECONTO'], estoque: ['do Estoque', 'Abrir no Estoque'] };
 ORIGEM.rh = ['do RH', 'Abrir no RH']; // as multas
 const GRUPOS = [['vencida', 'Vencidas', 'bad'], ['hoje', 'Vencem hoje', 'warn'], ['semana', 'Próximos 7 dias', '']];
-const S = { contas: [], empresas: [], fluxo: null, hoje: '', porId: new Map() };
+const S = { contas: [], empresas: [], cadEmpresas: [], fluxo: null, hoje: '', porId: new Map() };
 const UI = { modo: 'carregando', semConexao: false, mes: '', confirmar: '', baixa: null };
 
 /* ---------- utilidades ---------- */
@@ -539,7 +561,8 @@ async function lerContas() {
   const d = await api('GET', 'api/contas?' + new URLSearchParams({ mes: UI.mes, empresa: $('#f-empresa').value }));
   if (n !== pedidoN) return; // um pedido mais novo (outro filtro) já saiu
   S.contas = (d.contas || []).map(c => Object.assign(c, { descricao: String(c.descricao || '(sem descrição)') }));
-  S.empresas = d.empresas || [];
+  S.empresas = d.empresas || []; // os nomes para os filtros: as do cadastro primeiro
+  S.cadEmpresas = (d.cadEmpresas || []).filter(x => x && typeof x.id === 'string' && typeof x.nome === 'string' && x.nome.trim()).map(x => Object.assign(x, { nome: x.nome.trim() })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')); // aba Empresas
   S.fluxo = d.fluxo;
   S.recorrentes = (d.recorrentes || []).filter(x => x && typeof x.id === 'string');
   S.despesas = (d.despesas || []).filter(x => x && typeof x.data === 'string');
@@ -552,6 +575,7 @@ async function lerContas() {
   UI.modo = 'servidor';
   UI.semConexao = false;
   render();
+  if ($('#f-empresa').value !== d.fluxo.empresa) pedirContas(); // a empresa do filtro mudou de nome ou saiu: o fluxo que veio era o dela
 }
 let pedido = null;
 function pedirContas() { clearTimeout(pedido); pedido = setTimeout(() => lerContas().catch(semConexao), 250); }
@@ -608,11 +632,26 @@ function trocarOpcoes(sel, html) {
   if ([...sel.options].some(o => o.value === v)) sel.value = v;
 }
 const unicos = l => [...new Set(l.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+/* empresas do cadastro (aba Empresas): a conta, a recorrente e a máquina guardam o id da sua (empresaId), então mudar o nome
+   no cadastro muda em tudo. O nome escrito à mão nos registros antigos vale sem diferença de maiúscula, acento ou espaço,
+   como no servidor (financeiro.js). */
+const empChave = s => String(s ?? '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toLowerCase();
+const empDe = x => S.cadEmpresas.find(e => e.id === x.empresaId) || (x.empresa && S.cadEmpresas.find(e => empChave(e.nome) === empChave(x.empresa))) || null;
+const empNome = x => (empDe(x) || {}).nome || String(x.empresa || '').trim() || 'Sem empresa';
+// a lista de um formulário: as ativas, mais a que o registro já tem (a desativada continua em quem já era dela)
+const empOpcoes = atual => '<option value="">Escolha a empresa</option>' + S.cadEmpresas.filter(e => e.ativa !== false || e.id === atual).map(e => `<option value="${esc(e.id)}">${esc(e.nome)}</option>`).join('');
+function empEscolher(sel, id) { const el = $(sel); el.dataset.atual = id || ''; trocarOpcoes(el, empOpcoes(id)); el.value = id || ''; }
+// o campo Empresa de um formulário: sem a escolha não grava. Devolve o que vai no registro (vale o id; o nome é o do dia)
+function empDoForm(f, sel) {
+  const e = S.cadEmpresas.find(x => x.id === $(sel).value);
+  if (!e) erroCampo(f, sel, 'Escolha a empresa.');
+  return e ? { empresaId: e.id, empresa: e.nome } : null;
+}
 function renderListas() {
   const empresas = '<option value="">Todas as empresas</option>' + S.empresas.map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join('');
   trocarOpcoes($('#f-empresa'), empresas);
   trocarOpcoes($('#pn-empresa'), empresas);
-  $('#lista-empresas').innerHTML = S.empresas.filter(e => e !== 'Sem empresa').map(e => `<option value="${esc(e)}">`).join('');
+  ['#c-empresa', '#recor-empresa', '#mq-maq-empresa', '#b-empresa'].forEach(s => trocarOpcoes($(s), empOpcoes($(s).dataset.atual)));
   $('#lista-categorias').innerHTML = unicos([...CATEGORIAS, ...S.contas.map(c => c.categoria)]).map(e => `<option value="${esc(e)}">`).join('');
   $('#lista-pessoas').innerHTML = unicos(S.contas.map(c => c.pessoa)).slice(0, 300).map(e => `<option value="${esc(e)}">`).join('');
 }
@@ -671,6 +710,8 @@ function acoesHTML(c) {
     : c.situacao === 'paga' ? [b('reabrir', 'Reabrir'), b('editar', 'Editar')] : [b('reabrir', 'Reabrir')];
   return l.join('') + b('apagar', 'Apagar', true);
 }
+// a automática que veio sem empresa (compra do Estoque, despesa de viagem, veículo sem empresa) escolhe-se aqui; a da recorrente, na recorrente
+const empBotao = c => (c.origem && c.origem.col !== 'recorrentes' && (c.empresa === 'Sem empresa' || c.empresaId) ? ` <button class="lnk" type="button" data-acao="escolher-empresa" data-id="${esc(c.id)}">${c.empresaId ? 'Trocar' : 'Escolher'}</button>` : '');
 const contasDaTela = () => S.contas.filter(c => dataDa(c).slice(0, 7) === UI.mes && doFiltro(c)).sort((a, b) => dataDa(a).localeCompare(dataDa(b)) || a.descricao.localeCompare(b.descricao, 'pt-BR'));
 function renderContas() {
   const lista = contasDaTela();
@@ -684,7 +725,7 @@ function renderContas() {
     const pago = c.situacao === 'paga' && c.valorPago !== c.valor ? `<div class="fraco">${c.tipo === 'receber' ? 'recebido' : 'pago'} ${esc(fR(c.valorPago))}</div>` : '';
     return `<tr data-conta="${esc(c.id)}"${c.situacao === 'cancelada' ? ' class="apagado"' : ''}><td class="d">${esc(fmtData(c.vencimento))}</td>
       <td><span class="pill ${c.tipo}">${c.tipo === 'receber' ? 'A receber' : 'A pagar'}</span> <span class="forte">${esc(c.descricao + parcelaTxt(c))}</span>${anexo}${det ? `<div class="fraco">${det}</div>` : ''}</td>
-      <td>${esc(c.empresa)}</td><td>${esc(c.categoria)}</td><td class="n forte">${esc(fR(c.valor))}${pago}</td><td>${situacaoHTML(c)}</td><td class="acoes">${acoesHTML(c)}</td></tr>`;
+      <td>${esc(c.empresa)}${empBotao(c)}</td><td>${esc(c.categoria)}</td><td class="n forte">${esc(fR(c.valor))}${pago}</td><td>${situacaoHTML(c)}</td><td class="acoes">${acoesHTML(c)}</td></tr>`;
   }).join('') + '</tbody>';
 }
 function render() {
@@ -700,6 +741,7 @@ function render() {
   renderDespesas();
   renderCobranca();
   renderMaq();
+  renderEmpresas();
   renderPainel();
 }
 
@@ -717,7 +759,8 @@ function limparConta() {
   $('#c-titulo').textContent = 'Lançar conta';
   $('#f-conta [data-acao="cancelar-edicao"]').hidden = true;
   $('#c-parcelas-box').hidden = false;
-  ['#c-desc', '#c-empresa', '#c-cat', '#c-pessoa', '#c-valor', '#c-venc', '#c-obs', '#c-arquivo'].forEach(s => { $(s).value = ''; });
+  ['#c-desc', '#c-cat', '#c-pessoa', '#c-valor', '#c-venc', '#c-obs', '#c-arquivo'].forEach(s => { $(s).value = ''; });
+  empEscolher('#c-empresa', ''); // cada conta pede a sua empresa
   $('#c-parcelas').value = '1';
   $('#c-forma').value = '';
   $('#c-arquivo-dica').textContent = 'PDF ou foto, até 15 MB.';
@@ -734,7 +777,7 @@ function editarConta(c) {
   $('#c-parcelas-box').hidden = true;
   $('#c-tipo').value = c.tipo;
   $('#c-desc').value = c.descricao;
-  $('#c-empresa').value = c.empresa === 'Sem empresa' ? '' : c.empresa;
+  empEscolher('#c-empresa', (empDe(c) || {}).id); // a conta antiga, sem empresa do cadastro, pede a escolha
   $('#c-cat').value = c.categoria || '';
   $('#c-pessoa').value = c.pessoa || '';
   $('#c-valor').value = nf2.format(c.valor);
@@ -754,6 +797,8 @@ async function salvarConta(f) {
   const n = editando ? 1 : lerNumero($('#c-parcelas').value || '1'), arq = $('#c-arquivo').files[0];
   if (editando && !antigo) { msgForm(f, 'Essa conta não existe mais.', 'erro'); return; }
   if (!descricao) return erroCampo(f, '#c-desc', 'Escreva a descrição.');
+  const emp = empDoForm(f, '#c-empresa');
+  if (!emp) return;
   if (!(valor > 0)) return erroCampo(f, '#c-valor', 'Escreva o valor (ex.: 1.500,00).');
   if (!venc) return erroCampo(f, '#c-venc', 'Escolha o vencimento.');
   if (!Number.isInteger(n) || n < 1 || n > 60) return erroCampo(f, '#c-parcelas', 'Parcelas: de 1 a 60.');
@@ -763,7 +808,7 @@ async function salvarConta(f) {
   renderEstado();
   try {
     const agora = new Date().toISOString();
-    const base = { tipo, descricao, empresa: $('#c-empresa').value.trim(), categoria: $('#c-cat').value.trim(), pessoa: $('#c-pessoa').value.trim(), forma: $('#c-forma').value, obs: $('#c-obs').value.trim(), alteradoEm: agora };
+    const base = { tipo, descricao, empresa: emp.empresa, empresaId: emp.empresaId, categoria: $('#c-cat').value.trim(), pessoa: $('#c-pessoa').value.trim(), forma: $('#c-forma').value, obs: $('#c-obs').value.trim(), alteradoEm: agora };
     const arquivo = arq ? await enviarArquivo(arq) : null; // o anexo sobe antes: a conta só grava com ele no servidor
     if (arquivo) base.arquivo = arquivo;
     if (editando) {
@@ -791,7 +836,7 @@ async function mudar(c, mudanca, aviso) {
   catch (e) { toast(msgErro(e), true); }
 }
 
-/* ---------- pagar, receber e "a prazo" ---------- */
+/* ---------- pagar, receber, "a prazo" e a empresa da conta automática ---------- */
 function abrirBaixa(id, modo) {
   const c = S.porId.get(id), f = $('#f-baixa');
   if (!c) return;
@@ -801,16 +846,17 @@ function abrirBaixa(id, modo) {
   // a operação é recebida pelo valor dela (está no Controle): só a data
   ['#b-valor', '#b-forma'].forEach(s => { if (ehOperacao(c)) $(s).closest('.campo').hidden = true; });
   const receber = c.tipo === 'receber';
-  $('#b-titulo').textContent = (modo === 'prazo' ? 'A prazo: ' : receber ? 'Receber: ' : 'Pagar: ') + c.descricao + parcelaTxt(c) + ' (' + fR(c.valor) + ')';
+  $('#b-titulo').textContent = (modo === 'empresa' ? 'Empresa de: ' : modo === 'prazo' ? 'A prazo: ' : receber ? 'Receber: ' : 'Pagar: ') + c.descricao + parcelaTxt(c) + ' (' + fR(c.valor) + ')';
   $('#b-data-rot').textContent = receber ? 'Recebido em' : 'Pago em';
   $('#b-valor-rot').textContent = receber ? 'Valor recebido (R$)' : 'Valor pago (R$)';
   $('#b-data').value = hojeISO();
   $('#b-valor').value = nf2.format(c.valor);
   $('#b-forma').value = c.forma || '';
   $('#b-venc').value = '';
+  empEscolher('#b-empresa', c.empresaId);
   msgForm(f, '', '');
   f.scrollIntoView({ block: 'start' });
-  $(modo === 'prazo' ? '#b-venc' : '#b-data').focus({ preventScroll: true });
+  $({ prazo: '#b-venc', empresa: '#b-empresa' }[modo] || '#b-data').focus({ preventScroll: true });
 }
 function fecharBaixa() { UI.baixa = null; $('#f-baixa').hidden = true; }
 async function salvarBaixa(f) {
@@ -819,19 +865,23 @@ async function salvarBaixa(f) {
   const c = S.porId.get(UI.baixa.id), prazo = UI.baixa.modo === 'prazo', op = ehOperacao(c || {});
   if (!c) { msgForm(f, 'Essa conta não existe mais.', 'erro'); return; }
   const data = $('#b-data').value, v = op ? c.valor : lerNumero($('#b-valor').value), venc = $('#b-venc').value;
+  const soEmpresa = UI.baixa.modo === 'empresa', emp = soEmpresa ? empDoForm(f, '#b-empresa') : null, baixa = !prazo && !soEmpresa;
+  if (soEmpresa && !emp) return;
   if (prazo && !venc) return erroCampo(f, '#b-venc', 'Escolha o vencimento.');
-  if (!prazo && !data) return erroCampo(f, '#b-data', 'Escolha a data.');
-  if (!prazo && (v == null || isNaN(v) || v < 0)) return erroCampo(f, '#b-valor', 'Escreva o valor, como 1.500,00.');
+  if (baixa && !data) return erroCampo(f, '#b-data', 'Escolha a data.');
+  if (baixa && (v == null || isNaN(v) || v < 0)) return erroCampo(f, '#b-valor', 'Escreva o valor, como 1.500,00.');
   const agora = new Date().toISOString(), pago = { situacao: 'paga', pagoEm: data, valorPago: r2(v), forma: $('#b-forma').value, alteradoEm: agora };
   f.dataset.salvando = '1';
   renderEstado();
   try {
     // "a prazo": registro com o mesmo id da automática; o valor continua vindo da origem
-    if (prazo) await gravar({ id: c.id, origem: origemDe(c), vencimento: venc, situacao: 'aberta', criadoEm: agora });
+    // a empresa escolhida para a automática: num registro à parte, que o "a prazo" e o pagamento não tocam (financeiro.js)
+    if (emp) await gravar({ id: 'empresa:' + origemDe(c), origem: 'empresa:' + origemDe(c), empresaId: emp.empresaId, alteradoEm: agora });
+    else if (prazo) await gravar({ id: c.id, origem: origemDe(c), vencimento: venc, situacao: 'aberta', criadoEm: agora });
     else if (op) { await api('POST', recRota(c), { pago: true, data }); pedirContas(); }
     else if (c.origem) await gravar(Object.assign({ id: c.id, origem: origemDe(c), vencimento: c.vencimento }, pago));
     else await gravar(Object.assign(cru(c), pago));
-    toast(prazo ? `${c.descricao}: a prazo, vence em ${fmtData(venc)}.` : `${c.tipo === 'receber' ? 'Recebida' : 'Paga'}: ${c.descricao}${parcelaTxt(c)}, ${fR(v)}.`);
+    toast(emp ? `${c.descricao}: ${emp.empresa}.` : prazo ? `${c.descricao}: a prazo, vence em ${fmtData(venc)}.` : `${c.tipo === 'receber' ? 'Recebida' : 'Paga'}: ${c.descricao}${parcelaTxt(c)}, ${fR(v)}.`);
     fecharBaixa();
   } catch (e) { msgForm(f, msgErro(e), 'erro'); }
   finally { delete f.dataset.salvando; renderEstado(); }
@@ -1063,6 +1113,7 @@ function ligarEventos() {
       case 'sair': api('POST', '/api/sair', {}).catch(() => {}).then(() => { location.href = '/entrar'; }); break;
       case 'pagar': abrirBaixa(b.dataset.id, 'pagar'); break;
       case 'prazo': abrirBaixa(b.dataset.id, 'prazo'); break;
+      case 'escolher-empresa': abrirBaixa(b.dataset.id, 'empresa'); break;
       case 'tirar-prazo': if (c) apagar(c.id).then(() => toast(`${c.descricao}: paga na data, sem prazo.`), er => toast(msgErro(er), true)); break;
       case 'desfazer-op': if (c) api('POST', recRota(c), { pago: false }).then(() => { pedirContas(); toast(`${c.descricao}: volta a receber.`); }, er => toast(msgErro(er), true)); break;
       case 'fechar-baixa': fecharBaixa(); break;
@@ -1266,7 +1317,7 @@ function renderRecor() {
       : [b('recor-editar', 'Editar'), (!ult || ult > mes) && b('recor-encerrar', 'Encerrar', true), !pagas && b('recor-apagar', 'Apagar', true)];
     const det = [r.pessoa, r.categoria].filter(Boolean).map(esc).join(' · ');
     return `<tr data-recor="${esc(r.id)}"${ult && ult < mes ? ' class="apagado"' : ''}><td><span class="pill ${receber ? 'receber' : 'pagar'}">${receber ? 'A receber' : 'A pagar'}</span> <span class="forte">${esc(r.descricao)}</span>${det ? `<div class="fraco">${det}</div>` : ''}</td>
-      <td>${esc(r.empresa || 'Sem empresa')}</td><td class="n forte">${esc(fR(r.valor))}</td><td>dia ${esc(r.dia)}</td><td>${esc(periodo)}</td><td>${esc(meses)}</td><td class="acoes">${acoes.filter(Boolean).join('')}</td></tr>`;
+      <td>${esc(empNome(r))}</td><td class="n forte">${esc(fR(r.valor))}</td><td>dia ${esc(r.dia)}</td><td>${esc(periodo)}</td><td>${esc(meses)}</td><td class="acoes">${acoes.filter(Boolean).join('')}</td></tr>`;
   }).join('') : '<tr><td colspan="7" class="vazio-txt">Nenhuma conta recorrente.</td></tr>') + '</tbody>';
 }
 function recorLimpar() {
@@ -1275,7 +1326,8 @@ function recorLimpar() {
   f.classList.remove('editando');
   $('#recor-titulo').textContent = 'Nova conta recorrente';
   $('#f-recor [data-acao="recor-cancelar"]').hidden = true;
-  ['#recor-desc', '#recor-cat', '#recor-empresa', '#recor-pessoa', '#recor-valor', '#recor-dia', '#recor-fim', '#recor-parcelas'].forEach(s => { $(s).value = ''; });
+  ['#recor-desc', '#recor-cat', '#recor-pessoa', '#recor-valor', '#recor-dia', '#recor-fim', '#recor-parcelas'].forEach(s => { $(s).value = ''; });
+  empEscolher('#recor-empresa', '');
   $('#recor-tipo').disabled = false;
   $('#recor-inicio').value = hojeISO().slice(0, 7);
   msgForm(f, '', '');
@@ -1290,7 +1342,8 @@ function recorEditar(r) {
   $('#f-recor [data-acao="recor-cancelar"]').hidden = false;
   $('#recor-tipo').value = r.tipo;
   $('#recor-tipo').disabled = recorContas(r).some(c => c.situacao === 'paga'); // o mês pago não troca de lado
-  [['#recor-desc', r.descricao], ['#recor-cat', r.categoria], ['#recor-empresa', r.empresa], ['#recor-pessoa', r.pessoa], ['#recor-valor', nf2.format(r.valor)], ['#recor-dia', r.dia], ['#recor-inicio', r.inicio], ['#recor-fim', r.fim], ['#recor-parcelas', r.parcelas]]
+  empEscolher('#recor-empresa', (empDe(r) || {}).id);
+  [['#recor-desc', r.descricao], ['#recor-cat', r.categoria], ['#recor-pessoa', r.pessoa], ['#recor-valor', nf2.format(r.valor)], ['#recor-dia', r.dia], ['#recor-inicio', r.inicio], ['#recor-fim', r.fim], ['#recor-parcelas', r.parcelas]]
     .forEach(([s, v]) => { $(s).value = v == null ? '' : v; });
   $('#recor-pessoa-rot').textContent = r.tipo === 'receber' ? 'Cliente' : 'Fornecedor';
   f.scrollIntoView({ block: 'start' });
@@ -1305,6 +1358,8 @@ async function recorSalvar(f) {
   const inicio = $('#recor-inicio').value, fim = $('#recor-fim').value, parcelas = lerNumero($('#recor-parcelas').value);
   if (editando && !antigo) { msgForm(f, 'Essa conta recorrente não existe mais.', 'erro'); return; }
   if (!descricao) return erroCampo(f, '#recor-desc', 'Escreva a descrição.');
+  const emp = empDoForm(f, '#recor-empresa');
+  if (!emp) return;
   if (!(valor > 0)) return erroCampo(f, '#recor-valor', 'Escreva o valor (ex.: 1.500,00).');
   if (!Number.isInteger(dia) || dia < 1 || dia > 31) return erroCampo(f, '#recor-dia', 'Dia do vencimento: de 1 a 31.');
   if (!recorMesOk(inicio)) return erroCampo(f, '#recor-inicio', 'Escolha o mês de início.');
@@ -1314,7 +1369,7 @@ async function recorSalvar(f) {
   renderEstado();
   try {
     const agora = new Date().toISOString();
-    const obj = Object.assign({}, antigo || { id: novoId('rc'), criadoEm: agora }, { tipo: $('#recor-tipo').value, descricao, categoria: $('#recor-cat').value.trim(), empresa: $('#recor-empresa').value.trim(),
+    const obj = Object.assign({}, antigo || { id: novoId('rc'), criadoEm: agora }, { tipo: $('#recor-tipo').value, descricao, categoria: $('#recor-cat').value.trim(), empresa: emp.empresa, empresaId: emp.empresaId,
       pessoa: $('#recor-pessoa').value.trim(), valor: r2(valor), dia, inicio, fim, parcelas, alteradoEm: agora });
     await recorGravar(obj);
     toast(!antigo ? `Conta recorrente salva: ${descricao}, ${fR(obj.valor)} todo dia ${dia}.` : antigo.valor !== obj.valor ? `${descricao} corrigida. O valor novo vale para os meses ainda não pagos.` : `${descricao} corrigida.`);
@@ -1618,11 +1673,11 @@ function renderMaq() {
 
   // cadastro das máquinas
   const usos = id => S.servicos.filter(s => s.maquinaId === id).length;
-  $('#mq-t-maquinas').innerHTML = '<thead><tr><th>Máquina</th><th>Tipo</th><th>Placa ou nº</th><th class="n">Serviços</th><th>Observação</th><th class="n"></th></tr></thead><tbody>' + (maqs.length ? maqs.map(m => {
+  $('#mq-t-maquinas').innerHTML = '<thead><tr><th>Máquina</th><th>Empresa</th><th>Tipo</th><th>Placa ou nº</th><th class="n">Serviços</th><th>Observação</th><th class="n"></th></tr></thead><tbody>' + (maqs.length ? maqs.map(m => {
     const b = (acao, txt, perigo) => `<button class="lnk${perigo ? ' perigo' : ''}" type="button" data-acao="${acao}" data-maq="${esc(m.id)}">${txt}</button>`;
     const acoes = UI.mqMaqConfirmar === m.id ? b('mq-maq-apagar-sim', 'Apagar mesmo', true) + b('mq-maq-apagar-nao', 'Não') : b('mq-maq-editar', 'Editar') + b('mq-maq-apagar', 'Apagar', true);
-    return `<tr data-maq="${esc(m.id)}"><td class="forte">${esc(m.nome)}</td><td>${esc(mqTipo(m))}</td><td>${esc(m.placa)}</td><td class="n">${usos(m.id)}</td><td>${esc(m.obs)}</td><td class="acoes">${acoes}</td></tr>`;
-  }).join('') : '<tr><td colspan="6" class="vazio-txt">Nenhuma máquina cadastrada. Cadastre a retroescavadeira e as caçambas aqui embaixo.</td></tr>') + '</tbody>';
+    return `<tr data-maq="${esc(m.id)}"><td class="forte">${esc(m.nome)}</td><td>${esc(empNome(m))}</td><td>${esc(mqTipo(m))}</td><td>${esc(m.placa)}</td><td class="n">${usos(m.id)}</td><td>${esc(m.obs)}</td><td class="acoes">${acoes}</td></tr>`;
+  }).join('') : '<tr><td colspan="7" class="vazio-txt">Nenhuma máquina cadastrada. Cadastre a retroescavadeira e as caçambas aqui embaixo.</td></tr>') + '</tbody>';
 }
 
 // os dois gráficos das máquinas: aqui e no Painel (o ano de hoje, todas as máquinas)
@@ -1800,6 +1855,7 @@ function mqMaqLimpar() {
   $('#mq-f-maquina [data-acao="mq-maq-cancelar"]').hidden = true;
   ['#mq-maq-nome', '#mq-maq-placa', '#mq-maq-obs'].forEach(s => { $(s).value = ''; });
   $('#mq-maq-tipo').value = 'Retroescavadeira';
+  empEscolher('#mq-maq-empresa', '');
   msgForm(f, '', '');
 }
 function mqMaqEditar(m) {
@@ -1810,6 +1866,7 @@ function mqMaqEditar(m) {
   $('#mq-maq-titulo').textContent = 'Corrigir ' + mqRot(m);
   $('#mq-f-maquina [data-acao="mq-maq-cancelar"]').hidden = false;
   [['#mq-maq-nome', m.nome], ['#mq-maq-tipo', mqTipo(m)], ['#mq-maq-placa', m.placa], ['#mq-maq-obs', m.obs]].forEach(([sel, v]) => { $(sel).value = v || ''; });
+  empEscolher('#mq-maq-empresa', (empDe(m) || {}).id); // a máquina antiga, sem empresa, pede a escolha
   f.scrollIntoView({ block: 'start' });
   $('#mq-maq-nome').focus({ preventScroll: true });
 }
@@ -1819,10 +1876,12 @@ async function mqMaqSalvar(f) {
   const editando = f.dataset.editando, antigo = editando ? mqMaq(editando) : null, nome = $('#mq-maq-nome').value.trim();
   if (editando && !antigo) { msgForm(f, 'Essa máquina não existe mais.', 'erro'); return; }
   if (!nome) return erroCampo(f, '#mq-maq-nome', 'Escreva o nome da máquina.');
+  const emp = empDoForm(f, '#mq-maq-empresa'); // os serviços da máquina contam na empresa dela
+  if (!emp) return;
   f.dataset.salvando = '1';
   renderEstado();
   try {
-    const obj = Object.assign({}, antigo || { id: novoId('maq'), criadoEm: new Date().toISOString() }, { nome, tipo: $('#mq-maq-tipo').value, placa: $('#mq-maq-placa').value.trim(), obs: $('#mq-maq-obs').value.trim() });
+    const obj = Object.assign({}, antigo || { id: novoId('maq'), criadoEm: new Date().toISOString() }, { nome, tipo: $('#mq-maq-tipo').value, placa: $('#mq-maq-placa').value.trim(), obs: $('#mq-maq-obs').value.trim() }, emp);
     await mqGravar('maquinas', obj);
     toast(`Máquina salva: ${mqRot(obj)}.`);
     mqMaqLimpar();
@@ -2015,7 +2074,7 @@ function pnMaquinas(hoje) {
   const l = [];
   for (const s of S.servicos) {
     const x = mqConta(s), pago = num0(s.pagamento);
-    const base = { tipo: 'receber', empresa: 'Sem empresa', categoria: 'Máquinas', pessoa: String(s.cliente || ''), descricao: 'Serviço · ' + mqNome(s.maquinaId), vencimento: s.data, maquina: s.id, origem: null };
+    const base = { tipo: 'receber', empresa: empNome(mqMaq(s.maquinaId) || {}), categoria: 'Máquinas', pessoa: String(s.cliente || ''), descricao: 'Serviço · ' + mqNome(s.maquinaId), vencimento: s.data, maquina: s.id, origem: null };
     // shortcut: o serviço guarda só o total pago e a data do último pagamento, então o pago em partes entra todo nessa data; guardar cada pagamento se o Painel precisar do mês de cada parte
     if (pago > 0) l.push(Object.assign({}, base, { situacao: 'paga', pagoEm: s.dataPagamento || s.data, valorPago: pago, valor: pago, prazo: '' }));
     if (x.falta > 0) l.push(Object.assign({}, base, { situacao: 'aberta', pagoEm: '', valor: x.falta, prazo: s.data < hoje ? 'vencida' : s.data === hoje ? 'hoje' : '' }));
@@ -2032,14 +2091,24 @@ function pnPeriodo(mes) {
 // tudo o que o Painel, a planilha e o PDF mostram, com os filtros de período e empresa
 function pnMontar() {
   const hoje = hojeISO(), mes = hoje.slice(0, 7), emp = $('#pn-empresa').value, per = pnPeriodo(mes);
-  const todas = S.contas.concat(pnMaquinas(hoje)).filter(c => c.situacao !== 'cancelada' && (!emp || c.empresa === emp));
+  const semFiltro = S.contas.concat(pnMaquinas(hoje)).filter(c => c.situacao !== 'cancelada'), todas = semFiltro.filter(c => !emp || c.empresa === emp);
   const abertas = todas.filter(c => c.situacao === 'aberta'), pagas = todas.filter(c => c.situacao === 'paga');
   const de = (l, tipo) => l.filter(c => c.tipo === tipo), valor = c => c.valor, pago = c => c.valorPago;
   const noPer = c => c.pagoEm.slice(0, 7) >= per.de && c.pagoEm.slice(0, 7) <= per.ate;
   const vencidas = abertas.filter(c => c.prazo === 'vencida');
-  const rec = pnSoma(de(abertas, 'receber'), valor), recV = pnSoma(de(vencidas, 'receber'), valor);
-  const pag = pnSoma(de(abertas, 'pagar'), valor), pagV = pnSoma(de(vencidas, 'pagar'), valor);
-  const recebido = pnSoma(de(pagas, 'receber').filter(noPer), pago), pagoP = pnSoma(de(pagas, 'pagar').filter(noPer), pago), saldo = r2(recebido - pagoP);
+  // os cinco números de uma lista de contas: os dos cartões (com o filtro de empresa) e os de cada linha de "Por empresa"
+  const numeros = l => {
+    const ab = l.filter(c => c.situacao === 'aberta'), pg = l.filter(c => c.situacao === 'paga' && noPer(c));
+    const n = { rec: pnSoma(de(ab, 'receber'), valor), pag: pnSoma(de(ab, 'pagar'), valor), recebido: pnSoma(de(pg, 'receber'), pago), pago: pnSoma(de(pg, 'pagar'), pago) };
+    return Object.assign(n, { saldo: r2(n.recebido - n.pago) });
+  };
+  const { rec, pag, recebido, pago: pagoP, saldo } = numeros(todas);
+  const recV = pnSoma(de(vencidas, 'receber'), valor), pagV = pnSoma(de(vencidas, 'pagar'), valor);
+  // "Por empresa": sempre todas, sem o filtro, na ordem dos filtros (as do cadastro, os nomes de fora dele, "Sem empresa");
+  // as do cadastro aparecem mesmo zeradas, as outras só com algum valor
+  const porNome = new Map(S.empresas.map(n => [n, []]));
+  for (const c of semFiltro) { if (!porNome.has(c.empresa)) porNome.set(c.empresa, []); porNome.get(c.empresa).push(c); }
+  const empresas = [...porNome].map(([nome, l]) => Object.assign({ nome }, numeros(l))).filter(x => S.cadEmpresas.some(e => e.nome === x.nome) || x.rec || x.pag || x.recebido || x.pago);
   // o fluxo do mês de hoje (o mesmo da aba Contas): o pago e recebido no mês, mais o aberto que vence nele
   const doMes = tipo => pnSoma(de(pagas, tipo).filter(c => c.pagoEm.slice(0, 7) === mes), pago) + pnSoma(de(abertas, tipo).filter(c => c.vencimento.slice(0, 7) === mes), valor);
   const previsto = r2(doMes('receber') - doMes('pagar'));
@@ -2094,7 +2163,7 @@ function pnMontar() {
   for (const g of cobGrupos().filter(x => x.promessaVencida)) atencao.push({ cls: 'bad', o: 'Promessa vencida: ' + g.nome, det: 'prometeu pagar em ' + fmtData(g.promessa), valor: g.total, link: '#cobranca', linkTxt: 'Ver a cobrança' });
   const pend = S.despesas.filter(d => d.situacao === 'pendente');
   if (pend.length) atencao.push({ cls: 'warn', o: 'Despesas aguardando aprovação', det: plural(pend.length, 'despesa', 'despesas') + ' de viagem', valor: pnSoma(pend, d => num0(d.valor)), link: '#despesas', linkTxt: 'Aprovar' });
-  return { hoje, mes, emp, per, abertas, vencidas, recV, pagV, kpis, meses, venc, depois, cats, origens, devedores, atencao, M: mqMontar(hoje.slice(0, 4), '') };
+  return { hoje, mes, emp, per, empresas, totEmpresas: numeros(semFiltro), abertas, vencidas, recV, pagV, kpis, meses, venc, depois, cats, origens, devedores, atencao, M: mqMontar(hoje.slice(0, 4), '') };
 }
 /* barras deitadas (o nome à esquerda, o valor no fim): categorias, origens e clientes cabem no celular.
    A 2ª série (o vencido dos devedores) é desenhada por cima da 1ª, a partir do mesmo começo. */
@@ -2134,6 +2203,13 @@ function renderPainel() {
     const tag = k.link ? 'a' : 'div', v = 'pct' in k ? mqPct(k.pct) : fR(k.v);
     return `<${tag} class="kpi ${k.cls || ''}" data-k="${k.k}"${k.link ? ` href="${k.link}"` : ''}><span>${esc(k.rot)}</span><strong>${esc(v)}</strong><small${k.alerta ? ' class="alerta"' : ''}>${esc(k.obs)}${k.link ? '<span class="nao-imprime"> · Abrir Máquinas</span>' : ''}</small></${tag}>`;
   }).join('');
+  // por empresa: o relatório geral. O filtro de empresa só marca a linha; o total é o dos cartões com todas as empresas
+  const empValores = x => [x.rec, x.pag, x.recebido, x.pago].map(v => `<td class="n">${esc(fR(v))}</td>`).join('') + `<td class="n forte${x.saldo < 0 ? ' neg' : ''}">${esc(fR(x.saldo))}</td>`;
+  const empVer = (nome, txt) => `<button class="lnk" type="button" data-acao="pn-ver-empresa" data-empresa="${esc(nome)}">${esc(txt)}</button>`;
+  $('#pn-emp-resumo').textContent = `A receber e a pagar: tudo o que está em aberto. Recebido, pago e saldo: ${per}.`;
+  $('#pn-t-empresas').innerHTML = '<thead><tr><th>Empresa</th><th class="n">A receber</th><th class="n">A pagar</th><th class="n">Recebido</th><th class="n">Pago</th><th class="n">Saldo do período</th></tr></thead><tbody>'
+    + P.empresas.map(x => `<tr data-empresa="${esc(x.nome)}"${x.nome === P.emp ? ' aria-current="true"' : ''}><td>${empVer(x.nome, x.nome)}</td>${empValores(x)}</tr>`).join('')
+    + `</tbody><tfoot><tr><td>${empVer('', 'Todas as empresas')}</td>${empValores(P.totEmpresas)}</tr></tfoot>`;
   const meses = v => P.meses.map(x => ({ curto: MESES[+x.m.slice(5) - 1].slice(0, 3), longo: pnMesLongo(x.m), valores: v(x) }));
   pnGrafico('meses', { col: 'Mês', cap: 'Recebido e pago em cada mês dos últimos 12, pela data do pagamento. Toque numa coluna para ver os valores.', titulo: 'Entradas e saídas de cada mês, últimos 12 meses',
     vazio: 'Nada recebido nem pago nos últimos 12 meses.', series: [['Recebido', 'var(--ok)'], ['Pago', 'var(--bad)']], baldes: meses(x => [x.e, x.s]) });
@@ -2160,7 +2236,11 @@ function renderPainel() {
 /* planilha do Painel: o resumo, os 12 meses, tudo o que está em aberto e as máquinas (os estilos de sempre) */
 function pnPlanilha() {
   const P = pnMontar(), cab = l => l.map(c => ({ v: c, s: XS.cab }));
-  const sub = ['Financeiro Deconto', 'Período: ' + P.per.nome, P.emp || 'todas as empresas', 'emitido em ' + fmtData(iso(new Date())) + ' às ' + agoraHM()].join(' · ');
+  const subDe = emp => ['Financeiro Deconto', 'Período: ' + P.per.nome, emp, 'emitido em ' + fmtData(iso(new Date())) + ' às ' + agoraHM()].join(' · '), sub = subDe(P.emp || 'todas as empresas');
+  // a aba "Por empresa" é sempre de todas, mesmo com o filtro de empresa
+  const T = P.totEmpresas, porEmpresa = abaSimples('Por empresa', 'Por empresa', subDe('todas as empresas'), ['Empresa', 'A receber', 'A pagar', 'Recebido', 'Pago', 'Saldo do período'], [40, 15, 15, 15, 15, 18],
+    P.empresas.map(x => [xF(x.nome), xR(x.rec), xR(x.pag), xR(x.recebido), xR(x.pago), { v: x.saldo, s: XS.moedaForte }]));
+  porEmpresa.linhas.push([{ v: 'Todas as empresas', s: XS.grupo }, ...[T.rec, T.pag, T.recebido, T.pago, T.saldo].map(v => ({ v, s: XS.moedaForte }))]);
   const painel = { nome: 'Painel', larguras: [46, 18, 60], linhas: [
     [{ v: 'Painel do Financeiro', s: XS.titulo }], [{ v: sub, s: XS.fraco }], [],
     [xF('Período'), xT(P.per.nome)], [xF('Empresa'), xT(P.emp || 'Todas as empresas')], [xF('Data de referência'), { d: P.hoje, s: XS.data }], [],
@@ -2178,7 +2258,7 @@ function pnPlanilha() {
   const M = P.M, maq = abaSimples('Máquinas', `Máquinas em ${M.ano}, todas`, sub, ['Mês', 'Faturamento', 'Recebido', 'Saldo a receber'], [30, 15, 15, 16], M.meses.map(x => [xF(x.nome), xR(x.r.fat), xR(x.r.rec), xR(x.r.saldo)]));
   maq.linhas.push([], [{ v: 'Por máquina', s: XS.grupo }], cab(['Máquina', 'Faturamento', 'Recebido', 'Saldo a receber']), ...M.porMaq.map(x => [xF(mqNome(x.id)), xR(x.r.fat), xR(x.r.rec), xR(x.r.saldo)]));
   const per = P.per.de === P.per.ate ? P.per.de : P.per.de + '-a-' + P.per.ate;
-  return { arq: montarXlsx([painel, porMes, emAberto, maq]), nome: `financeiro-painel-${per}.xlsx` };
+  return { arq: montarXlsx([painel, porEmpresa, porMes, emAberto, maq]), nome: `financeiro-painel-${per}.xlsx` };
 }
 function pnBaixarExcel() {
   let p;
@@ -2193,10 +2273,74 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-acao^="pn-"]');
   if (b && b.dataset.acao === 'pn-excel') pnBaixarExcel();
   else if (b && b.dataset.acao === 'pn-pdf') mqImprimir(renderPainel);
+  else if (b && b.dataset.acao === 'pn-ver-empresa') { $('#pn-empresa').value = b.dataset.empresa; renderPainel(); } // o filtro de empresa de sempre
 });
 document.addEventListener('change', e => { if (e.target.id === 'pn-periodo' || e.target.id === 'pn-empresa') renderPainel(); });
 // desenhado com a aba escondida, o gráfico não sabe a largura: desenha de novo ao abrir
 window.addEventListener('hashchange', () => { if (UI.aba === 'painel') renderPainel(); });
+
+/* ---------- empresas (aba Empresas) ----------
+   Coleção empresas, lida junto com as contas (api/contas). Não se apaga: desativada, sai das listas de lançar e o que já
+   foi lançado nela continua. Mudar o nome é uma gravação só, porque os lançamentos guardam o id. */
+function renderEmpresas() {
+  $('#emp-t').innerHTML = '<thead><tr><th>Empresa</th><th>Situação</th><th class="n"></th></tr></thead><tbody>' + (S.cadEmpresas.length ? S.cadEmpresas.map(e => {
+    const ativa = e.ativa !== false, b = (acao, txt, perigo) => `<button class="lnk${perigo ? ' perigo' : ''}" type="button" data-acao="${acao}" data-emp="${esc(e.id)}">${txt}</button>`;
+    return `<tr data-emp="${esc(e.id)}"${ativa ? '' : ' class="apagado"'}><td class="forte">${esc(e.nome)}</td><td><span class="pill${ativa ? ' ok' : ''}">${ativa ? 'Ativa' : 'Desativada'}</span></td><td class="acoes">${b('emp-editar', 'Mudar o nome')}${ativa ? b('emp-desativar', 'Desativar', true) : b('emp-ativar', 'Ativar')}</td></tr>`;
+  }).join('') : '<tr><td colspan="3" class="vazio-txt">Nenhuma empresa cadastrada. Cadastre aqui embaixo.</td></tr>') + '</tbody>';
+}
+function empLimpar() {
+  const f = $('#emp-f');
+  delete f.dataset.editando;
+  f.classList.remove('editando');
+  $('#emp-titulo').textContent = 'Nova empresa';
+  $('#emp-f [data-acao="emp-cancelar"]').hidden = true;
+  $('#emp-nome').value = '';
+  msgForm(f, '', '');
+}
+function empEditar(e) {
+  const f = $('#emp-f');
+  empLimpar();
+  f.dataset.editando = e.id;
+  f.classList.add('editando');
+  $('#emp-titulo').textContent = 'Mudar o nome de ' + e.nome;
+  $('#emp-f [data-acao="emp-cancelar"]').hidden = false;
+  $('#emp-nome').value = e.nome;
+  f.scrollIntoView({ block: 'start' });
+  $('#emp-nome').focus({ preventScroll: true });
+}
+const empGravar = obj => api('PUT', `api/dados/empresas/${encodeURIComponent(obj.id)}`, obj).then(pedirContas);
+async function empSalvar(f) {
+  if (f.dataset.salvando) return;
+  $$('[aria-invalid]', f).forEach(el => el.removeAttribute('aria-invalid'));
+  const editando = f.dataset.editando, antigo = editando ? S.cadEmpresas.find(e => e.id === editando) : null, nome = $('#emp-nome').value.trim().replace(/\s+/g, ' ');
+  if (editando && !antigo) { msgForm(f, 'Essa empresa não existe mais.', 'erro'); return; }
+  if (!nome) return erroCampo(f, '#emp-nome', 'Escreva o nome da empresa.');
+  if (S.cadEmpresas.some(e => e !== antigo && empChave(e.nome) === empChave(nome))) return erroCampo(f, '#emp-nome', 'Já existe uma empresa com esse nome.');
+  f.dataset.salvando = '1';
+  renderEstado();
+  try {
+    const agora = new Date().toISOString();
+    // o nome de antes continua valendo para o caminhão do DECONTO que ainda está com ele escrito (financeiro.js)
+    const antes = antigo && empChave(antigo.nome) !== empChave(nome) ? { nomesAntigos: unicos([...(antigo.nomesAntigos || []), antigo.nome]) } : {};
+    await empGravar(Object.assign({}, antigo || { id: novoId('emp'), ativa: true, criadoEm: agora }, antes, { nome, alteradoEm: agora }));
+    toast(antigo ? `Nome salvo: ${nome}. Vale também em tudo o que já foi lançado.` : `Empresa salva: ${nome}.`);
+    empLimpar();
+  } catch (e) { msgForm(f, msgErro(e), 'erro'); }
+  finally { delete f.dataset.salvando; renderEstado(); }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-acao^="emp-"]');
+  if (!b) return;
+  const x = S.cadEmpresas.find(y => y.id === b.dataset.emp), agora = new Date().toISOString(), erro = er => toast(msgErro(er), true);
+  switch (b.dataset.acao) {
+    case 'emp-editar': if (x) empEditar(x); break;
+    case 'emp-cancelar': empLimpar(); break;
+    case 'emp-desativar': if (x) empGravar(Object.assign({}, x, { ativa: false, alteradoEm: agora })).then(() => toast(`${x.nome} desativada: não aparece mais para lançar. O que já foi lançado nela continua.`), erro); break;
+    case 'emp-ativar': if (x) empGravar(Object.assign({}, x, { ativa: true, alteradoEm: agora })).then(() => toast(`${x.nome} ativada: volta a aparecer para lançar.`), erro); break;
+  }
+});
+$('#emp-f').addEventListener('submit', e => { e.preventDefault(); empSalvar(e.target); });
+empLimpar();
 
 function iniciar() {
   const formas ='<option value="">—</option>' + FORMAS.map(x => `<option>${esc(x)}</option>`).join('');

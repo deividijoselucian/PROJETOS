@@ -102,19 +102,19 @@ teste('Financeiro: conta a pagar em 3 parcelas e a receber pela tela', async () 
   const p = await abrir(ctx, '/financeiro/#contas');
   await esperarServidor(p);
   const lancar = async (campos, aviso) => {
-    for (const [sel, v] of Object.entries(campos)) {
-      if (sel === '#c-tipo' || sel === '#c-forma') await p.selectOption(sel, v); else await p.fill(sel, v);
+    for (const [sel, v] of Object.entries(Object.assign({ '#c-empresa': 'Prestadora GP' }, campos))) { // a empresa é obrigatória, escolhida do cadastro
+      if (sel === '#c-empresa') await p.selectOption(sel, { label: v }); else if (sel === '#c-tipo' || sel === '#c-forma') await p.selectOption(sel, v); else await p.fill(sel, v);
     }
     await limparToast(p);
     await p.click('#f-conta button[type="submit"]');
     await esperarToast(p, aviso);
   };
-  await lancar({ '#c-tipo': 'pagar', '#c-desc': 'Pneus novos', '#c-empresa': 'Deconto Transportes', '#c-cat': 'Peças', '#c-pessoa': 'Pneus Sul', '#c-valor': '1.000,00', '#c-venc': '2026-12-31', '#c-parcelas': '3', '#c-forma': 'Boleto' }, 'Pneus novos');
+  await lancar({ '#c-tipo': 'pagar', '#c-desc': 'Pneus novos', '#c-empresa': 'Deconto Auto Socorro Transportes', '#c-cat': 'Peças', '#c-pessoa': 'Pneus Sul', '#c-valor': '1.000,00', '#c-venc': '2026-12-31', '#c-parcelas': '3', '#c-forma': 'Boleto' }, 'Pneus novos');
   const ps = (await dadosFin(ctx)).filter(c => c.descricao === 'Pneus novos').sort((a, b) => a.parcela - b.parcela);
   assert.deepStrictEqual(ps.map(c => [c.parcela, c.parcelas, c.valor, c.vencimento, c.situacao, c.tipo, c.empresa, c.categoria, c.pessoa, c.forma]), [
-    [1, 3, 333.34, '2026-12-31', 'aberta', 'pagar', 'Deconto Transportes', 'Peças', 'Pneus Sul', 'Boleto'],
-    [2, 3, 333.33, '2027-01-31', 'aberta', 'pagar', 'Deconto Transportes', 'Peças', 'Pneus Sul', 'Boleto'],
-    [3, 3, 333.33, '2027-02-28', 'aberta', 'pagar', 'Deconto Transportes', 'Peças', 'Pneus Sul', 'Boleto'],
+    [1, 3, 333.34, '2026-12-31', 'aberta', 'pagar', 'Deconto Auto Socorro Transportes', 'Peças', 'Pneus Sul', 'Boleto'],
+    [2, 3, 333.33, '2027-01-31', 'aberta', 'pagar', 'Deconto Auto Socorro Transportes', 'Peças', 'Pneus Sul', 'Boleto'],
+    [3, 3, 333.33, '2027-02-28', 'aberta', 'pagar', 'Deconto Auto Socorro Transportes', 'Peças', 'Pneus Sul', 'Boleto'],
   ]);
   assert.ok(ps[0].grupo && ps.every(c => c.grupo === ps[0].grupo), 'as parcelas no mesmo grupo');
   await lancar({ '#c-tipo': 'receber', '#c-desc': 'Frete Chapecó', '#c-pessoa': 'Cliente Beta', '#c-valor': '2.500', '#c-venc': dia(10) }, 'Frete Chapecó');
@@ -136,6 +136,7 @@ teste('Financeiro: conta a pagar em 3 parcelas e a receber pela tela', async () 
   assert.deepStrictEqual(depois.map(c => [c.parcela, c.valor, c.grupo === ps[0].grupo, c.vencimento]), [[1, 333.34, true, '2026-12-31'], [2, 350, true, '2027-01-31'], [3, 333.33, true, '2027-02-28']]);
   // sem valor não salva
   await p.fill('#c-desc', 'Sem valor');
+  await p.selectOption('#c-empresa', { label: 'Prestadora GP' });
   await p.fill('#c-valor', '');
   await p.fill('#c-venc', dia(1));
   await p.click('#f-conta button[type="submit"]');
@@ -237,6 +238,7 @@ teste('Financeiro: anexo PDF abre e "Baixar backup" leva o anexo', async () => {
   const p = await abrir(ctx, '/financeiro/#contas');
   await esperarServidor(p);
   await p.fill('#c-desc', 'Boleto da oficina');
+  await p.selectOption('#c-empresa', { label: 'Prestadora GP' });
   await p.fill('#c-valor', '640');
   await p.fill('#c-venc', dia(3));
   await p.setInputFiles('#c-arquivo', ARQ_PDF);

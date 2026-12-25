@@ -115,6 +115,7 @@ teste('aba Máquinas: cadastro, serviços de duas máquinas, geral do ano por m�
   await esperarTexto(p, '#mq-f-maquina .f-msg', 'nome');
   for (const [nome, tipo, placa] of [['Retro Teste', 'Retroescavadeira', ''], ['Caçamba Teste 1', 'Caçamba', 'AAA1A11'], ['Caçamba Teste 2', 'Caçamba', 'BBB2B22']]) {
     await p.fill('#mq-maq-nome', nome);
+    await p.selectOption('#mq-maq-empresa', { label: 'MD Terraplanagem' });
     await p.selectOption('#mq-maq-tipo', tipo);
     await p.fill('#mq-maq-placa', placa);
     await p.click('#mq-f-maquina button[type="submit"]');
@@ -289,6 +290,7 @@ teste('filtro por tipo (só as caçambas, só a retroescavadeira): geral, Excel 
   await p.waitForSelector('#aba-maquinas', { state: 'visible' });
   // do teste de antes ficaram a Retro Teste e a Caçamba Teste 1; mais uma caçamba
   await p.fill('#mq-maq-nome', 'Caçamba Teste 3');
+  await p.selectOption('#mq-maq-empresa', { label: 'MD Terraplanagem' });
   await p.selectOption('#mq-maq-tipo', 'Caçamba');
   await p.fill('#mq-maq-placa', 'CCC3C33');
   await p.click('#mq-f-maquina button[type="submit"]');

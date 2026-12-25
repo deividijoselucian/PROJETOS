@@ -104,6 +104,11 @@ for (const s of prontos) {
     fs.unlinkSync(arqCarga);
   } catch (e) { console.error(`A carga de ${s.nome} entrou, mas não consegui tirá-la de ${arqCarga}: ${e.message}`); }
 }
+// Financeiro: as empresas que existem desde o começo. Só quando a coleção ainda não estava no arquivo: quem tirou uma não a vê voltar
+if (bancos.financeiro && bancos.financeiro.novas.includes('empresas') && !bancos.financeiro.lista('empresas').length) {
+  bancos.financeiro.aplicarLote(require('./financeiro').EMPRESAS_INICIAIS.map(([id, nome]) => ({ tipo: 'set', col: 'empresas', obj: { id, nome, ativa: true } })));
+  bancos.financeiro.gravarAgora();
+}
 function limparLixeiras() { for (const id in arquivosDe) arquivosDe[id].limparLixeira(); }
 limparLixeiras();
 setInterval(limparLixeiras, 86400000).unref();
@@ -984,6 +989,7 @@ async function rotear(req, res) {
     r.recorrentes = banco.lista('recorrentes'); // a aba Recorrentes (as contas de cada mês já estão em r.contas)
     r.contatos = banco.lista('contatos'); r.cobrancas = banco.lista('cobrancas'); // a aba Cobrança, junto com as contas vencidas
     r.maquinas = banco.lista('maquinas'); r.servicos = banco.lista('servicos'); // a aba Máquinas
+    r.cadEmpresas = banco.lista('empresas'); // a aba Empresas (r.empresas são os nomes para os filtros)
     return json(res, 200, r);
   }
   // "Receber" uma operação do Controle: grava pago na própria operação, que avisa o Controle e o Financeiro
