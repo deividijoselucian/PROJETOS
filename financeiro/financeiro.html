@@ -479,6 +479,7 @@ a.kpi small .nao-imprime { color: var(--accent); text-decoration: underline; tex
    ==================================================================== */
 const PAINEL = window.PAINEL || null;
 const CATEGORIAS = ['Combustível', 'Manutenção', 'Peças', 'Salários', 'Impostos', 'Aluguel', 'Serviços', 'Outros'];
+CATEGORIAS.push('Guincho', 'Guincho · reembolso'); // as dos guinchos do DECONTO
 const FORMAS = ['Pix', 'Boleto', 'Dinheiro', 'Cartão'];
 // só os campos do registro: o que o servidor calcula (prazo, origem...) não vai para a gravação
 const CAMPOS = ['id', 'tipo', 'descricao', 'empresa', 'empresaId', 'categoria', 'pessoa', 'valor', 'vencimento', 'situacao', 'pagoEm', 'valorPago', 'forma', 'obs', 'arquivo', 'grupo', 'parcela', 'parcelas', 'criadoEm', 'alteradoEm'];
@@ -700,6 +701,7 @@ function acoesHTML(c) {
     if (ehOperacao(c)) return (c.situacao === 'paga' ? b('desfazer-op', 'Desfazer') : b('pagar', 'Receber')) + link;
     if (c.origem.col === 'multas') return link; // já tem vencimento; paga-se na própria multa
     if (c.origem.col === 'sinistros') return link; // franquia e valor a receber: paga-se e recebe-se no próprio sinistro
+    if (c.origem.col === 'guinchos') return link; // valor acordado, terceiro e reembolso: paga-se e recebe-se no próprio guincho (aba Guincho do DECONTO)
     if (c.origem.col === 'contratos') return link; // mês do contrato de locação: recebe-se no próprio contrato (aba Contratos do Controle)
     if (c.origem.col === 'despesas') return (c.situacao === 'aberta' ? b('pagar', 'Pagar') : b('desfazer-reembolso', 'Desfazer o pagamento')) + link; // o reembolso: aberto até ser pago aqui
     if (!c.aPrazo) return b('prazo', 'A prazo') + link;
@@ -2065,6 +2067,7 @@ mqMaqLimpar();
    serviços das máquinas, que entram como contas a receber: o pago na data do pagamento; o que falta vence na
    data do serviço (o atraso conta dela, como na aba Máquinas). */
 const PN_ORIGEM = { 'operacao:km': 'Controle: operações', 'operacao:contratos': 'Controle: contratos', 'frota:dias': 'DECONTO: fretes', 'frota:sinistros': 'DECONTO: sinistros', 'financeiro:recorrentes': 'Recorrentes', 'financeiro:despesas': 'Despesas de viagem' };
+PN_ORIGEM['frota:guinchos'] = 'DECONTO: guinchos';
 const pnDeOnde = c => (c.maquina ? 'Máquinas' : !c.origem ? 'Lançadas' + (c.categoria ? ' · ' + c.categoria : '') : PN_ORIGEM[c.origem.sistema + ':' + c.origem.col] || (ORIGEM[c.origem.sistema] || ['Outros'])[0].replace(/^d[eo] /, ''));
 const pnMes = (m, n) => somarMeses(m + '-01', n).slice(0, 7);
 const pnDia = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };

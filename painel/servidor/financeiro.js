@@ -8,6 +8,7 @@
      e compras do Estoque;
    - a pagar, aberta até ser paga: multas do RH que a empresa paga (e as antigas que ficaram no DECONTO).
    - sinistros do DECONTO: a franquia (a pagar) e o valor a receber, abertos até a data no sinistro.
+   - guinchos do DECONTO: o valor acordado e o reembolso (a receber) e o que se paga ao terceiro (a pagar).
    Despesa automática marcada "a prazo": registro em financeiro.contas com o mesmo id
    (auto:<sistema>:<col>:<id>) e "origem"; o valor continua vindo da origem. */
 
@@ -34,6 +35,7 @@ const LINK = { 'operacao:km': '/operacao/#operacao', 'operacao:manutencoes': '/o
 LINK['financeiro:despesas'] = '/financeiro/#despesas';
 LINK['frota:dias'] = '/frota/#dia'; // receita do DECONTO: o valor faturado do dia
 LINK['operacao:contratos'] = '/operacao/#contratos'; // contrato mensal de locação: o mês fechado
+LINK['frota:guinchos'] = '/frota/#guincho'; // aba Guincho do DECONTO
 // despesas de viagem mandadas pelo app do ponto (o servidor confere o tipo; o nome vai na descrição da conta)
 const TIPOS_DESPESA = { pedagio: 'Pedágio', refeicao: 'Refeição', borracharia: 'Borracharia', hospedagem: 'Hospedagem', outro: 'Outro' };
 const fimDoMes = data => { const [a, m] = data.split('-').map(Number); return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10); };
@@ -219,6 +221,21 @@ function calcularFinanceiro(dados, hoje) {
       empresa: empresaDe(cam), categoria: 'Fretes', pessoa: texto(d.cliente), vencimento: maisDias(d.data, PRAZO_RECEBER_DIAS),
       situacao: dataOk(d.recebidoEm) ? 'paga' : 'aberta', pagoEm: d.recebidoEm, valorPago: valor });
   }
+  // guincho do DECONTO: o valor acordado a receber da seguradora (ou do cliente), vencendo como o frete; o que se paga à outra
+  // empresa de guincho (a pagar, no dia do serviço) e o reembolso (a receber), cada um pago na data gravada no próprio guincho.
+  // Feito pelo terceiro: sem empresa (escolhe-se na tela). Até três contas do mesmo guincho: o id leva ":receber", ":terceiro" ou ":reembolso"
+  const segPorId = new Map(lista(fr.seguradoras).map(s => [s.id, s])), terPorId = new Map(lista(fr.terceirizados).map(t => [t.id, t]));
+  for (const g of lista(fr.guinchos).filter(valido)) {
+    const valor = positivo(g.valor), valorTer = positivo(g.valorTerceiro), reembolso = positivo(g.valorReembolso) || valor;
+    const rota = [texto(g.origem), texto(g.destino)].filter(Boolean).join(' → ');
+    const conta = (sufixo, nome, extra) => auto('frota', 'guinchos', { id: g.id + sufixo, data: g.data }, Object.assign({ descricao: [nome, rota, texto(g.veiculo)].filter(Boolean).join(' · '),
+      empresa: g.quem === 'deconto' ? empresaDe(camPorId.get(g.caminhaoId)) : SEM_EMPRESA, categoria: 'Guincho', pessoa: texto((segPorId.get(g.seguradoraId) || {}).nome) || texto(g.cliente) }, extra));
+    if (valor != null) conta(':receber', 'Guincho', { tipo: 'receber', valor, vencimento: maisDias(g.data, PRAZO_RECEBER_DIAS), situacao: g.pago === true ? 'paga' : 'aberta', pagoEm: g.pagoEm || g.data, valorPago: valor });
+    if (g.quem === 'terceiro' && valorTer != null) conta(':terceiro', 'Guincho terceirizado', { tipo: 'pagar', valor: valorTer, pessoa: texto((terPorId.get(g.terceiroId) || {}).nome),
+      situacao: g.terceiroPago === true ? 'paga' : 'aberta', pagoEm: g.terceiroPagoEm || g.data, valorPago: valorTer });
+    if (g.reembolso === true && reembolso != null) conta(':reembolso', 'Reembolso do guincho', { tipo: 'receber', valor: reembolso, categoria: 'Guincho · reembolso',
+      vencimento: maisDias(g.data, PRAZO_RECEBER_DIAS), situacao: dataOk(g.reembolsoEm) ? 'paga' : 'aberta', pagoEm: g.reembolsoEm, valorPago: reembolso });
+  }
 
   // para os filtros: as do cadastro primeiro (a desativada só enquanto tiver alguma coisa), depois os nomes de fora dele e, por fim, "Sem empresa"
   const nomes = new Set([...contas.map(c => c.empresa), ...lista(fin.maquinas).map(empresaDe), ...[...cams, ...semis].map(empresaDe).filter(n => n !== SEM_EMPRESA)]);
@@ -298,6 +315,7 @@ function avisoPainel(contas) {
 // gravações dos outros sistemas que mudam as contas (as do próprio Financeiro já chegam a quem ouve)
 const MEXE_NO_FINANCEIRO = { frota: ['abastecimentos', 'manutencoes', 'sinistros', 'caminhoes', 'semirreboques'], operacao: ['km', 'manutencoes', 'caminhoes', 'obras'], estoque: ['movimentos', 'materiais'] };
 MEXE_NO_FINANCEIRO.frota.push('dias'); // receita do DECONTO
+MEXE_NO_FINANCEIRO.frota.push('guinchos', 'seguradoras', 'terceirizados'); // aba Guincho do DECONTO
 MEXE_NO_FINANCEIRO.operacao.push('contratos'); // contrato mensal de locação
 MEXE_NO_FINANCEIRO.rh = ['multas']; // as multas foram do DECONTO para o RH
 function mexeNoFinanceiro(sisId, msg) {
