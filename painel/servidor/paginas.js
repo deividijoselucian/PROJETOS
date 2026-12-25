@@ -103,11 +103,9 @@ function paginaInicial(u, sistemas, avisos = {}) {
   const cartoes = sistemas.filter(s => !s.soAdmin || u.admin).map(s => s.pronto
     ? `<a class="cartao" href="/${esc(s.id)}/" style="--cor:${esc(s.cor)}"><span class="num">Sistema ${s.numero}</span><h2>${esc(s.nome)}</h2>${s.linha ? `<span class="linha">${esc(s.linha)}</span>` : ''}<p>${esc(s.descricao)}</p>${avisos[s.id] ? `<span class="aviso">${esc(avisos[s.id])}</span>` : ''}<span class="abrir">Abrir →</span></a>`
     : `<div class="cartao breve" style="--cor:${esc(s.cor)}" aria-disabled="true"><span class="num">Sistema ${s.numero}</span><h2>${esc(s.nome)}</h2><p>Em desenvolvimento.</p><span class="abrir">Em breve</span></div>`).join('\n    ');
-  return cabeca('Painel Deconto') + `<body>
-<header class="barra"><div class="barra-in"><div class="marca">${MARCA}<div><strong>Painel Deconto</strong><span>Sistemas do grupo Deconto</span></div></div>
-  <div class="quem"><span>${esc(u.nome || u.usuario)}</span><button type="button" id="sair">Sair</button></div></div></header>
-<main class="wrap">
-  <div><h1 class="h1">Sistemas</h1><p class="hint">Escolha o sistema que vai usar.</p></div>
+  // sem nenhum sistema liberado (só acontece com quem não é admin): o recado no lugar dos cartões
+  if (!cartoes) return moldura(u, 'Painel Deconto', '<div><h1 class="h1">Sistemas</h1><p class="hint">Você ainda não tem nenhum sistema liberado. Peça o acesso ao administrador.</p></div>');
+  return moldura(u, 'Painel Deconto', `<div><h1 class="h1">Sistemas</h1><p class="hint">Escolha o sistema que vai usar.</p></div>
   <div class="cartoes">
     ${cartoes}
   </div>
@@ -116,7 +114,18 @@ function paginaInicial(u, sistemas, avisos = {}) {
     <p class="hint">Um .zip com os dados e os arquivos (PDFs e fotos) de todos os sistemas, para guardar fora do servidor. Senhas não vão junto.</p>
     <div><a class="btn" id="baixar-backup-geral" href="/api/backup-geral" download>Baixar backup geral</a></div>
   </section>` : ''}
-  ${u.admin ? usuBloco(sistemas) : ''}
+  ${u.admin ? usuBloco(sistemas) : ''}`);
+}
+/* /senha: só o "Trocar a minha senha". É o caminho de quem tem um setor só, que não vê a tela inicial
+   (a "/" manda direto para o setor, e a página do setor leva "Minha senha" no lugar da volta ao painel). */
+const paginaSenha = u => moldura(u, 'Painel Deconto · Minha senha', '<div><h1 class="h1">Minha senha</h1><p class="hint"><a href="/" style="color:var(--accent);font-weight:700">← Voltar</a></p></div>');
+// a moldura da tela inicial e da /senha: a barra, o miolo de cada uma, o "Trocar a minha senha" e o script (Sair e a troca)
+function moldura(u, titulo, miolo) {
+  return cabeca(titulo) + `<body>
+<header class="barra"><div class="barra-in"><div class="marca">${MARCA}<div><strong>Painel Deconto</strong><span>Sistemas do grupo Deconto</span></div></div>
+  <div class="quem"><span>${esc(u.nome || u.usuario)}</span><button type="button" id="sair">Sair</button></div></div></header>
+<main class="wrap">
+  ${miolo}
   <form class="bloco" id="f-senha" novalidate>
     <h2>Trocar a minha senha</h2>
     <div class="campos">
@@ -153,11 +162,12 @@ document.getElementById('f-senha').addEventListener('submit', async e => {
 }
 
 /* Usuários (só o admin, na página inicial, depois do backup): a lista com os sistemas de cada um (marcar ou
-   desmarcar grava na hora), desligar e religar, admin, senha nova e o usuário novo. A senha vem do servidor
-   (/api/usuarios) e aparece aqui uma vez só. */
+   desmarcar grava na hora), desligar e religar, admin, senha nova e o usuário novo (que começa sem nenhum
+   sistema marcado, para ninguém ganhar todos sem querer). A senha vem do servidor (/api/usuarios) e aparece
+   aqui uma vez só. */
 function usuBloco(sistemas) {
   const escolhiveis = sistemas.filter(s => s.pronto && !s.soAdmin).map(s => [s.id, s.nome]);
-  const cks = escolhiveis.map(([id, nome]) => `<label class="usu-ck"><input type="checkbox" data-usu-sis="${esc(id)}" checked> ${esc(nome)}</label>`).join('');
+  const cks = escolhiveis.map(([id, nome]) => `<label class="usu-ck"><input type="checkbox" data-usu-sis="${esc(id)}"> ${esc(nome)}</label>`).join('');
   return `<section class="bloco" id="bloco-usuarios">
     <style>
       .usu-ck { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; }
@@ -267,9 +277,13 @@ function usuBloco(sistemas) {
 /* A página do sistema (feita para o claude.ai, sem <head>) ganha o <head> com título, fontes
    e window.PAINEL, que liga o modo servidor dela. O título e as fontes só saem das linhas do
    começo, antes do primeiro <style> (ou <script>): o JavaScript da página também escreve
-   <title> e <link> dentro de textos, e esses não podem ser mexidos. */
+   <title> e <link> dentro de textos, e esses não podem ser mexidos.
+   umSetor: quem só tem este setor não tem tela inicial para onde voltar (a "/" traria de volta para cá): a
+   volta ao painel da barra (o único href="/" de cada página) dá lugar a "Minha senha". O id e o hidden do
+   link ficam, porque a página mexe neles. */
 const RESET = '*,*::before,*::after{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}';
-function paginaSistema(htmlSistema, u, s) {
+function paginaSistema(htmlSistema, u, s, umSetor) {
+  if (umSetor) htmlSistema = htmlSistema.replace(/<a href="\/"([^>]*)>[\s\S]*?<\/a>/, (m, resto) => `<a href="/senha"${resto.replace(/ title="[^"]*"/, '')}>Minha senha</a>`);
   const cab = [];
   const fim = htmlSistema.search(/<(?:style|script)[\s>]/i);
   const topo = fim < 0 ? htmlSistema : htmlSistema.slice(0, fim), resto = fim < 0 ? '' : htmlSistema.slice(fim);
@@ -1134,4 +1148,4 @@ $('f-dp').addEventListener('submit', async function (e) {
 `;
 }
 
-module.exports = { paginaEntrar, paginaInicial, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, paginaChecklist, paginaDespesa, MANIFEST_PONTO, SW_PONTO, paginaCliente };
+module.exports = { paginaEntrar, paginaInicial, paginaSenha, paginaSistema, paginaPonto, paginaPontoEntrar, paginaPontoMudou, paginaChecklist, paginaDespesa, MANIFEST_PONTO, SW_PONTO, paginaCliente };

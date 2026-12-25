@@ -115,8 +115,11 @@ minutos. No fim ele mostra:
    menos 6 letras ou números) e aperte **Trocar a senha**. As outras entradas abertas com a
    senha antiga saem.
 3. Para mais gente entrar: na tela inicial, em **Usuários** (só o admin vê), crie o usuário e marque
-   os sistemas que a pessoa abre. A senha aparece uma vez só: anote e passe para a pessoa. Ali também
-   se desliga e religa a pessoa, gera senha nova e torna admin.
+   os sistemas que a pessoa abre (nenhum vem marcado). A senha aparece uma vez só: anote e passe para
+   a pessoa. Ali também se desliga e religa a pessoa, gera senha nova e torna admin.
+4. A tela inicial completa (todos os sistemas, backup e Usuários) é do admin. Quem tem um sistema só
+   entra direto nele e troca a própria senha em **Minha senha**, no alto da página; quem tem dois ou
+   mais vê a tela inicial só com os cartões dos seus.
 
 ## Atualizar
 
