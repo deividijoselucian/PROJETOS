@@ -128,11 +128,16 @@ teste('login e tela inicial mostram os cartões; DECONTO abre pelo cartão e mos
     assert.ok(breves[i].startsWith(nome + ':'), 'cartão em desenvolvimento: ' + nome);
     assert.match(breves[i], /Em desenvolvimento/);
   }
+  const cartao = await p.$eval('a.cartao[href="/frota/"]', c => ({ nome: c.querySelector('h2').textContent, linha: c.querySelector('h2 + .linha').textContent }));
+  assert.deepStrictEqual(cartao, { nome: 'DECONTO-AUTO-SOCORRO-TRANSPORTES', linha: 'PRESTADORA GP - MD TERRAPLANAGEM' }, 'o nome e a linha pequena logo embaixo');
+  assert.strictEqual(await p.locator('.cartao .linha').count(), 1, 'só o DECONTO tem a linha');
   await p.click('a.cartao[href="/frota/"]');
   await p.waitForURL(BASE + '/frota/');
   await esperarServidor(p);
   assert.strictEqual(await p.evaluate(() => window.PAINEL && window.PAINEL.sistema), 'frota');
-  assert.strictEqual(await p.title(), 'DECONTO');
+  assert.strictEqual(await p.title(), cartao.nome);
+  assert.strictEqual(await p.textContent('.marca-nome'), cartao.nome, 'a barra de dentro tem o mesmo nome do cartão');
+  assert.strictEqual(await p.textContent('.marca-sub'), cartao.linha);
 });
 
 // ---------- 2. caminhão pela tela e o outro navegador vê ----------

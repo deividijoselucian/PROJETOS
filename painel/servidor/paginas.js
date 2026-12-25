@@ -44,6 +44,7 @@ a.cartao:hover { border-color: var(--cor); box-shadow: 0 6px 18px rgba(21, 26, 3
 a.cartao:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .cartao .num { font: 700 0.78rem var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .cartao h2 { font: 700 1.5rem/1.1 var(--display); }
+.cartao .linha { margin-top: -4px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
 .cartao p { color: var(--muted); font-size: 0.95rem; }
 .cartao .abrir { margin-top: auto; align-self: flex-start; font-weight: 700; color: var(--accent); }
 .cartao .aviso { font-weight: 700; font-size: 0.92rem; color: var(--bad); }
@@ -100,7 +101,7 @@ document.getElementById('f').addEventListener('submit', async e => {
 // avisos: { <id do sistema>: 'texto' } aparece no cartão (ex.: contas vencendo no Financeiro)
 function paginaInicial(u, sistemas, avisos = {}) {
   const cartoes = sistemas.filter(s => !s.soAdmin || u.admin).map(s => s.pronto
-    ? `<a class="cartao" href="/${esc(s.id)}/" style="--cor:${esc(s.cor)}"><span class="num">Sistema ${s.numero}</span><h2>${esc(s.nome)}</h2><p>${esc(s.descricao)}</p>${avisos[s.id] ? `<span class="aviso">${esc(avisos[s.id])}</span>` : ''}<span class="abrir">Abrir →</span></a>`
+    ? `<a class="cartao" href="/${esc(s.id)}/" style="--cor:${esc(s.cor)}"><span class="num">Sistema ${s.numero}</span><h2>${esc(s.nome)}</h2>${s.linha ? `<span class="linha">${esc(s.linha)}</span>` : ''}<p>${esc(s.descricao)}</p>${avisos[s.id] ? `<span class="aviso">${esc(avisos[s.id])}</span>` : ''}<span class="abrir">Abrir →</span></a>`
     : `<div class="cartao breve" style="--cor:${esc(s.cor)}" aria-disabled="true"><span class="num">Sistema ${s.numero}</span><h2>${esc(s.nome)}</h2><p>Em desenvolvimento.</p><span class="abrir">Em breve</span></div>`).join('\n    ');
   return cabeca('Painel Deconto') + `<body>
 <header class="barra"><div class="barra-in"><div class="marca">${MARCA}<div><strong>Painel Deconto</strong><span>Sistemas do grupo Deconto</span></div></div>

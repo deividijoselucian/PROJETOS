@@ -139,7 +139,7 @@ teste('sem o Controle nem o Estoque: o DECONTO abre sem erro de página, e o Con
   p.on('response', r => { const u = new URL(r.url()); if (/^\/(operacao|estoque)\//.test(u.pathname)) cruzadas.push(u.pathname + ' ' + r.status()); });
   await p.goto(BASE + '/');
   const cartoes = await p.$$eval('a.cartao h2', l => l.map(h => h.textContent.trim()));
-  assert.deepStrictEqual(cartoes, ['DECONTO', 'Financeiro']);
+  assert.deepStrictEqual(cartoes, require('../servidor/sistemas').filter(s => ['frota', 'financeiro'].includes(s.id)).map(s => s.nome));
   assert.strictEqual(await p.locator('#bloco-usuarios').count(), 0, 'sem a tela de Usuários');
 
   await p.goto(BASE + '/frota/');

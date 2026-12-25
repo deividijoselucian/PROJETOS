@@ -5,7 +5,7 @@
    Sistema que sai (o 'dono', 2026-12-14): o id que ficou na lista de um usuário (usuarios.json) é ignorado. */
 module.exports = [
   {
-    id: 'frota', numero: 1, nome: 'DECONTO', pronto: true,
+    id: 'frota', numero: 1, nome: 'DECONTO-AUTO-SOCORRO-TRANSPORTES', linha: 'PRESTADORA GP - MD TERRAPLANAGEM', pronto: true, // linha: escrito pequeno embaixo do nome
     descricao: 'Frota: abastecimento, manutenção, documentos com vencimento e relatório.',
     pagina: 'frota.html', arquivos: true, extras: [], cor: '#1C47B5',
     cols: ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'checklists', 'pendencias', 'acessorios', 'sinistros', 'os', 'pneus'],

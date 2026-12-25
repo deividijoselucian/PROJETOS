@@ -241,7 +241,7 @@ test('backup geral: zip que abre, com um .json por sistema e o LEIA-ME.txt', asy
   const leia = z['LEIA-ME.txt'].toString('utf8');
   const [a, m, d] = hoje().split('-');
   assert.ok(leia.includes(`${d}/${m}/${a}`), 'LEIA-ME com a data');
-  assert.ok(leia.includes('frota.json: DECONTO, 3 registros e 1 arquivo'), leia);
+  assert.ok(leia.includes(`frota.json: ${SISTEMAS.find(s => s.id === 'frota').nome}, 3 registros e 1 arquivo`), leia);
   assert.ok(leia.includes('operacao.json: Controle de Operação, 1 registro e 0 arquivos'), leia);
   assert.ok(leia.includes('rh.json: RH, 2 registros e 1 arquivo'), leia);
   for (const s of SEGREDOS) assert.ok(!buf.includes(s) && !leia.includes(s), 'o zip não tem ' + s.slice(0, 12));

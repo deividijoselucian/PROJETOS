@@ -150,7 +150,7 @@ test('o lote entra registro por registro, com páginas de 100', async () => {
   // o mesmo lote de novo (como o "Carregar uma cópia" com os mesmos dados): nada mudou, nada entra
   assert.strictEqual((await pedir('POST', '/operacao/api/lote', { ops })).status, 200);
   assert.strictEqual((await hist({ sistema: 'operacao', col: 'agenda' })).total, 120);
-  assert.ok(Array.isArray(p1.sistemas) && p1.sistemas.some(s => s.id === 'frota' && s.nome === 'DECONTO' && s.cols.includes('caminhoes')), 'a lista de sistemas para o filtro');
+  assert.ok(Array.isArray(p1.sistemas) && p1.sistemas.some(s => s.id === 'frota' && s.nome.startsWith('DECONTO') && s.cols.includes('caminhoes')), 'a lista de sistemas para o filtro');
 });
 
 test('período: lê só os meses pedidos; o padrão é os últimos 30 dias; arquivo com mais de 24 meses é apagado', async () => {
