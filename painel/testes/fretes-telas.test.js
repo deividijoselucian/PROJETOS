@@ -91,6 +91,8 @@ const limparFretes = async ctx => { for (const f of await fretes(ctx)) await ped
 const toast = (p, txt) => p.waitForFunction(x => document.querySelector('#toast').textContent.includes(x), txt, { timeout: 15000 });
 const kpi = (p, k) => p.textContent(`#fre-kpis [data-k="${k}"] .kpi-val`).then(x => x.trim());
 const linhas = (p, t) => p.$$eval(t + ' tbody tr', trs => trs.map(tr => tr.textContent.replace(/\s+/g, ' ').trim()));
+const arquivosNoDisco = () => { const d = path.join(DADOS, 'arquivos', 'frota'); return fs.existsSync(d) ? fs.readdirSync(d).filter(n => !n.endsWith('.json')).length : 0; };
+const salvar = async p => { await p.evaluate(() => { document.querySelector('#toast').textContent = ''; }); await p.click('#f-frete button[type="submit"]'); };
 
 teste('a aba fica ao lado da Manutenção; o frete vai de agendado a entregue, com quem recebeu e o comprovante', async () => {
   const ctx = await logado(), p = await abrir(ctx, '/frota/');
@@ -207,4 +209,142 @@ teste('caminhão e motorista com frete não são apagados; cabe no celular', asy
   await p.click('#t-fretes [data-acao="apagar-sim"]');
   await toast(p, 'Apagado');
   assert.deepStrictEqual(await fretes(ctx), []);
+});
+
+teste('a correção não desfaz o que mudou com ela aberta: a entrega marcada por outra pessoa, o Saiu, o frete apagado', async () => {
+  const ctx = await logado();
+  await limparFretes(ctx);
+  for (const id of ['f-a', 'f-b', 'f-c']) await gravar(ctx, frete(id));
+  const p = await abrir(ctx, '/frota/#fretes');
+  await p.selectOption('#ffre-mes', 'todos');
+  const naTela = (id, sit) => p.waitForFunction(([i, s]) => (todos('fretes').find(f => f.id === i) || { situacao: 'apagado' }).situacao === s, [id, sit], { timeout: 15000 });
+  const um = async id => (await fretes(ctx)).find(f => f.id === id);
+  // (a) outra pessoa entrega enquanto a correção está aberta; aqui só muda a observação
+  await p.click('#t-fretes [data-acao="editar"][data-alvo="fretes:f-a"]');
+  const entregue = frete('f-a', { situacao: 'entregue', saiuEm: dia(-2), entregueEm: dia(-1), recebedor: 'Portaria' });
+  await gravar(ctx, entregue);
+  await naTela('f-a', 'entregue');
+  await p.fill('#fre-obs', 'Avaria na caixa');
+  await salvar(p);
+  await toast(p, 'Frete salvo');
+  assert.deepStrictEqual(await um('f-a'), Object.assign({}, entregue, { obs: 'Avaria na caixa' }));
+  // (b) a mesma pessoa clica em Saiu com a correção aberta
+  await p.click('#t-fretes [data-acao="editar"][data-alvo="fretes:f-b"]');
+  await p.click('#t-entregas [data-acao="frete-saiu"][data-alvo="fretes:f-b"]');
+  await naTela('f-b', 'viagem');
+  await p.fill('#fre-obs', 'Espera para descarregar');
+  await salvar(p);
+  await toast(p, 'Frete salvo');
+  const b = await um('f-b');
+  assert.deepStrictEqual([b.situacao, b.saiuEm, b.obs], ['viagem', dia(0), 'Espera para descarregar']);
+  // a conferência olha o que está gravado: o atendimento não pode passar da entrega que a outra pessoa marcou
+  await p.click('#t-fretes [data-acao="editar"][data-alvo="fretes:f-c"]');
+  await gravar(ctx, frete('f-c', { situacao: 'entregue', entregueEm: dia(-2), recebedor: 'Portaria' }));
+  await naTela('f-c', 'entregue');
+  await p.fill('#fre-data', dia(-1));
+  await salvar(p);
+  assert.match(await p.textContent('#f-frete .f-msg'), /antes do atendimento/);
+  assert.strictEqual((await um('f-c')).data, dia(-3));
+  // (c) apagado por outra pessoa: salvar não cria o frete de novo
+  await pedir(ctx, 'DELETE', '/frota/api/dados/fretes/f-c');
+  await naTela('f-c', 'apagado');
+  await p.fill('#fre-data', dia(-3));
+  await salvar(p);
+  assert.match(await p.textContent('#f-frete .f-msg'), /foi apagado/);
+  await p.waitForTimeout(500);
+  assert.strictEqual(await um('f-c'), undefined);
+});
+
+teste('comprovante escolhido por engano não fica no frete que não foi entregue; o que já está guardado dá para tirar', async () => {
+  const ctx = await logado(), antes = arquivosNoDisco();
+  await limparFretes(ctx);
+  await gravar(ctx, frete('f-eng', { situacao: 'viagem', saiuEm: dia(-1) }));
+  const p = await abrir(ctx, '/frota/#fretes');
+  await p.selectOption('#ffre-mes', 'todos');
+  await p.click('#t-entregas [data-acao="frete-entregue"]');
+  await p.setInputFiles('#fre-arquivo', ARQ_PDF);
+  await p.selectOption('#fre-sit', 'viagem');
+  await salvar(p);
+  await toast(p, 'Frete salvo');
+  let [f] = await fretes(ctx);
+  assert.deepStrictEqual([f.situacao, f.arquivo || null], ['viagem', null]);
+  assert.strictEqual(arquivosNoDisco(), antes, 'nenhum arquivo foi para o disco');
+  // entregue com comprovante e de volta para em viagem: o arquivo fica, e à vista para tirar
+  await p.click('#t-entregas [data-acao="frete-entregue"]');
+  await p.fill('#fre-recebedor', 'Portaria');
+  await p.setInputFiles('#fre-arquivo', ARQ_PDF);
+  await salvar(p);
+  await toast(p, 'Frete salvo');
+  await p.click('#t-fretes [data-acao="editar"]');
+  await p.selectOption('#fre-sit', 'viagem');
+  assert.ok(await p.isVisible('#f-frete-tirar'), 'Tirar o arquivo continua à vista ao sair de entregue');
+  await salvar(p);
+  await toast(p, 'Frete salvo');
+  [f] = await fretes(ctx);
+  assert.deepStrictEqual([f.situacao, !!f.arquivo.id], ['viagem', true]);
+  await p.click('#t-fretes [data-acao="editar"]');
+  assert.ok(await p.isVisible('#f-frete-tirar'), 'Tirar o arquivo aparece no frete em viagem');
+  await p.check('#f-frete-tirar');
+  await salvar(p);
+  await toast(p, 'Frete salvo');
+  [f] = await fretes(ctx);
+  assert.ok(!f.arquivo, 'o arquivo saiu do frete');
+});
+
+teste('trocar o caminhão tira o motorista que veio do caminhão anterior; o escolhido à mão fica', async () => {
+  const ctx = await logado(), p = await abrir(ctx, '/frota/');
+  for (const [aba, x] of [['abastecer', 'ab'], ['fretes', 'fre']]) {
+    await p.click(`.aba[data-aba="${aba}"]`);
+    await p.selectOption(`#${x}-cam`, 'cam-f1');
+    assert.strictEqual(await p.inputValue(`#${x}-mot`), 'mot-f1', aba + ': o motorista do caminhão');
+    await p.selectOption(`#${x}-cam`, 'cam-f2');
+    assert.strictEqual(await p.inputValue(`#${x}-mot`), '', aba + ': o caminhão novo não tem motorista');
+    // escolhido à mão fica, mesmo sendo o que antes tinha vindo sozinho
+    await p.selectOption(`#${x}-cam`, 'cam-f1');
+    await p.selectOption(`#${x}-mot`, '');
+    await p.selectOption(`#${x}-mot`, 'mot-f1');
+    await p.selectOption(`#${x}-cam`, 'cam-f2');
+    assert.strictEqual(await p.inputValue(`#${x}-mot`), 'mot-f1', aba + ': o motorista escolhido à mão fica');
+  }
+});
+
+teste('a entrega não pode ser depois de hoje, nem antes da saída', async () => {
+  const ctx = await logado();
+  await limparFretes(ctx);
+  await gravar(ctx, frete('f-dat', { situacao: 'viagem', saiuEm: dia(-1) }));
+  const p = await abrir(ctx, '/frota/#fretes');
+  await p.click('#t-entregas [data-acao="frete-entregue"]');
+  await p.fill('#fre-recebedor', 'Portaria');
+  await p.fill('#fre-entregue', dia(1));
+  await salvar(p);
+  assert.match(await p.textContent('#f-frete .f-msg'), /depois de hoje/);
+  await p.fill('#fre-entregue', dia(-2));
+  await salvar(p);
+  assert.match(await p.textContent('#f-frete .f-msg'), /antes da saída/);
+  await p.waitForTimeout(500);
+  assert.strictEqual((await fretes(ctx))[0].situacao, 'viagem', 'nada foi gravado');
+});
+
+teste('carregar a cópia salva não guarda de novo o comprovante que o frete já tem', async () => {
+  const ctx = await logado();
+  await limparFretes(ctx);
+  await gravar(ctx, frete('f-cop', { situacao: 'viagem', saiuEm: dia(-1) }));
+  const p = await abrir(ctx, '/frota/#fretes');
+  await p.click('#t-entregas [data-acao="frete-entregue"]');
+  await p.fill('#fre-recebedor', 'Portaria');
+  await p.setInputFiles('#fre-arquivo', ARQ_PDF);
+  await salvar(p);
+  await toast(p, 'Frete salvo');
+  const [antes] = await fretes(ctx), noDisco = arquivosNoDisco();
+  assert.ok(antes.arquivo.id);
+  await p.click('.aba[data-aba="frota"]');
+  const [baixa] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), p.click('#sec-dados [data-acao="backup"]')]);
+  const buffer = fs.readFileSync(await baixa.path());
+  assert.ok(JSON.parse(buffer).arquivos[antes.arquivo.id], 'a cópia leva o comprovante');
+  await p.setInputFiles('#arquivo-copia', { name: 'copia-teste.json', mimeType: 'application/json', buffer });
+  await toast(p, 'Cópia carregada');
+  await p.waitForTimeout(500);
+  const [depois] = await fretes(ctx);
+  assert.strictEqual(depois.arquivo.id, antes.arquivo.id, 'o frete continua com o mesmo arquivo');
+  assert.strictEqual(arquivosNoDisco(), noDisco, 'nenhum arquivo novo no disco');
 });

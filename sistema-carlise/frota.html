@@ -2474,8 +2474,10 @@ function preencherDoCaminhao(prefixo) {
   if (f.dataset.editando) return;
   const c = cam($('#' + prefixo + '-cam').value);
   if (!c) return;
-  const selMot = $('#' + prefixo + '-mot');
-  if (c.motoristaId && mot(c.motoristaId)) { garantirOpcao(selMot, c.motoristaId); selMot.value = c.motoristaId; }
+  const selMot = $('#' + prefixo + '-mot'), m = c.motoristaId && mot(c.motoristaId) ? c.motoristaId : '';
+  if (m) { garantirOpcao(selMot, m); selMot.value = m; }
+  else if (selMot.value === selMot.dataset.auto) selMot.value = ''; // era o motorista do caminhão anterior; o escolhido à mão fica
+  selMot.dataset.auto = m;
 }
 function calcAb() {
   const l = lerNumero($('#ab-litros').value), f = $('#f-ab'), partes = [];
@@ -2591,6 +2593,8 @@ function pillsFrete(r) {
 function ajustarFrete(comData) {
   const s = $('#fre-sit').value;
   $$('#f-frete [data-fre-sit]').forEach(el => { el.hidden = !el.dataset.freSit.split(' ').includes(s); });
+  if (s !== 'entregue') $('#fre-arquivo').value = ''; // o comprovante escolhido antes de mudar a situação não vai junto
+  if (!$('#f-frete .arq-atual').hidden) $('#fre-arquivo').closest('.campo').hidden = false; // o arquivo guardado fica à vista, para dar para tirar
   if (comData && s === 'viagem' && !$('#fre-saiu').value) $('#fre-saiu').value = hojeISO();
   if (comData && s === 'entregue' && !$('#fre-entregue').value) $('#fre-entregue').value = hojeISO();
 }
@@ -3105,7 +3109,7 @@ async function restaurarArquivo(doc, arquivos, novos) {
       return { doc, ok: false };
     }
     // na conta: se este documento já tem o mesmo arquivo de uma restauração anterior, aproveita
-    const atual = D.documentos.get(doc.id);
+    const atual = D.documentos.get(doc.id) || D.fretes.get(doc.id);
     const ja = atual && atual.arquivo;
     if (ja && ja.onde === Armazem.modo && ja.nome === a.nome && ja.tamanho === a.tamanho) return { doc: Object.assign({}, doc, { arquivo: ja }), ok: true };
     if (!emb) return { doc: Object.assign({}, doc, { arquivo: null }), ok: false };
@@ -4278,6 +4282,11 @@ async function salvarForm(f) {
   const editando = f.dataset.editando;
   const antigo = editando ? D[col].get(editando) : null;
   const o = lerForm(f);
+  // shortcut: só os fretes; as outras abas ainda gravam o formulário inteiro por cima, trocar quando alguma tiver botão de situação
+  if (col === 'fretes' && editando) {
+    if (!antigo) { msgForm(f, 'Este frete foi apagado. Cancele a correção.', 'erro'); return; }
+    for (const k in o) if (o[k] === f.lido[k] && antigo[k] !== undefined) o[k] = antigo[k];
+  }
   const ops = [];
   let aviso = '';
   let manter = [];
@@ -4381,6 +4390,8 @@ async function salvarForm(f) {
     if (o.situacao !== 'entregue') { o.entregueEm = ''; o.recebedor = ''; }
     else if (!o.entregueEm) return marcarErro(f, 'entregueEm', 'Escolha a data da entrega.');
     else if (o.entregueEm < o.data) return marcarErro(f, 'entregueEm', 'A entrega não pode ser antes do atendimento.');
+    else if (o.entregueEm > hojeISO()) return marcarErro(f, 'entregueEm', 'A entrega não pode ser depois de hoje.');
+    else if (o.saiuEm && o.entregueEm < o.saiuEm) return marcarErro(f, 'entregueEm', 'A entrega não pode ser antes da saída.');
     aviso = `Frete salvo: ${mostraPlaca((cam(o.caminhaoId) || {}).placa || '')}, ${o.cidade}.`;
     manter = ['data'];
   } else if (col === 'jornadas') {
@@ -4453,10 +4464,11 @@ function editar(col, id) {
   limparForm(f);
   preencherForm(f, dados);
   modoForm(f, id);
+  f.lido = lerForm(f); // o que a ficha mostrava ao abrir: salvarForm só leva por cima o que a pessoa mexeu
   if (col === 'abastecimentos') { ajustarTanque(reg.tanqueId || ''); calcAb(); }
   if (col === 'manutencoes') { ajustarCamposManut(); mostrarPecas(Array.isArray(reg.pecas) ? reg.pecas : []); }
   if (col === 'documentos') { ajustarDoc(); mostrarArquivoAtual(reg); }
-  if (col === 'fretes') { ajustarFrete(); calcFrete(); mostrarArquivoAtual(reg, f); }
+  if (col === 'fretes') { mostrarArquivoAtual(reg, f); ajustarFrete(); calcFrete(); }
   if (col === 'jornadas') calcJornada();
   f.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const primeiro = $('input, select', f);
@@ -5076,6 +5088,7 @@ function ligarEventos() {
     if (el.id === 'ab-cam') { preencherDoCaminhao('ab'); calcAb(); }
     else if (el.id === 'fre-cam') preencherDoCaminhao('fre');
     else if (el.id === 'jor-cam') preencherDoCaminhao('jor');
+    else if (el.id === 'ab-mot' || el.id === 'fre-mot' || el.id === 'jor-mot') delete el.dataset.auto; // escolhido à mão: trocar o caminhão não tira
     else if (el.id === 'fre-sit') ajustarFrete(true);
     else if (el.id === 'ab-comb' || el.id === 'ab-data') calcAb();
     else if (el.classList.contains('p-origem') || el.classList.contains('p-mat')) {
