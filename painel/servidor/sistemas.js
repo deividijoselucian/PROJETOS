@@ -2,7 +2,9 @@
 /* Sistemas do Painel Deconto, na ordem da tela inicial.
    pronto: false = cartão "Em desenvolvimento" (ainda não abre).
    Sistema novo: uma linha aqui e a página em publico/<pagina>.
-   Sistema que sai (o 'dono', 2026-12-14): o id que ficou na lista de um usuário (usuarios.json) é ignorado. */
+   Sistema que sai (o 'dono', 2026-12-14): o id que ficou na lista de um usuário (usuarios.json) é ignorado.
+   oculto: true = fora da tela inicial (cartão e caixa de permissão) e do filtro do Histórico; a página no endereço dela, a
+   API, os dados, o backup e as contas dos outros continuam. Para voltar, tire o oculto. (operacao, a pedido, 2026-12-25) */
 module.exports = [
   {
     id: 'frota', numero: 1, nome: 'DECONTO-AUTO-SOCORRO-TRANSPORTES', linha: 'PRESTADORA GP - MD TERRAPLANAGEM', pronto: true, // linha: escrito pequeno embaixo do nome
@@ -15,7 +17,7 @@ module.exports = [
     antigas: ['multas'],
   },
   {
-    id: 'operacao', numero: 2, nome: 'Controle de Operação', pronto: true,
+    id: 'operacao', numero: 2, nome: 'Controle de Operação', pronto: true, oculto: true,
     descricao: 'Caminhões munck: agenda de operação, operações, documentos, manutenção e relatório.',
     pagina: 'operacao.html', arquivos: false, extras: [], cor: '#5B3FD6',
     // obras: só para mostrar os registros antigos (não se cria mais obra)
@@ -49,7 +51,7 @@ module.exports = [
   { id: 'monitoramento', numero: 6, nome: 'Monitoramento de Frota', pronto: false, descricao: 'Em desenvolvimento.', cor: '#0E7490', cols: [] },
   {
     id: 'estoque', numero: 7, nome: 'Estoque', pronto: true,
-    descricao: 'Materiais, pneus e tanques de diesel: compras, saídas, medições, saldo e avisos. Ligado ao DECONTO e ao Controle.',
+    descricao: 'Materiais, pneus e tanques de diesel: compras, saídas, medições, saldo e avisos. Ligado ao DECONTO.',
     pagina: 'estoque.html', arquivos: false, extras: [], cor: '#4D7C0F',
     // o saldo não é guardado: o servidor calcula (estoque.js) com o Abastecimento e as Manutenções dos outros
     cols: ['materiais', 'movimentos'],

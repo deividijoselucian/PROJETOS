@@ -62,7 +62,7 @@ async function pedir(ctx, metodo, rota, corpo) {
   return r.json();
 }
 function dia(n) { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-const SISTEMAS = ['frota', 'operacao', 'rh', 'financeiro', 'estoque'];
+const SISTEMAS = ['frota', 'rh', 'financeiro', 'estoque']; // sem o Controle de Operação (oculto)
 const marcados = async (p, sel) => p.$$eval(sel + ' [data-usu-sis]', l => l.filter(c => c.checked).map(c => c.dataset.usuSis));
 
 teste('o admin cria o usuário na tela Usuários: a senha aparece uma vez; sistemas, desligar, religar e senha nova', async () => {
@@ -79,10 +79,9 @@ teste('o admin cria o usuário na tela Usuários: a senha aparece uma vez; siste
   await p.fill('#usu-usuario', 'x');
   await p.click('#f-usu button[type="submit"]');
   await p.locator('#usu-msg.erro', { hasText: 'usuário' }).waitFor();
-  // por padrão todos os sistemas (que não são só do admin) vêm marcados; tira o Controle e o Estoque
+  // por padrão todos os sistemas (que não são só do admin) vêm marcados; o Controle não tem caixa (oculto); tira o Estoque
   assert.deepStrictEqual(await marcados(p, '#f-usu'), SISTEMAS);
   await p.fill('#usu-usuario', 'pessoa.teste');
-  await p.uncheck('#f-usu [data-usu-sis="operacao"]');
   await p.uncheck('#f-usu [data-usu-sis="estoque"]');
   await p.click('#f-usu button[type="submit"]');
   await p.locator('#usu-senha', { hasText: 'pessoa.teste' }).waitFor();
@@ -97,6 +96,15 @@ teste('o admin cria o usuário na tela Usuários: a senha aparece uma vez; siste
   await p.locator('#usu-aviso.ok', { hasText: 'gravados' }).waitFor();
   const naLista = async () => (await pedir(ctx, 'GET', '/api/usuarios')).find(x => x.usuario === 'pessoa.teste');
   assert.deepStrictEqual((await naLista()).sistemas, ['frota', 'financeiro']);
+  // quem já tinha o Controle (oculto) na lista: sem caixa para ele, e gravar os outros não tira a permissão guardada
+  await pedir(ctx, 'POST', '/api/usuarios/pessoa.teste', { sistemas: ['frota', 'operacao', 'rh', 'financeiro'] });
+  await p.reload();
+  await item.waitFor();
+  assert.strictEqual(await p.locator('[data-usu-sis="operacao"]').count(), 0, 'sem caixa do Controle');
+  await item.locator('[data-usu-sis="rh"]').uncheck();
+  await p.locator('#usu-aviso.ok', { hasText: 'gravados' }).waitFor();
+  assert.deepStrictEqual((await naLista()).sistemas, ['frota', 'operacao', 'financeiro']);
+  await pedir(ctx, 'POST', '/api/usuarios/pessoa.teste', { sistemas: ['frota', 'financeiro'] }); // o teste de baixo é de quem não tem o Controle
   // desligar: não entra; religar: entra de novo
   await item.locator('[data-usu-acao="ativo"]', { hasText: 'Desligar' }).click();
   await item.locator('.usu-tag-off', { hasText: 'Desligado' }).waitFor();

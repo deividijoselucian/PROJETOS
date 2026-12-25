@@ -116,10 +116,10 @@ teste('login e tela inicial mostram os cartões; DECONTO abre pelo cartão e mos
   await p.click('#ir');
   await p.waitForURL(BASE + '/');
   const nomes = await p.$$eval('.cartao h2', hs => hs.map(h => h.textContent.trim()));
-  assert.deepStrictEqual(nomes, require('../servidor/sistemas').map(s => s.nome), 'o admin vê todos, na ordem de sistemas.js');
+  assert.deepStrictEqual(nomes, require('../servidor/sistemas').filter(s => !s.oculto).map(s => s.nome), 'o admin vê todos (menos os ocultos), na ordem de sistemas.js');
   assert.strictEqual(await p.locator('a.cartao[href="/estoque/"]').count(), 1);
   assert.strictEqual(await p.locator('a.cartao[href="/frota/"]').count(), 1);
-  assert.strictEqual(await p.locator('a.cartao[href="/operacao/"]').count(), 1);
+  assert.strictEqual(await p.locator('a.cartao[href="/operacao/"]').count(), 0, 'o Controle de Operação saiu da tela inicial');
   assert.strictEqual(await p.locator('a.cartao[href="/rh/"]').count(), 1);
   const breves = await p.$$eval('.cartao.breve', cs => cs.map(c => c.querySelector('h2').textContent.trim() + ': ' + c.textContent));
   assert.strictEqual(await p.locator('a.cartao[href="/financeiro/"]').count(), 1);
@@ -276,7 +276,7 @@ teste('"← Painel Deconto" volta para a tela inicial e "Sair" leva para /entrar
     assert.strictEqual(await link.getAttribute('href'), '/');
     await link.click();
     await p.waitForURL(BASE + '/');
-    assert.strictEqual(await p.locator('.cartao').count(), require('../servidor/sistemas').length, 'tela inicial depois de ' + sis);
+    assert.strictEqual(await p.locator('.cartao').count(), require('../servidor/sistemas').filter(s => !s.oculto).length, 'tela inicial depois de ' + sis);
     await p.goto(`${BASE}/${sis}/`);
     await esperarServidor(p);
     await p.click('#quem [data-acao="sair"]');
@@ -289,11 +289,9 @@ teste('"← Painel Deconto" volta para a tela inicial e "Sair" leva para /entrar
 });
 
 // ---------- 7. Controle de Operação ----------
-teste('Controle de Operação: abre pelo cartão, agenda pelo quadro e o outro navegador vê, sem Mapa e Obras, e carrega cópia "controle-munck"', async () => {
+teste('Controle de Operação (sem cartão): abre pelo endereço, agenda pelo quadro e o outro navegador vê, sem Mapa e Obras, e carrega cópia "controle-munck"', async () => {
   const ctxA = await logado();
-  const a = await abrir(ctxA, '/');
-  await a.click('a.cartao[href="/operacao/"]');
-  await a.waitForURL(BASE + '/operacao/');
+  const a = await abrir(ctxA, '/operacao/');
   assert.strictEqual(await a.title(), 'Controle de Operação');
   await esperarServidor(a);
   assert.strictEqual(await a.evaluate(() => window.PAINEL && window.PAINEL.sistema), 'operacao');

@@ -109,7 +109,7 @@ test('quem não tem a lista de sistemas abre todos, como hoje; os só do admin c
   assert.strictEqual((await pedir('GET', '/relatorios/api/dados', undefined, ck.joao)).status, 403);
   assert.strictEqual((await pedir('GET', '/relatorios/', undefined, ck.joao)).headers.get('location'), '/');
   const inicial = await (await pedir('GET', '/', undefined, ck.joao)).text();
-  for (const s of TODOS) assert.ok(inicial.includes(`href="/${s}/"`), 'cartão ' + s);
+  for (const s of TODOS) assert.strictEqual(inicial.includes(`href="/${s}/"`), s !== 'operacao', 'cartão ' + s + ' (o Controle é oculto)');
   assert.ok(!inicial.includes('href="/relatorios/"'), 'sem o cartão dos Relatórios');
   assert.ok(!inicial.includes('id="bloco-usuarios"'), 'joao não vê a tela de Usuários');
   assert.ok((await (await pedir('GET', '/', undefined, ck.admin)).text()).includes('id="bloco-usuarios"'), 'o admin vê a tela de Usuários');

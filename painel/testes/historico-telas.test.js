@@ -100,10 +100,12 @@ teste('páginas: 100 por vez, com Mais antigos e Mais novos', async () => {
   assert.strictEqual((await ctx.request.post(BASE + '/operacao/api/lote', { data: { ops } })).status(), 200);
   const p = await abrir(ctx, '/historico/');
   await p.waitForSelector('#t-hist tbody tr[data-id]');
-  await p.selectOption('#f-sistema', 'operacao');
+  // o Controle (oculto) não está no filtro de sistema; os registros dele continuam em Todos, com o nome, e pela coleção
+  assert.ok(!(await p.$$eval('#f-sistema option', os => os.map(o => o.value))).includes('operacao'));
+  await p.selectOption('#f-col', 'agenda');
   await p.click('#f-filtros button[type="submit"]');
   await p.waitForFunction(() => document.querySelector('#pag').textContent.includes('1 de 2'));
-  assert.strictEqual(await p.locator('#t-hist tbody tr[data-id]').count(), 100);
+  assert.strictEqual(await p.locator('#t-hist tbody tr[data-id]', { hasText: 'Controle de Operação' }).count(), 100);
   assert.ok(await p.isDisabled('[data-acao="mais-novos"]'));
   await p.click('[data-acao="mais-antigos"]');
   await p.waitForFunction(() => document.querySelector('#pag').textContent.includes('2 de 2'));

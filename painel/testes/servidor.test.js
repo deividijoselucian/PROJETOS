@@ -127,11 +127,14 @@ test('tela inicial mostra os sistemas na ordem, com os futuros em desenvolviment
   const r = await pedir('/');
   assert.strictEqual(r.status, 200);
   const html = await r.text();
-  const ordem = ['DECONTO', 'Controle de Operação', 'RH', 'Financeiro', 'Cargas'].map(n => html.indexOf(n));
+  const ordem = ['DECONTO', 'RH', 'Financeiro', 'Cargas'].map(n => html.indexOf(n));
   assert.ok(ordem.every(i => i > 0), 'todos os nomes aparecem');
   assert.deepStrictEqual([...ordem].sort((a, b) => a - b), ordem, 'na ordem 1 a 5');
   assert.match(html, /href="\/frota\/"/);
-  assert.match(html, /href="\/operacao\/"/);
+  // oculto: nem cartão, nem caixa de permissão, nem o nome na descrição dos outros; a página e a API continuam
+  assert.ok(!/operacao|Controle/.test(html), 'o Controle de Operação saiu da tela inicial');
+  assert.strictEqual((await pedir('/operacao/')).status, 200);
+  assert.ok('caminhoes' in await (await pedir('/operacao/api/dados')).json(), 'os dados do Controle continuam');
   assert.match(html, /Em desenvolvimento/);
   assert.ok(html.indexOf('Monitoramento de Frota') > html.indexOf('Cargas'), 'Monitoramento de Frota depois de Cargas');
   assert.ok(!/href="\/monitoramento\/"/.test(html), 'Monitoramento de Frota ainda não abre');

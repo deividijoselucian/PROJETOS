@@ -8,7 +8,8 @@ Um endereço só, com usuário e senha, onde a equipe entra e escolhe o sistema 
   PDFs, relatório, Excel e PDF).
 - **Controle de Operação** (o antigo Controle Munck): agenda de operação, operações (cliente,
   destinos, valor, pago, km e horímetro), documento e seguro de cada caminhão, manutenção e
-  relatório.
+  relatório. Fora da tela inicial desde 25/12/2026: abre pelo endereço
+  `https://SEU-ENDEREÇO/operacao/`.
 - **RH**: controle interno de ponto. O funcionário bate o ponto pelo app **Ponto Deconto**
   (`https://SEU-ENDEREÇO/ponto/`, que o celular instala como app): entra com o CPF e a senha
   inicial que o RH gera na aba Funcionários (aparece uma vez só, com o endereço do app, para mandar

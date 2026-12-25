@@ -187,7 +187,7 @@ async function buscar(pagina) {
     $('#erro').hidden = true;
     if (!H.sistemas.length) {
       H.sistemas = d.sistemas || [];
-      $('#f-sistema').innerHTML = '<option value="">Todos</option>' + H.sistemas.map(s => `<option value="${esc(s.id)}">${esc(s.nome)}</option>`).join('');
+      $('#f-sistema').innerHTML = '<option value="">Todos</option>' + H.sistemas.filter(s => !s.oculto).map(s => `<option value="${esc(s.id)}">${esc(s.nome)}</option>`).join('');
       opcoesColecao();
     }
     if (!$('#f-de').value) $('#f-de').value = d.de;

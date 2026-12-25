@@ -18,7 +18,8 @@ inicial (Usuários) e marca os sistemas que cada um abre; o servidor confere em 
    "resolvido"; o Painel avisa o caminhão com agenda hoje no Controle e sem checklist.
 2. **Controle de Operação** (`/operacao/`): o antigo Controle Munck, com agenda de operação,
    operações (cliente, destinos, valor, pago, km e horímetro), documento e seguro de cada
-   caminhão, manutenção e relatório.
+   caminhão, manutenção e relatório. Fora da tela inicial desde 25/12/2026 (`oculto` em
+   `servidor/sistemas.js`): os dados continuam e a página abre pelo endereço.
 3. **RH** (`/rh/`): controle interno de ponto. Cada funcionário bate o ponto pelo app "Ponto
    Deconto" (`/ponto/`, instalável no celular), entrando com CPF e senha, com foto tirada na hora
    pela câmera e localização obrigatória, na hora do servidor. A central mostra os

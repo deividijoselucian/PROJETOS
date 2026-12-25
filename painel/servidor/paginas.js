@@ -251,7 +251,8 @@ function usuBloco(sistemas) {
       const c = e.target.closest('[data-usu-sis]');
       if (!c) return;
       const caixa = c.closest('[data-usuario]'), x = lista.find(y => y.usuario === caixa.dataset.usuario);
-      const sistemas = Array.from(caixa.querySelectorAll('[data-usu-sis]:checked'), k => k.dataset.usuSis);
+      const sistemas = Array.from(caixa.querySelectorAll('[data-usu-sis]:checked'), k => k.dataset.usuSis)
+        .concat((x.sistemas || []).filter(id => !USU_SIS.some(s => s[0] === id))); // sistema oculto: sem caixa, a permissão guardada fica
       $('usu-senha').hidden = true; aviso('');
       try {
         lista = (await chamar('POST', '/api/usuarios/' + encodeURIComponent(x.usuario), { sistemas })).usuarios;

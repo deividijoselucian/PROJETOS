@@ -792,7 +792,7 @@ async function rotear(req, res) {
   if (ehApi && (metodo === 'POST' || metodo === 'PUT') && !ehJSON && !(partes[2] === 'arquivos' && metodo === 'POST')) return json(res, 415, { erro: 'Formato inválido.' });
 
   // ----- painel -----
-  if (rota === '/' && metodo === 'GET') return html(res, 200, paginaInicial(u, SISTEMAS.filter(x => !x.pronto || usuPode(u, x)), bancos.financeiro ? { financeiro: avisoPainel(contasFinanceiro().contas) } : {}));
+  if (rota === '/' && metodo === 'GET') return html(res, 200, paginaInicial(u, SISTEMAS.filter(x => !x.oculto && (!x.pronto || usuPode(u, x))), bancos.financeiro ? { financeiro: avisoPainel(contasFinanceiro().contas) } : {}));
   if (rota === '/api/sair' && metodo === 'POST') {
     const chave = chaveSessao(s.tok);
     delete sessoes[chave];
@@ -932,7 +932,7 @@ async function rotear(req, res) {
   if (sis.id === 'historico' && resto[0] === 'registros' && resto.length === 1 && metodo === 'GET') {
     const r = await historico.ler(Object.fromEntries(url.searchParams));
     if (r.erro) return json(res, 400, { erro: r.erro });
-    r.sistemas = prontos.filter(x => x.cols.length).map(x => ({ id: x.id, nome: x.nome, cols: x.cols }));
+    r.sistemas = prontos.filter(x => x.cols.length).map(x => ({ id: x.id, nome: x.nome, cols: x.cols, oculto: x.oculto }));
     return json(res, 200, r);
   }
   if (resto[0] === 'arquivos') {
