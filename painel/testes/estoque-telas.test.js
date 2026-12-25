@@ -113,16 +113,20 @@ teste('Estoque: cadastra tanque e filtro, compra, saída e medição; saldo, bar
   assert.strictEqual(tq.unidade, 'L', 'tanque fica em litros');
   assert.strictEqual(tq.capacidade, 5000);
   assert.strictEqual(fil.local, 'Prateleira A');
+  // a compra pede a empresa (do cadastro do Financeiro) e o fornecedor do cadastro
+  const forn = id('forn');
+  await pedir(ctx, 'PUT', '/estoque/api/dados/fornecedores/' + forn, { nome: 'Distribuidora Sul' });
   const lancar = async (tipo, mid, qtd, extra = {}) => {
     await p.selectOption('#mov-tipo', tipo);
     await p.selectOption('#mov-mat', mid);
     await p.fill('#mov-qtd', qtd);
+    if (tipo === 'entrada') { await p.selectOption('#mov-emp', { index: 1 }); await p.selectOption('#mov-forn', forn); }
     for (const [sel, v] of Object.entries(extra)) await p.fill(sel, v);
     await limparToast(p);
     await p.click('#f-mov button[type="submit"]');
     await esperarToast(p, 'salv');
   };
-  await lancar('entrada', tq.id, '3.000', { '#mov-vu': '5,50', '#mov-forn': 'Distribuidora Sul' });
+  await lancar('entrada', tq.id, '3.000', { '#mov-vu': '5,50' });
   await lancar('entrada', fil.id, '3', { '#mov-vu': '40' });
   await lancar('saida', fil.id, '2', { '#mov-quem': 'João' });
   await lancar('medicao', tq.id, '800');
