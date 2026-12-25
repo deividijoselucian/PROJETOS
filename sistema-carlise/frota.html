@@ -129,7 +129,7 @@ p { margin: 0; }
 
 /* Números do período */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-@media (max-width: 520px) { #fre-kpis, #jor-kpis { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { #fre-kpis, #jor-kpis, #cmp-kpis { grid-template-columns: 1fr 1fr; } }
 .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; container-type: inline-size; }
 .kpi-rot { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
 .kpi-val { font-family: var(--display); font-weight: 700; font-size: 2rem; font-size: min(2rem, 15cqi); line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -413,6 +413,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     <a class="aba" role="tab" href="#painel" data-aba="painel">Painel <span class="cont" id="cont-alertas" hidden></span></a>
     <a class="aba" role="tab" href="#abastecer" data-aba="abastecer">Abastecer</a>
     <a class="aba" role="tab" href="#manutencao" data-aba="manutencao">Manutenção</a>
+    <a class="aba" role="tab" href="#compras" data-aba="compras">Compras</a>
     <a class="aba" role="tab" href="#fretes" data-aba="fretes">FRETES BERTOLINI <span class="cont" id="cont-fretes" hidden></span></a>
     <a class="aba" role="tab" href="#jornada" data-aba="jornada">CONTROLE JORNADA MUNCK</a>
     <a class="aba" role="tab" href="#documentos" data-aba="documentos">Documentos <span class="cont" id="cont-docs" hidden></span></a>
@@ -681,6 +682,59 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
     </section>
   </section>
 
+  <!-- COMPRAS: as compras com NF que os fretes da Bertolini transportam; o valor de cada frete é descontado da compra -->
+  <section class="vista" id="v-compras" data-vista="compras" hidden>
+    <div class="kpis" id="cmp-kpis"></div>
+
+    <form class="ficha" id="f-compra" novalidate data-col="compras">
+      <div class="ficha-cab">
+        <h1 class="h1" data-novo="Lançar compra" data-editar="Corrigir compra">Lançar compra</h1>
+        <button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a correção</button>
+      </div>
+      <div class="campos">
+        <div class="campo"><label for="cmp-data">Data da compra</label><input type="date" id="cmp-data" name="data"></div>
+        <div class="campo"><label for="cmp-forn">Empresa</label><select id="cmp-forn" name="fornecedorId" data-lista="fornecedores" data-vazio="Escolha a empresa"></select><span class="dica">Não está na lista? Cadastre em Empresas, no fim desta aba.</span></div>
+        <div class="campo"><label for="cmp-nf">NF</label><input type="text" id="cmp-nf" name="nf" autocomplete="off"></div>
+        <div class="campo"><label for="cmp-valor">Valor da compra (R$)</label><input type="text" id="cmp-valor" name="valor" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
+        <div class="campo largo"><label for="cmp-desc">Descrição</label><input type="text" id="cmp-desc" name="descricao" autocomplete="off" placeholder="O que foi comprado"></div>
+        <div class="campo largo"><label for="cmp-obs">Observação</label><input type="text" id="cmp-obs" name="obs" autocomplete="off"></div>
+      </div>
+      <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar compra" data-editar="Salvar a correção">Salvar compra</button><p class="f-msg" role="status"></p></div>
+    </form>
+
+    <section class="bloco">
+      <div class="bloco-cab">
+        <div><h2 class="h2">Compras lançadas</h2><p class="hint">O valor de cada frete ligado à compra é descontado dela. Frete cancelado não desconta.</p></div>
+        <div class="filtros">
+          <label class="sr" for="fcmp-forn">Empresa</label><select id="fcmp-forn" data-lista="fornecedores" data-vazio="Todas as empresas"></select>
+          <label class="sr" for="fcmp-sit">Situação</label><select id="fcmp-sit"><option value="">Todas as situações</option><option value="sem">Sem transporte</option><option value="aberto">Em aberto</option><option value="quitada">Quitadas</option><option value="passou">Passou do valor</option></select>
+          <label class="sr" for="fcmp-mes">Mês</label><select id="fcmp-mes" data-lista="meses" data-padrao="todos"></select>
+          <button class="btn ghost small" type="button" data-csv="compras">Baixar planilha (.csv)</button>
+        </div>
+      </div>
+      <div class="tabela-box"><table class="tabela" id="t-compras"></table></div>
+    </section>
+
+    <section class="bloco">
+      <div class="bloco-cab">
+        <div><h2 class="h2">Empresas</h2><p class="hint">As empresas das compras. Cada compra é de uma empresa desta lista.</p></div>
+        <button class="btn small" type="button" data-acao="abrir-form" data-form="f-fornecedor">Cadastrar empresa</button>
+      </div>
+      <form class="ficha" id="f-fornecedor" novalidate data-col="fornecedores" hidden>
+        <div class="ficha-cab">
+          <h3 class="h2" data-novo="Cadastrar empresa" data-editar="Editar empresa">Cadastrar empresa</h3>
+          <button class="btn ghost small" type="button" data-acao="fechar-form">Fechar</button>
+        </div>
+        <div class="campos">
+          <div class="campo"><label for="forn-nome">Nome da empresa</label><input type="text" id="forn-nome" name="nome" autocomplete="off"></div>
+          <div class="campo"><label for="forn-cnpj">CNPJ</label><input type="text" id="forn-cnpj" name="cnpj" autocomplete="off" placeholder="00.000.000/0000-00"><span class="dica">Pode ficar em branco.</span></div>
+        </div>
+        <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar empresa" data-editar="Salvar alterações">Salvar empresa</button><p class="f-msg" role="status"></p></div>
+      </form>
+      <div class="tabela-box"><table class="tabela" id="t-fornecedores"></table></div>
+    </section>
+  </section>
+
   <!-- FRETES BERTOLINI: os fretes e a gerência da entrega (agendado, em viagem, entregue com comprovante) -->
   <section class="vista" id="v-fretes" data-vista="fretes" hidden>
     <div class="kpis" id="fre-kpis"></div>
@@ -696,6 +750,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
         <button class="btn ghost small" type="button" data-acao="cancelar-edicao" hidden>Cancelar a correção</button>
       </div>
       <div class="campos">
+        <div class="campo largo"><label for="fre-compra">Compra (NF)</label><select id="fre-compra" name="compraId" data-lista="compras-frete"></select><span class="dica">Aparecem as compras que ainda têm saldo. O valor do frete é descontado da compra escolhida.</span></div>
         <div class="campo"><label for="fre-data">Data do atendimento</label><input type="date" id="fre-data" name="data"></div>
         <div class="campo"><label for="fre-cam">Placa do caminhão</label><select id="fre-cam" name="caminhaoId" data-lista="caminhoes"></select></div>
         <div class="campo"><label for="fre-mot">Motorista</label><select id="fre-mot" name="motoristaId" data-lista="mot-opc"></select></div>
@@ -1134,7 +1189,7 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
    no próprio navegador (localStorage), com cópia em .json.
    ==================================================================== */
 
-const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'acessorios', 'sinistros', 'os', 'pneus', 'fretes', 'jornadas'];
+const COLS = ['caminhoes', 'semirreboques', 'motoristas', 'dias', 'abastecimentos', 'manutencoes', 'trocas', 'documentos', 'config', 'acessorios', 'sinistros', 'os', 'pneus', 'fretes', 'jornadas', 'compras', 'fornecedores'];
 // só no Painel Deconto, gravadas só pelo servidor (o checklist do app do ponto): ficam fora das cópias e dos exemplos
 const COLS_SERVIDOR = ['checklists', 'pendencias'];
 const D = {};
@@ -1172,8 +1227,8 @@ const SIT_MOT = { ativo: 'Ativo', afastado: 'De férias ou afastado', desligado:
 const PILL_SIT = { rodando: 'ok', parado: '', oficina: 'warn', fora: '', ativo: 'ok', afastado: 'warn', desligado: '' };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const FORM_DA_COL = { abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', pneus: 'f-pneu', fretes: 'f-frete', jornadas: 'f-jornada' };
-const VISTA_DO_FORM = { 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-pneu': 'pneus', 'f-frete': 'fretes', 'f-jornada': 'jornada' };
+const FORM_DA_COL = { abastecimentos: 'f-ab', manutencoes: 'f-man', caminhoes: 'f-cam', semirreboques: 'f-semi', motoristas: 'f-mot', documentos: 'f-doc', pneus: 'f-pneu', fretes: 'f-frete', jornadas: 'f-jornada', compras: 'f-compra', fornecedores: 'f-fornecedor' };
+const VISTA_DO_FORM = { 'f-ab': 'abastecer', 'f-man': 'manutencao', 'f-cam': 'frota', 'f-semi': 'frota', 'f-mot': 'frota', 'f-doc': 'documentos', 'f-pneu': 'pneus', 'f-frete': 'fretes', 'f-jornada': 'jornada', 'f-compra': 'compras', 'f-fornecedor': 'compras' };
 
 /* ---------- utilidades ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1852,6 +1907,7 @@ function render() {
   if (UI.aba === 'painel') renderPainel(alertas);
   else if (UI.aba === 'abastecer') { renderListaAb(); calcAb(); }
   else if (UI.aba === 'manutencao') renderManut();
+  else if (UI.aba === 'compras') renderCompras();
   else if (UI.aba === 'fretes') renderFretes();
   else if (UI.aba === 'jornada') renderJornadas();
   else if (UI.aba === 'documentos') renderDocumentos();
@@ -1909,12 +1965,17 @@ function htmlLista(tipo, el) {
     case 'filtro-veiculos': return `<option value="">${esc(vazio)}</option>`
       + '<optgroup label="Caminhões">' + opcoes(todos('caminhoes').filter(c => naCat('caminhao', c)).sort(porPlaca).map(c => ['caminhao:' + c.id, rotuloCam(c)])) + '</optgroup>'
       + '<optgroup label="Semirreboques">' + opcoes(todos('semirreboques').filter(s => naCat('semirreboque', s)).sort(porPlaca).map(s => ['semirreboque:' + s.id, rotuloSemi(s)])) + '</optgroup>';
+    case 'fornecedores': return `<option value="">${esc(vazio)}</option>` + opcoes(todos('fornecedores').sort(porNome).map(e => [e.id, e.nome]));
+    case 'compras-frete': { // só as compras que ainda têm saldo; a que já está no frete entra pelo garantirOpcao
+      const conta = contasCompras();
+      return '<option value="">Sem compra</option>' + opcoes(todos('compras').filter(c => conta(c).saldo > 0).sort(porDataDesc).map(c => [c.id, rotuloCompra(c, conta)]));
+    }
     case 'meses': {
       const h = hojeISO();
       const set = new Set();
       let m = h.slice(0, 7);
       for (let i = 0; i < 12; i++) { set.add(m); m = mesAnterior(m + '-01').slice(0, 7); }
-      for (const c of ['dias', 'abastecimentos', 'manutencoes', 'fretes', 'jornadas']) for (const x of D[c].values()) if (x.data) set.add(x.data.slice(0, 7));
+      for (const c of ['dias', 'abastecimentos', 'manutencoes', 'fretes', 'jornadas', 'compras']) for (const x of D[c].values()) if (x.data) set.add(x.data.slice(0, 7));
       const lista = Array.from(set).sort().reverse();
       return lista.map(v => `<option value="${v}">${esc(MESES[Number(v.slice(5)) - 1].replace(/^./, l => l.toUpperCase()) + ' de ' + v.slice(0, 4))}</option>`).join('') + '<option value="todos">Todos os meses</option>';
     }
@@ -1925,6 +1986,8 @@ function rotuloDoValor(tipo, v) {
   if (!v) return '';
   if (tipo === 'veiculos' || tipo === 'filtro-veiculos' || tipo === 'donos-doc') { const [t, id] = v.split(':'); return t === 'caminhao' ? rotuloCam(cam(id)) : t === 'motorista' ? nomeMot(id) : rotuloSemi(semi(id)); }
   if (tipo === 'motoristas' || tipo === 'mot-opc') return nomeMot(v);
+  if (tipo === 'compras-frete') return rotuloCompra(D.compras.get(v), contasCompras());
+  if (tipo === 'fornecedores') return nomeForn(v);
   if (tipo === 'semis-opc') return rotuloSemi(semi(v));
   return rotuloCam(cam(v));
 }
@@ -1938,7 +2001,7 @@ function garantirOpcao(sel, v) {
 function atualizarSelects() {
   for (const sel of $$('select[data-lista]')) {
     const html = htmlLista(sel.dataset.lista, sel);
-    const v = sel.value;
+    const v = sel.value || sel.dataset.padrao; // data-padrao: o que fica escolhido na primeira vez (as compras começam em Todos os meses)
     if (sel.dataset.sig !== html) {
       sel.innerHTML = html;
       sel.dataset.sig = html;
@@ -2576,6 +2639,76 @@ function renderManut() {
 }
 
 /* ====================================================================
+   COMPRAS
+   A compra tem empresa (fornecedores), NF e valor. O frete da Bertolini aponta para a compra dele
+   (compraId) e o valor do frete é descontado dela. O saldo não é guardado: sai dos fretes a cada vez.
+   ==================================================================== */
+const SIT_COMPRA = { aberto: ['Em aberto', 'info'], quitada: ['Quitada', 'ok'], passou: ['Passou do valor', 'bad'] };
+const normCnpj = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const fmtCnpj = s => normCnpj(s).replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
+/* CNPJ: 14 caracteres, e os dois últimos conferem os outros. Os 12 primeiros podem ter letra (o CNPJ novo, de julho de 2026) */
+function cnpjValido(s) {
+  if (!/^[A-Z\d]{12}\d\d$/.test(s) || /^0+$/.test(s)) return false;
+  const confere = n => { let t = 0; for (let i = 0; i < n; i++) t += (s.charCodeAt(i) - 48) * ((n - i - 1) % 8 + 2); return (t % 11 < 2 ? 0 : 11 - t % 11) === +s[n]; };
+  return confere(12) && confere(13);
+}
+const porDataDesc = (a, b) => (b.data > a.data ? 1 : b.data < a.data ? -1 : 0);
+const nomeForn = id => { const e = D.fornecedores.get(id); return e ? e.nome : id ? '(apagada)' : ''; };
+const cnpjForn = id => fmtCnpj((D.fornecedores.get(id) || {}).cnpj);
+const compraDe = r => D.compras.get(r.compraId) || {};
+const rotuloCompra = (c, conta) => (c ? `NF ${c.nf} · ${nomeForn(c.fornecedorId)} · saldo ${fR(conta(c).saldo)}` : '(apagada)');
+/* a compra do frete, onde aparece a NF dele: "Compra NF 1234" fica inteiro numa linha, o nome da empresa pode quebrar */
+function compraDoFreteHTML(r) {
+  const c = D.compras.get(r.compraId);
+  return r.compraId ? `<div class="fraco"><span style="white-space:nowrap">Compra ${c ? 'NF ' + esc(c.nf) : '(apagada)'}</span>${c ? ' · ' + esc(nomeForn(c.fornecedorId)) : ''}</div>` : '';
+}
+/* a conta de cada compra, numa passada só pelos fretes: os ligados nela, o descontado (o cancelado não conta) e o saldo */
+function contasCompras() {
+  const porCompra = new Map();
+  for (const r of D.fretes.values()) if (r.compraId) { if (!porCompra.has(r.compraId)) porCompra.set(r.compraId, []); porCompra.get(r.compraId).push(r); }
+  return c => {
+    const ligados = (porCompra.get(c.id) || []).sort((a, b) => -porDataDesc(a, b)), valem = ligados.filter(r => r.situacao !== 'cancelado');
+    const descontado = centavos(soma(valem, r => r.valor)), saldo = centavos(c.valor - descontado) || 0; // || 0: o zero negativo sairia "-R$ 0,00"
+    return { ligados, sem: !valem.length, descontado, saldo, sit: saldo < 0 ? 'passou' : saldo ? 'aberto' : 'quitada' };
+  };
+}
+const sitCompra = k => (k.sem ? 'Sem transporte' : SIT_COMPRA[k.sit][0]);
+const transporteCompra = k => k.ligados.map(r => fmtData(r.data) + ' ' + (SIT_FRETE[r.situacao] || SIT_FRETE.agendado)[0]).join('; ');
+/* escolher a compra no frete põe a NF dela, se a NF do frete está em branco ou é a que veio da compra de antes; a escrita à mão fica */
+function nfDaCompra() {
+  const c = D.compras.get($('#fre-compra').value), nf = $('#fre-nf');
+  if (c && (!nf.value.trim() || nf.value === nf.dataset.auto)) nf.value = nf.dataset.auto = c.nf;
+}
+function renderCompras() {
+  const conta = contasCompras(), todas = todos('compras').map(c => [c, conta(c)]), doMes = todas.filter(([c]) => (c.data || '').startsWith(hojeISO().slice(0, 7)));
+  const totais = l => [soma(l, ([c]) => c.valor), soma(l, ([, k]) => k.descontado), soma(l, ([, k]) => k.saldo)].map(n => fR(centavos(n) || 0));
+  const [valor, descontado, saldo] = totais(todas), semTransp = todas.filter(([, k]) => k.sem).length;
+  $('#cmp-kpis').innerHTML = cartoesKpi([
+    ['compras', 'Compras no mês', doMes.length, totais(doMes)[0] + ' em ' + nomeMes(hojeISO()), '', true],
+    ['valor', 'Valor comprado', valor, 'Em todas as compras', ''],
+    ['descontado', 'Descontado em fretes', descontado, 'Fretes ligados às compras', ''],
+    ['saldo', 'Saldo', saldo, 'Falta descontar das compras', ''],
+    ['sem', 'Sem transporte', semTransp, 'Compras esperando frete', semTransp ? '<span class="pill warn">lançar frete</span>' : ''],
+  ]);
+  const fe = $('#fcmp-forn').value, fs = $('#fcmp-sit').value, sem = '<span class="sem">—</span>';
+  const lista = todas.filter(([c, k]) => (!fe || c.fornecedorId === fe) && (!fs || (fs === 'sem' ? k.sem : k.sit === fs)) && filtroMes('#fcmp-mes', c.data)).sort(([a], [b]) => porDataDesc(a, b));
+  UI.listaCompras = lista;
+  const pill = ([nome, cls]) => `<span class="pill ${cls}">${nome}</span>`;
+  tabela('#t-compras', [['Data'], ['Empresa'], ['NF'], ['Descrição'], ['Valor', 'n'], ['Descontado', 'n'], ['Saldo', 'n'], ['Transporte'], ['', 'n']],
+    lista.map(([c, k]) => `<tr>
+      <td class="d">${esc(fmtData(c.data))}</td><td>${esc(nomeForn(c.fornecedorId))}</td><td class="forte">${esc(c.nf)}</td>
+      <td>${esc(c.descricao) || (c.obs ? '' : sem)}${c.obs ? `<div class="fraco">${esc(c.obs)}</div>` : ''}</td>
+      <td class="n">${fR(c.valor)}</td><td class="n">${fR(k.descontado)}</td><td class="n forte">${fR(k.saldo)}<br>${pill(SIT_COMPRA[k.sit])}</td>
+      <td>${k.sem ? pill(['Sem transporte', 'warn']) : ''}${k.ligados.map(r => `<div style="white-space:nowrap">${esc(fmtData(r.data))} ${pill(SIT_FRETE[r.situacao] || SIT_FRETE.agendado)}</div>`).join('')}${k.saldo > 0 ? `<button class="lnk" type="button" data-acao="compra-frete" data-alvo="compras:${esc(c.id)}">Lançar frete</button>` : ''}</td>
+      <td class="acoes">${acoesHTML('compras', c.id)}</td></tr>`),
+    lista.length > 1 ? `<tr><td colspan="4">Total</td>${totais(lista).map(x => `<td class="n">${x}</td>`).join('')}<td colspan="2"></td></tr>` : null,
+    'Nenhuma compra com este filtro.');
+  tabela('#t-fornecedores', [['Empresa'], ['CNPJ'], ['', 'n']],
+    todos('fornecedores').sort(porNome).map(e => `<tr><td class="forte">${esc(e.nome)}</td><td class="d">${esc(fmtCnpj(e.cnpj)) || sem}</td><td class="acoes">${acoesHTML('fornecedores', e.id)}</td></tr>`),
+    null, 'Nenhuma empresa cadastrada. Cadastre a primeira para lançar as compras.');
+}
+
+/* ====================================================================
    FRETES BERTOLINI
    ==================================================================== */
 const SIT_FRETE = { agendado: ['Agendado', ''], viagem: ['Em viagem', 'info'], entregue: ['Entregue', 'ok'], cancelado: ['Cancelado', ''] };
@@ -2629,7 +2762,7 @@ function renderFretes() {
     ['entregue', 'Entregues no mês', doMes.length, fR(soma(doMes, r => r.valor)) + ' em fretes', ''],
     ['sem-comprovante', 'Sem comprovante', semComp, 'Entregues sem foto ou PDF', semComp ? '<span class="pill warn">anexar</span>' : ''],
   ]);
-  const sem = '<span class="sem">—</span>', docs = r => [r.nf && 'NF ' + r.nf, r.cte].filter(Boolean).map(x => `<span style="white-space:nowrap">${esc(x)}</span>`).join('<br>') || sem;
+  const sem = '<span class="sem">—</span>', docs = r => ([r.nf && 'NF ' + r.nf, r.cte].filter(Boolean).map(x => `<span style="white-space:nowrap">${esc(x)}</span>`).join('<br>') || (r.compraId ? '' : sem)) + compraDoFreteHTML(r);
   tabela('#t-entregas', [['Caminhão'], ['Entregar até'], [''], ['Motorista'], ['Cidade'], ['NF e CT-e']],
     abertos.map(r => `<tr>
       <td>${celVeiculoCam(cam(r.caminhaoId), '')}</td><td>${r.prazo ? esc(fmtDiaSemana(r.prazo)) : '<span class="sem">Sem prazo</span>'}<br>${pillsFrete(r)}</td>
@@ -3430,7 +3563,9 @@ function planilhaTudo() {
   const mans = todos('manutencoes').sort(porData).map(m => [dt(m.data), f(nomeVeic(m.veiculoTipo, m.veiculoId)), t(m.veiculoTipo === 'caminhao' ? 'Caminhão' : 'Semirreboque'), t(m.tipo), t(m.descricao), t(m.oficina),
     n(m.km), r(m.valor), n(m.proximaKm), dt(m.proximaData)]);
   const trocas = todos('trocas').sort(porData).map(x => [dt(x.data), f(placaC(x.caminhaoId)), t(apelidoC(x.caminhaoId)), t(partesTroca(x).join(' · '))]);
-  const fretes = todos('fretes').sort(porData).map(x => [dt(x.data), f(placaC(x.caminhaoId)), t(nomeMot(x.motoristaId)), t(x.cidade), t(x.nf), t(x.cte), t(x.horimetroInicial), t(x.horimetroFinal), t(freteHoras(x)),
+  const contaCompra = contasCompras();
+  const compras = todos('compras').sort(porData).map(c => { const k = contaCompra(c); return [dt(c.data), f(nomeForn(c.fornecedorId)), t(cnpjForn(c.fornecedorId)), t(c.nf), t(c.descricao), r(c.valor), r(k.descontado), r(k.saldo), t(sitCompra(k)), t(transporteCompra(k)), t(c.obs)]; });
+  const fretes = todos('fretes').sort(porData).map(x => [dt(x.data), f(placaC(x.caminhaoId)), t(nomeMot(x.motoristaId)), t(x.cidade), t(x.nf), t(x.cte), t(compraDe(x).nf), t(nomeForn(compraDe(x).fornecedorId)), t(x.horimetroInicial), t(x.horimetroFinal), t(freteHoras(x)),
     r(x.pedagio), r(x.valor), dt(x.prazo), t((SIT_FRETE[x.situacao] || SIT_FRETE.agendado)[0]), dt(x.saiuEm), dt(x.entregueEm), t(x.recebedor), t(x.arquivo ? 'Sim' : 'Não'), t(x.obs)]);
   const jornadas = todos('jornadas').sort(porData).map(j => [dt(j.data), f(placaC(j.caminhaoId)), t(nomeMot(j.motoristaId)), t(j.origem), t(j.destino), t(j.tipo), t(j.descricao), t(j.horimetroInicial), t(j.horimetroFinal), t(j.horas),
     r(j.valorHora), r(j.valor)]);
@@ -3451,8 +3586,10 @@ function planilhaTudo() {
       [12, 11, 13, 22, 40, 22, 11, 13, 12, 13], mans),
     aba('Trocas', 'Trocas de motorista e de semirreboque', ['Data', 'Placa', 'Apelido', 'O que mudou'], [12, 11, 16, 70], trocas),
     pneuAbaExcel(todos('pneus')),
-    aba('Fretes Bertolini', 'Fretes Bertolini', ['Data do atendimento', 'Placa', 'Motorista', 'Cidade', 'NF', 'CT-e ou manifesto', 'Horímetro inicial', 'Horímetro final', 'Horas', 'Pedágio', 'Valor do frete', 'Entregar até', 'Situação', 'Saiu em', 'Entregue em', 'Quem recebeu', 'Comprovante', 'Observação'],
-      [12, 11, 22, 20, 12, 18, 11, 11, 8, 12, 14, 12, 12, 12, 12, 20, 12, 40], fretes),
+    aba('Compras', 'Compras', ['Data', 'Empresa', 'CNPJ', 'NF', 'Descrição', 'Valor da compra', 'Descontado em fretes', 'Saldo', 'Situação', 'Transporte', 'Observação'],
+      [12, 26, 20, 12, 40, 14, 14, 14, 16, 30, 40], compras),
+    aba('Fretes Bertolini', 'Fretes Bertolini', ['Data do atendimento', 'Placa', 'Motorista', 'Cidade', 'NF', 'CT-e ou manifesto', 'NF da compra', 'Empresa da compra', 'Horímetro inicial', 'Horímetro final', 'Horas', 'Pedágio', 'Valor do frete', 'Entregar até', 'Situação', 'Saiu em', 'Entregue em', 'Quem recebeu', 'Comprovante', 'Observação'],
+      [12, 11, 22, 20, 12, 18, 12, 26, 11, 11, 8, 12, 14, 12, 12, 12, 12, 20, 12, 40], fretes),
     aba('Controle Jornada Munck', 'Controle Jornada Munck', ['Data', 'Placa', 'Motorista', 'Origem', 'Destino', 'Tipo', 'Descrição', 'Horímetro inicial', 'Horímetro final', 'Horas trabalhadas', 'Valor por hora', 'Valor final'],
       [12, 11, 22, 20, 20, 18, 40, 11, 11, 12, 14, 14], jornadas),
   ]);
@@ -4230,6 +4367,8 @@ const PADROES = {
   'f-pneu': () => ({ tipo: 'novo' }),
   'f-frete': () => ({ data: hojeISO(), situacao: 'agendado' }),
   'f-jornada': () => ({ data: hojeISO() }),
+  'f-compra': () => ({ data: hojeISO() }),
+  'f-fornecedor': () => ({}),
 };
 function limparForm(f, manter) {
   const base = PADROES[f.id]();
@@ -4404,13 +4543,30 @@ async function salvarForm(f) {
     Object.assign(o, contaJornada(o));
     aviso = `Jornada salva: ${mostraPlaca((cam(o.caminhaoId) || {}).placa || '')}, ${fQtd(o.horas, 'h')}${o.valor == null ? '' : ', ' + fR(o.valor)}.`;
     manter = ['data'];
+  } else if (col === 'fornecedores') {
+    if (!o.nome) return marcarErro(f, 'nome', 'Escreva o nome da empresa.');
+    o.cnpj = normCnpj(o.cnpj);
+    if (o.cnpj && !cnpjValido(o.cnpj)) return marcarErro(f, 'cnpj', 'Confira o CNPJ: tem algum número errado ou faltando. Se não tiver o CNPJ, deixe em branco.');
+    for (const e of D.fornecedores.values()) if (e.id !== editando) {
+      if (!String(e.nome).localeCompare(o.nome, 'pt-BR', { sensitivity: 'base' })) return marcarErro(f, 'nome', 'Já tem uma empresa com este nome.');
+      if (o.cnpj && e.cnpj === o.cnpj) return marcarErro(f, 'cnpj', `${e.nome} já tem este CNPJ.`);
+    }
+    aviso = `Empresa salva: ${o.nome}.`;
+  } else if (col === 'compras') {
+    if (!o.data) return marcarErro(f, 'data', 'Escolha a data da compra.');
+    if (!o.fornecedorId) return marcarErro(f, 'fornecedorId', 'Escolha a empresa.');
+    if (!o.nf) return marcarErro(f, 'nf', 'Escreva o número da NF.');
+    if (!(o.valor > 0)) return marcarErro(f, 'valor', 'Escreva o valor da compra, como 12.500,00.');
+    if (todos('compras').some(c => c.id !== editando && c.fornecedorId === o.fornecedorId && !String(c.nf).localeCompare(o.nf, 'pt-BR', { sensitivity: 'base' }))) return marcarErro(f, 'nf', `Esta empresa já tem uma compra com a NF ${o.nf}.`);
+    aviso = `Compra salva: NF ${o.nf}, ${fR(o.valor)}.`;
+    manter = ['data'];
   }
   // foto ou PDF do formulário (documento)
   const campoArq = $('input[type="file"]', f), arq = campoArq && campoArq.files && campoArq.files[0];
   if (arq && !tipoDoArquivo(arq)) { msgForm(f, msgArquivo({ code: 'unsupported_type' }), 'erro'); return; }
   if (arq && arq.size > LIMITE_ARQ) { msgForm(f, msgArquivo({ code: 'too_large' }), 'erro'); return; }
 
-  const id = editando || novoId({ abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', pneus: 'pneu', fretes: 'fre', jornadas: 'jor' }[col]);
+  const id = editando || novoId({ abastecimentos: 'ab', manutencoes: 'man', caminhoes: 'cam', semirreboques: 'semi', motoristas: 'mot', documentos: 'doc', pneus: 'pneu', fretes: 'fre', jornadas: 'jor', compras: 'cmp', fornecedores: 'forn' }[col]);
   const reg = Object.assign({}, antigo || {}, o, { id });
   if (!antigo) reg.criadoEm = new Date().toISOString();
   delete reg.exemplo;
@@ -4438,7 +4594,7 @@ async function salvarForm(f) {
     await gravarVarios([principal, ...outras]);
     if (arquivoVelho) Arquivos.apagar(arquivoVelho);
     limparForm(f, manter);
-    if (f.id === 'f-cam' || f.id === 'f-semi' || f.id === 'f-mot') f.hidden = true;
+    if (f.id === 'f-cam' || f.id === 'f-semi' || f.id === 'f-mot' || f.id === 'f-fornecedor') f.hidden = true;
     toast(aviso);
     if (col === 'abastecimentos') { const sel = f.elements.caminhaoId; if (sel) sel.focus(); }
   } catch (e) {
@@ -4468,7 +4624,7 @@ function editar(col, id) {
   if (col === 'abastecimentos') { ajustarTanque(reg.tanqueId || ''); calcAb(); }
   if (col === 'manutencoes') { ajustarCamposManut(); mostrarPecas(Array.isArray(reg.pecas) ? reg.pecas : []); }
   if (col === 'documentos') { ajustarDoc(); mostrarArquivoAtual(reg); }
-  if (col === 'fretes') { mostrarArquivoAtual(reg, f); ajustarFrete(); calcFrete(); }
+  if (col === 'fretes') { mostrarArquivoAtual(reg, f); ajustarFrete(); calcFrete(); $('#fre-nf').dataset.auto = compraDe(reg).nf || ''; }
   if (col === 'jornadas') calcJornada();
   f.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const primeiro = $('input, select', f);
@@ -4493,6 +4649,14 @@ async function apagarRegistro(col, id) {
     const n = todos('dias').filter(r => r.motoristaId === id).length + todos('abastecimentos').filter(a => a.motoristaId === id).length + todos('fretes').filter(r => r.motoristaId === id).length + todos('jornadas').filter(j => j.motoristaId === id).length;
     if (n) { toast(`${reg.nome} aparece em ${plural(n, 'lançamento', 'lançamentos')}. Para tirar da lista, edite e mude a situação para Desligado.`, true); agendarRender(); return; }
     const c = camDoMot(id); if (c) ops.push(['set', 'caminhoes', Object.assign({}, c, { motoristaId: '' })]);
+  }
+  if (col === 'fornecedores') {
+    const n = todos('compras').filter(c => c.fornecedorId === id).length;
+    if (n) { toast(`${reg.nome} tem ${plural(n, 'compra', 'compras')}. Apague cada compra antes de apagar a empresa.`, true); agendarRender(); return; }
+  }
+  if (col === 'compras') { // o frete cancelado também conta: ele ainda aponta para a compra
+    const n = todos('fretes').filter(r => r.compraId === id).length;
+    if (n) { toast(`A compra da NF ${reg.nf} tem ${plural(n, 'frete', 'fretes')}. Tire a compra de cada frete, ou apague o frete, antes de apagar a compra.`, true); agendarRender(); return; }
   }
   try {
     await gravarVarios(ops);
@@ -4749,10 +4913,15 @@ function planilha(tipo) {
     return ['manutencoes-' + h + '.csv', csv(linhas)];
   }
   if (tipo === 'fretes') {
-    const linhas = [['Data do atendimento', 'Placa', 'Motorista', 'Cidade', 'NF', 'CT-e ou manifesto', 'Horímetro inicial', 'Horímetro final', 'Horas', 'Pedágio (R$)', 'Valor do frete (R$)', 'Entregar até', 'Situação', 'Saiu em', 'Entregue em', 'Quem recebeu', 'Comprovante', 'Observação']];
-    (UI.listaFretes || []).slice().reverse().forEach(r => linhas.push([fmtData(r.data), placaC(r.caminhaoId), nomeMot(r.motoristaId), r.cidade, r.nf, r.cte, dec(r.horimetroInicial, 1), dec(r.horimetroFinal, 1), dec(freteHoras(r), 1), dec(r.pedagio, 2), dec(r.valor, 2),
+    const linhas = [['Data do atendimento', 'Placa', 'Motorista', 'Cidade', 'NF', 'CT-e ou manifesto', 'NF da compra', 'Empresa da compra', 'Horímetro inicial', 'Horímetro final', 'Horas', 'Pedágio (R$)', 'Valor do frete (R$)', 'Entregar até', 'Situação', 'Saiu em', 'Entregue em', 'Quem recebeu', 'Comprovante', 'Observação']];
+    (UI.listaFretes || []).slice().reverse().forEach(r => linhas.push([fmtData(r.data), placaC(r.caminhaoId), nomeMot(r.motoristaId), r.cidade, r.nf, r.cte, compraDe(r).nf, nomeForn(compraDe(r).fornecedorId), dec(r.horimetroInicial, 1), dec(r.horimetroFinal, 1), dec(freteHoras(r), 1), dec(r.pedagio, 2), dec(r.valor, 2),
       fmtData(r.prazo), (SIT_FRETE[r.situacao] || SIT_FRETE.agendado)[0], fmtData(r.saiuEm), fmtData(r.entregueEm), r.recebedor, r.arquivo ? 'sim' : 'não', r.obs]));
     return ['fretes-bertolini-' + h + '.csv', csv(linhas)];
+  }
+  if (tipo === 'compras') {
+    const linhas = [['Data', 'Empresa', 'CNPJ', 'NF', 'Descrição', 'Valor da compra (R$)', 'Descontado em fretes (R$)', 'Saldo (R$)', 'Situação', 'Transporte', 'Observação']];
+    (UI.listaCompras || []).slice().reverse().forEach(([c, k]) => linhas.push([fmtData(c.data), nomeForn(c.fornecedorId), cnpjForn(c.fornecedorId), c.nf, c.descricao, dec(c.valor, 2), dec(k.descontado, 2), dec(k.saldo, 2), sitCompra(k), transporteCompra(k), c.obs]));
+    return ['compras-' + h + '.csv', csv(linhas)];
   }
   if (tipo === 'jornadas') {
     const linhas = [['Data', 'Placa', 'Motorista', 'Origem', 'Destino', 'Tipo', 'Descrição', 'Horímetro inicial', 'Horímetro final', 'Horas trabalhadas', 'Valor por hora (R$)', 'Valor final (R$)']];
@@ -5002,7 +5171,7 @@ function mostrarAba(aba) {
 }
 function rotear() {
   const h = (location.hash || '').replace('#', '');
-  mostrarAba(['painel', 'abastecer', 'manutencao', 'fretes', 'jornada', 'documentos', 'relatorio', 'frota', 'pneus'].includes(h) ? h : 'painel');
+  mostrarAba(['painel', 'abastecer', 'manutencao', 'compras', 'fretes', 'jornada', 'documentos', 'relatorio', 'frota', 'pneus'].includes(h) ? h : 'painel');
 }
 
 function ligarEventos() {
@@ -5051,6 +5220,15 @@ function ligarEventos() {
         break;
       case 'frete-saiu': freteSaiu(alvo[1]); break;
       case 'frete-entregue': freteEntregue(alvo[1]); break;
+      case 'compra-frete': { // Lançar frete, na linha da compra: o frete novo já com ela escolhida
+        const f = $('#f-frete'), sel = $('#fre-compra');
+        location.hash = 'fretes'; mostrarAba('fretes');
+        limparForm(f);
+        garantirOpcao(sel, alvo[1]); sel.value = alvo[1];
+        nfDaCompra();
+        setTimeout(() => { f.scrollIntoView({ block: 'start' }); $('#fre-cam').focus({ preventScroll: true }); }, 50);
+        break;
+      }
       case 'imprimir': imprimirRelatorio(); break;
       case 'painel-pdf': imprimirRelatorio(true); break;
       case 'painel-excel': baixarPainelExcel(); break;
@@ -5090,6 +5268,7 @@ function ligarEventos() {
     else if (el.id === 'jor-cam') preencherDoCaminhao('jor');
     else if (el.id === 'ab-mot' || el.id === 'fre-mot' || el.id === 'jor-mot') delete el.dataset.auto; // escolhido à mão: trocar o caminhão não tira
     else if (el.id === 'fre-sit') ajustarFrete(true);
+    else if (el.id === 'fre-compra') nfDaCompra();
     else if (el.id === 'ab-comb' || el.id === 'ab-data') calcAb();
     else if (el.classList.contains('p-origem') || el.classList.contains('p-mat')) {
       const row = el.closest('.peca'), m = ESTOQUE.porId.get($('.p-mat', row).value);
@@ -5109,7 +5288,7 @@ function ligarEventos() {
       UI.pendTroca = {};
       render();
     }
-    else if (['fa-cam', 'fa-mes', 'fm-veic', 'fm-mes', 'fdoc-veic', 'fdoc-sit', 'mi-veic', 'ffre-cam', 'ffre-sit', 'ffre-mes', 'fjor-cam', 'fjor-mes'].includes(el.id)) { UI.confirmar = null; render(); }
+    else if (['fa-cam', 'fa-mes', 'fm-veic', 'fm-mes', 'fdoc-veic', 'fdoc-sit', 'mi-veic', 'ffre-cam', 'ffre-sit', 'ffre-mes', 'fjor-cam', 'fjor-mes', 'fcmp-forn', 'fcmp-sit', 'fcmp-mes'].includes(el.id)) { UI.confirmar = null; render(); }
     else if (el.id === 'doc-tipo' || el.id === 'doc-pag') ajustarDoc();
     else if (el.id === 'doc-arquivo') {
       const a = el.files && el.files[0];
@@ -5148,6 +5327,7 @@ function ligarEventos() {
     const el = e.target;
     if (el.dataset && el.dataset.tipo === 'int' && el.value) { const n = lerNumero(el.value, true); if (n != null && !isNaN(n)) el.value = nf0.format(n); }
     if (el.name === 'placa' && el.value) el.value = mostraPlaca(normPlaca(el.value));
+    if (el.name === 'cnpj' && normCnpj(el.value).length === 14) el.value = fmtCnpj(el.value);
   });
   document.addEventListener('submit', e => {
     e.preventDefault();
@@ -5566,7 +5746,7 @@ function montarListasFixas() {
   preencher('#mot-sit', Object.entries(SIT_MOT));
   preencher('#pn-tipo', Object.entries(PNEU_TIPOS));
   preencher('#fpn-sit', [['', 'Todas as situações'], ...Object.entries(PNEU_SIT)]);
-  ['f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-pneu', 'f-frete', 'f-jornada'].forEach(id => limparForm(document.getElementById(id)));
+  ['f-ab', 'f-man', 'f-cam', 'f-semi', 'f-mot', 'f-doc', 'f-pneu', 'f-frete', 'f-jornada', 'f-compra', 'f-fornecedor'].forEach(id => limparForm(document.getElementById(id)));
 }
 
 async function iniciar() {
