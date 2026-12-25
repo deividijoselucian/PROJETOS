@@ -195,6 +195,18 @@ function comprasFrete(est, fin, fretes) {
     .map(c => Object.assign(c, { valor: Math.round(c.valor * 100) / 100, materiais: c.materiais.sort((a, b) => a.localeCompare(b, 'pt-BR')) }))
     .sort((a, b) => a.data.localeCompare(b.data) || a.chave.localeCompare(b.chave));
 }
+/* Financeiro, aba Fretes: os fretes do DECONTO (financeiro.js dá o caminhão, o motorista e a empresa) com a compra de cada um e a
+   mesma conta da aba FRETES BERTOLINI: o valor da compra, os fretes dela que não foram cancelados e o saldo */
+function fretesComCompra(fretes) {
+  const todos = bancos.frota ? bancos.frota.lista('fretes') : [], cent = v => Math.round((Number(v) || 0) * 100);
+  const compras = new Map((bancos.estoque ? comprasFrete(bancos.estoque, bancos.financeiro, todos) : []).map(c => [c.chave, c]));
+  return fretes.map(({ compraChave, ...f }) => {
+    const c = compraChave && compras.get(compraChave);
+    if (!c) return Object.assign(f, { compra: null });
+    const soma = todos.filter(x => x.compraChave === compraChave && x.situacao !== 'cancelado').reduce((t, x) => t + cent(x.valor), 0);
+    return Object.assign(f, { compra: { nf: c.nf, fornecedor: c.fornecedor, valor: c.valor, fretes: soma / 100, saldo: (cent(c.valor) - soma) / 100 || 0 } }); // || 0: sem o -0
+  });
+}
 // Financeiro: as contas automáticas mudam quando o Controle, o DECONTO ou o Estoque gravam (financeiro.js)
 const { calcularFinanceiro, fluxoDoMes, avisoPainel, mexeNoFinanceiro, operacaoRecebida } = require('./financeiro');
 const { diaRecebido } = require('./financeiro'); // receita do DECONTO
@@ -1022,6 +1034,7 @@ async function rotear(req, res) {
   if (sis.id === 'financeiro' && resto[0] === 'contas' && resto.length === 1 && metodo === 'GET') {
     const r = contasFinanceiro(), mes = url.searchParams.get('mes') || '';
     r.fluxo = fluxoDoMes(r.contas, /^\d{4}-(0[1-9]|1[0-2])$/.test(mes) ? mes : r.hoje.slice(0, 7), url.searchParams.get('empresa') || '');
+    r.fretes = fretesComCompra(r.fretes); // a aba Fretes
     r.despesas = banco.lista('despesas'); // a aba Despesas: a lista e o acerto do mês, junto com as contas (os reembolsos)
     r.recorrentes = banco.lista('recorrentes'); // a aba Recorrentes (as contas de cada mês já estão em r.contas)
     r.contatos = banco.lista('contatos'); r.cobrancas = banco.lista('cobrancas'); // a aba Cobrança, junto com as contas vencidas

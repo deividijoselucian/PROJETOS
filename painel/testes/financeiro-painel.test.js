@@ -125,13 +125,13 @@ teste('sem endereço abre o Painel (a 1ª aba); os outros endereços abrem as su
   const ctx = await logado();
   await preparar(ctx);
   const p = await abrirPainel(ctx);
-  assert.deepStrictEqual(await p.$$eval('nav.abas a', l => l.map(a => a.dataset.aba)), ['painel', 'contas', 'compras', 'despesas', 'recorrentes', 'cobranca', 'maquinas', 'empresas']);
+  assert.deepStrictEqual(await p.$$eval('nav.abas a', l => l.map(a => a.dataset.aba)), ['painel', 'contas', 'compras', 'fretes', 'despesas', 'recorrentes', 'cobranca', 'maquinas', 'empresas']);
   assert.strictEqual(await p.getAttribute('nav.abas a[data-aba="painel"]', 'aria-current'), 'page');
   assert.ok(await p.isVisible('#aba-painel'), 'o Painel aparece');
   for (const sel of ['#t-contas', '#f-conta', '#aba-maquinas', '#aba-cobranca']) assert.ok(!(await p.isVisible(sel)), sel + ' fica escondido no Painel');
   // os gráficos ficam em cima: depois dos cartões, antes do que precisa de atenção
   assert.ok(await antes(p, '#pn-kpis', '#pn-graficos') && await antes(p, '#pn-graficos-mq', '#pn-atencao'), 'cartões, gráficos e depois a atenção');
-  for (const aba of ['contas', 'despesas', 'recorrentes', 'cobranca', 'maquinas', 'empresas']) {
+  for (const aba of ['contas', 'compras', 'fretes', 'despesas', 'recorrentes', 'cobranca', 'maquinas', 'empresas']) {
     const q = await abrirPainel(ctx, '/financeiro/#' + aba);
     assert.ok(await q.isVisible(aba === 'contas' ? '#t-contas' : '#aba-' + aba), aba + ' abre pelo endereço');
     assert.ok(!(await q.isVisible('#aba-painel')), 'o Painel some em ' + aba);

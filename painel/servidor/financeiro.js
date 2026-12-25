@@ -37,6 +37,7 @@ LINK['financeiro:despesas'] = '/financeiro/#despesas';
 LINK['frota:dias'] = '/frota/#dia'; // receita do DECONTO: o valor faturado do dia
 LINK['operacao:contratos'] = '/operacao/#contratos'; // contrato mensal de locação: o mês fechado
 LINK['frota:guinchos'] = '/frota/#guincho'; // aba Guincho do DECONTO
+LINK['frota:fretes'] = '/frota/#fretes'; // FRETES BERTOLINI do DECONTO
 // despesas de viagem mandadas pelo app do ponto (o servidor confere o tipo; o nome vai na descrição da conta)
 const TIPOS_DESPESA = { pedagio: 'Pedágio', refeicao: 'Refeição', borracharia: 'Borracharia', hospedagem: 'Hospedagem', outro: 'Outro' };
 const fimDoMes = data => { const [a, m] = data.split('-').map(Number); return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10); };
@@ -242,13 +243,28 @@ function calcularFinanceiro(dados, hoje) {
       vencimento: maisDias(g.data, PRAZO_RECEBER_DIAS), situacao: dataOk(g.reembolsoEm) ? 'paga' : 'aberta', pagoEm: g.reembolsoEm, valorPago: reembolso });
   }
 
+  // FRETES BERTOLINI do DECONTO: a Deconto paga o frete (dono). Como o abastecimento no posto: já pago na data do frete, com o
+  // pedágio junto; "A prazo" vira conta aberta. O cancelado e o sem valor não viram conta; a compra que o frete leva fica com o
+  // valor todo. Todos vão para a aba Fretes (fretes), com a empresa da conta; a compra de cada um entra no servidor.js (comprasFrete)
+  const motPorId = new Map(lista(fr.motoristas).map(m => [m.id, m])), fretes = [];
+  for (const r of lista(fr.fretes).filter(valido)) {
+    const cam = camPorId.get(r.caminhaoId), valor = positivo(r.valor), ped = positivo(r.pedagio) || 0, nf = texto(r.nf);
+    const f = { id: r.id, data: r.data, placa: placa(cam), motorista: texto((motPorId.get(r.motoristaId) || {}).nome), cidade: texto(r.cidade), nf, cte: texto(r.cte), valor: numero(r.valor),
+      pedagio: numero(r.pedagio), situacao: ['viagem', 'entregue', 'cancelado'].includes(r.situacao) ? r.situacao : 'agendado', empresa: empresaDe(cam), compraChave: texto(r.compraChave) };
+    fretes.push(f);
+    if (f.situacao === 'cancelado' || valor == null) continue;
+    auto('frota', 'fretes', r, paga(valor + ped, { descricao: ['Frete', f.cidade, nf ? 'NF ' + nf : '', ped ? 'pedágio ' + ped.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : ''].filter(Boolean).join(' · '),
+      empresa: f.empresa, categoria: 'Fretes', pessoa: 'Bertolini', pagoEm: r.data }));
+    f.empresa = contas[contas.length - 1].empresa; // a escolhida na conta (Escolher), para o caminhão sem empresa
+  }
+
   // para os filtros: as do cadastro primeiro (a desativada só enquanto tiver alguma coisa), depois os nomes de fora dele e, por fim, "Sem empresa"
   const nomes = new Set([...contas.map(c => c.empresa), ...lista(fin.maquinas).map(empresaDe), ...[...cams, ...semis].map(empresaDe).filter(n => n !== SEM_EMPRESA)]);
   const doCadastro = cad.filter(e => e.ativa !== false || nomes.has(texto(e.nome))).map(e => texto(e.nome));
   const empresas = doCadastro.concat([...nomes].filter(n => n !== SEM_EMPRESA && !cadPorChave.has(chaveEmpresa(n))).sort((a, b) => a.localeCompare(b, 'pt-BR')));
   if (nomes.has(SEM_EMPRESA)) empresas.push(SEM_EMPRESA);
   contas.sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.id.localeCompare(b.id));
-  return { hoje, contas, empresas };
+  return { hoje, contas, empresas, fretes };
 }
 
 /* ---------- Contrato mensal de locação (Controle de Operação, coleção contratos) ----------
@@ -322,6 +338,7 @@ const MEXE_NO_FINANCEIRO = { frota: ['abastecimentos', 'manutencoes', 'sinistros
 MEXE_NO_FINANCEIRO.frota.push('dias'); // receita do DECONTO
 MEXE_NO_FINANCEIRO.frota.push('guinchos', 'seguradoras', 'terceirizados'); // aba Guincho do DECONTO
 MEXE_NO_FINANCEIRO.operacao.push('contratos'); // contrato mensal de locação
+MEXE_NO_FINANCEIRO.frota.push('fretes', 'motoristas'); // FRETES BERTOLINI: as contas e a aba Fretes (o nome do motorista)
 MEXE_NO_FINANCEIRO.rh = ['multas']; // as multas foram do DECONTO para o RH
 function mexeNoFinanceiro(sisId, msg) {
   const cols = MEXE_NO_FINANCEIRO[sisId];
