@@ -160,13 +160,40 @@ const tentativas = new Map(); // no máximo 8 senhas erradas a cada 15 minutos p
 const sessaoValida = chave => { const x = sessoes[chave]; return !!x && x.ate >= Date.now(); };
 /* Estoque: o saldo muda quando o Estoque grava, quando o DECONTO grava abastecimento/manutenção/caminhão
    e quando o Controle grava manutenção. Um canal só por página: o servidor manda { tipo: 'estoque' } aos
-   ouvintes dos três e cada página busca /estoque/api/saldos de novo. */
+   ouvintes dos três e cada página busca /estoque/api/saldos de novo (o DECONTO busca também /frota/api/compras-frete). */
 const { calcularSaldos } = require('./estoque');
 const MEXE_NO_ESTOQUE = { estoque: null, frota: ['abastecimentos', 'manutencoes', 'caminhoes'], operacao: ['manutencoes'] };
 function mexeNoEstoque(sisId, msg) {
   if (!bancos.estoque || !(sisId in MEXE_NO_ESTOQUE)) return false;
   const cols = MEXE_NO_ESTOQUE[sisId];
   return !cols || (msg.tipo === 'lote' ? msg.ops : [msg]).some(op => op && cols.includes(op.col));
+}
+/* DECONTO, aba FRETES BERTOLINI: as compras do sistema Compras que o frete leva. Uma compra é uma NF: os materiais da mesma NF
+   são vários movimentos de entrada, juntados pelo fornecedor (o id do cadastro; sem ele, o nome sem maiúsculas, acentos e
+   espaços) e pelo número da NF; sem NF, o movimento é uma compra sozinho. O frete guarda a chave (compraChave). Vão só as que
+   precisam de frete ou já têm um frete, e só o que a aba mostra: nada de preço por unidade nem de saldo do estoque. */
+const semAcento = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f\s]/g, '').toLowerCase();
+function comprasFrete(est, fin, fretes) {
+  const nomes = l => new Map(l.map(x => [x.id, x.nome]));
+  const mats = nomes(est.lista('materiais')), forns = nomes(est.lista('fornecedores')), emps = nomes(fin ? fin.lista('empresas') : []);
+  const ligadas = new Set(fretes.map(r => r.compraChave)), porChave = new Map();
+  const movs = est.lista('movimentos').filter(x => x.tipo === 'entrada').sort((a, b) => String(a.criadoEm || '').localeCompare(String(b.criadoEm || '')) || String(a.id).localeCompare(String(b.id)));
+  for (const x of movs) {
+    const nf = String(x.nota || '').trim(), q = Number(x.qtd), vu = Number(x.valorUnit);
+    const chave = nf ? (x.fornecedorId ? 'f:' + x.fornecedorId : 'n:' + semAcento(x.fornecedor)) + '|' + nf.toLowerCase() : 'm:' + x.id;
+    if (!porChave.has(chave)) porChave.set(chave, { chave, data: '', nf, fornecedor: '', empresa: '', valor: 0, materiais: [], arquivo: '', precisaFrete: false });
+    const c = porChave.get(chave), mat = mats.get(x.materialId);
+    if (typeof x.data === 'string' && x.data && (!c.data || x.data < c.data)) c.data = x.data;
+    c.fornecedor = c.fornecedor || forns.get(x.fornecedorId) || String(x.fornecedor || '');
+    c.empresa = c.empresa || emps.get(x.empresaId) || String(x.empresa || '');
+    if (q > 0 && vu > 0) c.valor += q * vu;
+    if (mat && !c.materiais.includes(mat)) c.materiais.push(mat);
+    if (!c.arquivo && x.arquivo && typeof x.arquivo.id === 'string') c.arquivo = x.arquivo.id;
+    if (x.precisaFrete === true) c.precisaFrete = true;
+  }
+  return [...porChave.values()].filter(c => c.precisaFrete || ligadas.has(c.chave))
+    .map(c => Object.assign(c, { valor: Math.round(c.valor * 100) / 100, materiais: c.materiais.sort((a, b) => a.localeCompare(b, 'pt-BR')) }))
+    .sort((a, b) => a.data.localeCompare(b.data) || a.chave.localeCompare(b.chave));
 }
 // Financeiro: as contas automáticas mudam quando o Controle, o DECONTO ou o Estoque gravam (financeiro.js)
 const { calcularFinanceiro, fluxoDoMes, avisoPainel, mexeNoFinanceiro, operacaoRecebida } = require('./financeiro');
@@ -980,6 +1007,10 @@ async function rotear(req, res) {
   if (sis.id === 'estoque' && resto[0] === 'saldos' && resto.length === 1 && metodo === 'GET') {
     const de = id => (bancos[id] ? bancos[id].todos() : undefined);
     return json(res, 200, calcularSaldos({ estoque: banco.todos(), frota: de('frota'), operacao: de('operacao') }, new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })));
+  }
+  // FRETES BERTOLINI: as compras que precisam de frete ou já têm um (comprasFrete); quem abre o DECONTO lê, mesmo sem o sistema Compras
+  if (sis.id === 'frota' && resto[0] === 'compras-frete' && resto.length === 1 && metodo === 'GET') {
+    return json(res, 200, bancos.estoque ? comprasFrete(bancos.estoque, bancos.financeiro, banco.lista('fretes')) : []);
   }
   // Financeiro: contas lançadas + automáticas, calculadas na hora, e o fluxo do mês (?mes=AAAA-MM&empresa=)
   if (sis.id === 'financeiro' && resto[0] === 'contas' && resto.length === 1 && metodo === 'GET') {
