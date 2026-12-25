@@ -194,6 +194,8 @@ a.kpi small .nao-imprime { color: var(--accent); text-decoration: underline; tex
   #aba-painel .lnk { color: inherit; text-decoration: none; padding: 0; min-height: 0; }
 }
 .dica-graf { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 0.84rem; line-height: 1.4; padding: 6px 10px; border-radius: 7px; white-space: nowrap; transform: translate(-50%, calc(-100% - 10px)); font-variant-numeric: tabular-nums; z-index: 3; }
+/* aba Compras: como as outras, mostra só a sua seção (as compras do sistema Compras, só para ver) */
+#tudo[data-aba="compras"] > :not(:first-child):not(.abas):not(#aba-compras), #tudo:not([data-aba="compras"]) > #aba-compras { display: none !important; }
 </style>
 
 <header class="barra">
@@ -220,7 +222,7 @@ a.kpi small .nao-imprime { color: var(--accent); text-decoration: underline; tex
 
   <div id="tudo" class="bloco" style="gap:20px" hidden>
   <div class="bloco" style="gap:4px"><h1 class="h1">Financeiro</h1><p class="hint">Contas, entradas e saídas lançadas aqui e as que entram sozinhas: dias do DECONTO a receber, manutenções, abastecimentos no posto e compras de material, do sistema Compras (já pagas na data).</p></div>
-  <nav class="abas" aria-label="Seções"><a href="#painel" data-aba="painel">Painel</a><a href="#contas" data-aba="contas">Contas</a><a href="#despesas" data-aba="despesas">Despesas <span class="cont" id="cont-despesas" hidden></span></a><a href="#recorrentes" data-aba="recorrentes">Recorrentes</a><a href="#cobranca" data-aba="cobranca">Cobrança <span class="cont" id="cob-cont" title="Promessas de pagamento vencidas" hidden></span></a><a href="#maquinas" data-aba="maquinas">Máquinas</a><a href="#empresas" data-aba="empresas">Empresas</a></nav>
+  <nav class="abas" aria-label="Seções"><a href="#painel" data-aba="painel">Painel</a><a href="#contas" data-aba="contas">Contas</a><a href="#compras" data-aba="compras">Compras</a><a href="#despesas" data-aba="despesas">Despesas <span class="cont" id="cont-despesas" hidden></span></a><a href="#recorrentes" data-aba="recorrentes">Recorrentes</a><a href="#cobranca" data-aba="cobranca">Cobrança <span class="cont" id="cob-cont" title="Promessas de pagamento vencidas" hidden></span></a><a href="#maquinas" data-aba="maquinas">Máquinas</a><a href="#empresas" data-aba="empresas">Empresas</a></nav>
 
   <section class="bloco" id="aba-painel" style="gap:20px">
     <div class="so-impressao"><h1 class="h1" id="pn-imp-titulo"></h1><p class="hint" id="pn-imp-ref"></p></div>
@@ -302,6 +304,19 @@ a.kpi small .nao-imprime { color: var(--accent); text-decoration: underline; tex
   <section class="bloco">
     <div class="bloco-cab"><div><h2 class="h2">Contas do mês</h2><p class="hint" id="contas-resumo"></p></div></div>
     <div class="tabela-box"><table class="tabela" id="t-contas"></table></div>
+  </section>
+
+  <section class="bloco" id="aba-compras" style="gap:20px">
+    <div class="bloco-cab">
+      <div><h2 class="h2" id="cmp-titulo">Compras do mês</h2><p class="hint">Cada compra lançada no sistema Compras entra aqui sozinha, já paga na data. Os materiais da mesma nota fiscal ficam numa linha só. São as mesmas contas que estão em Contas: aqui é só para achar mais fácil.</p></div>
+      <div class="filtros">
+        <input type="month" id="cmp-mes" aria-label="Mês">
+        <select id="cmp-empresa" aria-label="Empresa"></select>
+        <button class="btn ghost small" type="button" data-acao="cmp-excel">Baixar planilha (Excel)</button>
+      </div>
+    </div>
+    <div class="kpis" id="cmp-kpis"></div>
+    <div class="tabela-box"><table class="tabela" id="cmp-t"></table></div>
   </section>
 
   <section class="bloco" id="aba-despesas" style="gap:20px">
@@ -750,6 +765,7 @@ function render() {
   renderAvisos();
   renderFluxo();
   renderContas();
+  renderCompras();
   renderRecor();
   renderDespesas();
   renderCobranca();
@@ -2367,6 +2383,68 @@ document.addEventListener('click', e => {
 });
 $('#emp-f').addEventListener('submit', e => { e.preventDefault(); empSalvar(e.target); });
 empLimpar();
+
+/* ---------- compras (aba Compras) ----------
+   Só lê: as contas que as compras do sistema Compras viram sozinhas (origem estoque/movimentos, as mesmas das Contas),
+   uma linha por fornecedor e NF; a compra sem NF fica na sua linha. Nada é gravado nem somado de novo aqui. */
+UI.mesCmp = null; // null: ainda não veio o "hoje" do servidor
+// o material sai da descrição que o servidor monta: "Compra · <material> · NF <nº>" (financeiro.js)
+function cmpMaterial(c) {
+  const d = c.descricao.replace(/^Compra · /, ''), fim = ' · NF ' + c.nf, m = c.nf && d.endsWith(fim) ? d.slice(0, -fim.length) : d;
+  return m === 'no sistema Compras' ? '' : m;
+}
+function comprasDaTela() {
+  const e = $('#cmp-empresa').value, grupos = new Map();
+  const l = S.contas.filter(c => c.origem && c.origem.sistema === 'estoque' && c.origem.col === 'movimentos' && dataDa(c).slice(0, 7) === UI.mesCmp && (!e || c.empresa === e))
+    .sort((a, b) => dataDa(a).localeCompare(dataDa(b)) || a.id.localeCompare(b.id));
+  for (const c of l) {
+    const k = c.nf ? empChave(c.pessoa) + '\n' + empChave(c.nf) : c.id;
+    if (!grupos.has(k)) grupos.set(k, { data: dataDa(c), pessoa: c.pessoa, nf: c.nf, link: c.origem.link, contas: [] });
+    grupos.get(k).contas.push(c);
+  }
+  return [...grupos.values()].map(g => Object.assign(g, {
+    empresas: [...new Set(g.contas.map(c => c.empresa))].join(', '), materiais: [...new Set(g.contas.map(cmpMaterial).filter(Boolean))].join(', '),
+    valor: r2(g.contas.reduce((t, c) => t + c.valor, 0)), arquivo: (g.contas.find(c => c.arquivo && c.arquivo.id) || {}).arquivo,
+  }));
+}
+function renderCompras() {
+  if (UI.mesCmp == null && S.hoje) { UI.mesCmp = S.hoje.slice(0, 7); $('#cmp-mes').value = UI.mesCmp; }
+  trocarOpcoes($('#cmp-empresa'), '<option value="">Todas as empresas</option>' + S.empresas.map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join(''));
+  const l = comprasDaTela(), total = r2(l.reduce((t, g) => t + g.valor, 0));
+  $('#cmp-titulo').textContent = UI.mesCmp ? 'Compras de ' + nomeMes(UI.mesCmp) : 'Compras do mês';
+  $('#cmp-kpis').innerHTML = [['Compras', nf.format(l.length)], ['Total gasto', fR(total)], ['Com o arquivo da NF', `${l.filter(g => g.arquivo).length} de ${l.length}`]]
+    .map(([rot, v]) => `<div class="kpi"><span>${esc(rot)}</span><strong>${esc(v)}</strong></div>`).join('');
+  const cab = '<thead><tr><th>Data</th><th>Fornecedor</th><th>NF</th><th>Empresa</th><th>Materiais</th><th class="n">Valor</th><th class="n"></th></tr></thead>';
+  $('#cmp-t').innerHTML = cab + '<tbody>' + (l.length ? l.map(g => `<tr data-contas="${esc(g.contas.map(c => c.id).join(' '))}"><td class="d">${esc(fmtData(g.data))}</td><td class="forte">${esc(g.pessoa || '—')}</td>
+    <td>${g.nf ? `<span style="white-space:nowrap">${esc(g.nf)}</span>` : '<span class="fraco">sem NF</span>'}${g.arquivo ? ` <a class="lnk anexo" href="api/arquivos/${esc(g.arquivo.id)}" target="_blank" rel="noopener">Ver a NF</a>` : ''}</td>
+    <td>${esc(g.empresas)}</td><td>${esc(g.materiais)}</td><td class="n forte">${esc(fR(g.valor))}</td><td class="acoes"><a class="lnk origem" href="${esc(g.link)}">${esc(ORIGEM.estoque[1])}</a></td></tr>`).join('')
+    : '<tr><td colspan="7" class="vazio-txt">Nenhuma compra neste mês. As compras lançadas no sistema Compras aparecem aqui sozinhas.</td></tr>') + '</tbody>'
+    + (l.length > 1 ? `<tfoot><tr><td colspan="5">Total</td><td class="n">${esc(fR(total))}</td><td></td></tr></tfoot>` : '');
+}
+function cmpBaixarExcel() {
+  let arq;
+  try {
+    const sub = ['Financeiro Deconto', nomeMes(UI.mesCmp), $('#cmp-empresa').value, 'emitido em ' + fmtData(iso(new Date())) + ' às ' + agoraHM()].filter(Boolean).join(' · ');
+    const l = comprasDaTela(), total = r2(l.reduce((t, g) => t + g.valor, 0));
+    const aba = abaSimples('Compras', 'Compras de ' + nomeMes(UI.mesCmp), sub, ['Data', 'Fornecedor', 'NF', 'Empresa', 'Materiais', 'Valor', 'Arquivo da NF'], [12, 30, 14, 26, 40, 14, 14],
+      l.map(g => [{ d: g.data, s: XS.data }, xF(g.pessoa), xT(g.nf), xT(g.empresas), xT(g.materiais), xR(g.valor), xT(g.arquivo ? 'Sim' : 'Não')]));
+    if (l.length) aba.linhas.push([{ v: 'Total', s: XS.grupo }, '', '', '', '', { v: total, s: XS.moedaForte }]);
+    arq = montarXlsx([aba]);
+  } catch (e) { toast('Não consegui montar a planilha.', true); return; }
+  const url = URL.createObjectURL(arq), a = document.createElement('a');
+  a.href = url; a.download = 'compras-' + UI.mesCmp + '.xlsx'; a.rel = 'noopener';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2000);
+  toast('Planilha salva.');
+}
+const cmpMudou = e => {
+  const v = e.target.value;
+  if (e.target.id === 'cmp-mes' && /^\d{4}-\d{2}$/.test(v) && v !== UI.mesCmp) { UI.mesCmp = v; renderCompras(); }
+  else if (e.target.id === 'cmp-empresa') renderCompras();
+};
+document.addEventListener('change', cmpMudou);
+document.addEventListener('input', cmpMudou);
+document.addEventListener('click', e => { if (e.target.closest('[data-acao="cmp-excel"]')) cmpBaixarExcel(); });
 
 function iniciar() {
   const formas ='<option value="">—</option>' + FORMAS.map(x => `<option>${esc(x)}</option>`).join('');

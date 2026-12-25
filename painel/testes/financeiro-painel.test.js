@@ -125,7 +125,7 @@ teste('sem endereço abre o Painel (a 1ª aba); os outros endereços abrem as su
   const ctx = await logado();
   await preparar(ctx);
   const p = await abrirPainel(ctx);
-  assert.deepStrictEqual(await p.$$eval('nav.abas a', l => l.map(a => a.dataset.aba)), ['painel', 'contas', 'despesas', 'recorrentes', 'cobranca', 'maquinas', 'empresas']);
+  assert.deepStrictEqual(await p.$$eval('nav.abas a', l => l.map(a => a.dataset.aba)), ['painel', 'contas', 'compras', 'despesas', 'recorrentes', 'cobranca', 'maquinas', 'empresas']);
   assert.strictEqual(await p.getAttribute('nav.abas a[data-aba="painel"]', 'aria-current'), 'page');
   assert.ok(await p.isVisible('#aba-painel'), 'o Painel aparece');
   for (const sel of ['#t-contas', '#f-conta', '#aba-maquinas', '#aba-cobranca']) assert.ok(!(await p.isVisible(sel)), sel + ' fica escondido no Painel');
