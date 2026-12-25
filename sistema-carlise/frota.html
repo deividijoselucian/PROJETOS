@@ -698,6 +698,12 @@ body.impresso .relatorio { max-width: 1040px; margin: 0 auto; padding: 24px 16px
         <div class="campo"><label for="cmp-valor">Valor da compra (R$)</label><input type="text" id="cmp-valor" name="valor" data-tipo="dec" inputmode="decimal" autocomplete="off"></div>
         <div class="campo largo"><label for="cmp-desc">Descrição</label><input type="text" id="cmp-desc" name="descricao" autocomplete="off" placeholder="O que foi comprado"></div>
         <div class="campo largo"><label for="cmp-obs">Observação</label><input type="text" id="cmp-obs" name="obs" autocomplete="off"></div>
+        <div class="campo largo">
+          <label for="cmp-arquivo">Arquivo da NF (PDF ou foto)</label>
+          <input type="file" id="cmp-arquivo" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.jpg,.jpeg,.png,.webp,.gif,.pdf">
+          <span class="dica">No celular dá para tirar a foto na hora. Até 15 MB. Pode ficar em branco.</span>
+          <div class="arq-atual" hidden></div>
+        </div>
       </div>
       <div class="acoes-linha"><button class="btn" type="submit" data-novo="Salvar compra" data-editar="Salvar a correção">Salvar compra</button><p class="f-msg" role="status"></p></div>
     </form>
@@ -2642,6 +2648,7 @@ function renderManut() {
    COMPRAS
    A compra tem empresa (fornecedores), NF e valor. O frete da Bertolini aponta para a compra dele
    (compraId) e o valor do frete é descontado dela. O saldo não é guardado: sai dos fretes a cada vez.
+   O PDF ou a foto da NF fica na compra (arquivo), guardado como o do documento e o comprovante do frete.
    ==================================================================== */
 const SIT_COMPRA = { aberto: ['Em aberto', 'info'], quitada: ['Quitada', 'ok'], passou: ['Passou do valor', 'bad'] };
 const normCnpj = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -2660,7 +2667,7 @@ const rotuloCompra = (c, conta) => (c ? `NF ${c.nf} · ${nomeForn(c.fornecedorId
 /* a compra do frete, onde aparece a NF dele: "Compra NF 1234" fica inteiro numa linha, o nome da empresa pode quebrar */
 function compraDoFreteHTML(r) {
   const c = D.compras.get(r.compraId);
-  return r.compraId ? `<div class="fraco"><span style="white-space:nowrap">Compra ${c ? 'NF ' + esc(c.nf) : '(apagada)'}</span>${c ? ' · ' + esc(nomeForn(c.fornecedorId)) : ''}</div>` : '';
+  return r.compraId ? `<div class="fraco"><span style="white-space:nowrap">Compra ${c ? 'NF ' + esc(c.nf) : '(apagada)'}</span>${c ? ' · ' + esc(nomeForn(c.fornecedorId)) : ''}</div>${c && c.arquivo ? celArquivo(c, 'compras') : ''}` : '';
 }
 /* a conta de cada compra, numa passada só pelos fretes: os ligados nela, o descontado (o cancelado não conta) e o saldo */
 function contasCompras() {
@@ -2694,9 +2701,10 @@ function renderCompras() {
   const lista = todas.filter(([c, k]) => (!fe || c.fornecedorId === fe) && (!fs || (fs === 'sem' ? k.sem : k.sit === fs)) && filtroMes('#fcmp-mes', c.data)).sort(([a], [b]) => porDataDesc(a, b));
   UI.listaCompras = lista;
   const pill = ([nome, cls]) => `<span class="pill ${cls}">${nome}</span>`;
+  // o link da NF vai sem o tamanho do arquivo: a coluna fica estreita e o "Apagar? Sim, apagar" cabe no computador
   tabela('#t-compras', [['Data'], ['Empresa'], ['NF'], ['Descrição'], ['Valor', 'n'], ['Descontado', 'n'], ['Saldo', 'n'], ['Transporte'], ['', 'n']],
     lista.map(([c, k]) => `<tr>
-      <td class="d">${esc(fmtData(c.data))}</td><td>${esc(nomeForn(c.fornecedorId))}</td><td class="forte">${esc(c.nf)}</td>
+      <td class="d">${esc(fmtData(c.data))}</td><td>${esc(nomeForn(c.fornecedorId))}</td><td class="d"><div class="forte">${esc(c.nf)}</div>${c.arquivo ? celArquivo(c, 'compras', false) : '<span class="fraco">sem arquivo</span>'}</td>
       <td>${esc(c.descricao) || (c.obs ? '' : sem)}${c.obs ? `<div class="fraco">${esc(c.obs)}</div>` : ''}</td>
       <td class="n">${fR(c.valor)}</td><td class="n">${fR(k.descontado)}</td><td class="n forte">${fR(k.saldo)}<br>${pill(SIT_COMPRA[k.sit])}</td>
       <td>${k.sem ? pill(['Sem transporte', 'warn']) : ''}${k.ligados.map(r => `<div style="white-space:nowrap">${esc(fmtData(r.data))} ${pill(SIT_FRETE[r.situacao] || SIT_FRETE.agendado)}</div>`).join('')}${k.saldo > 0 ? `<button class="lnk" type="button" data-acao="compra-frete" data-alvo="compras:${esc(c.id)}">Lançar frete</button>` : ''}</td>
@@ -2951,10 +2959,10 @@ function botaoSeguro(tipo, v, atuais) {
   return PRECISA_SEGURO(tipo, v) ? `<button class="btn small" type="button" data-acao="novo-seguro" data-veic="${tipo}:${esc(v.id)}">Cadastrar seguro</button>` : '';
 }
 function rotuloArquivo(a) { return a ? (a.tipo === 'application/pdf' ? 'PDF' : 'foto') : ''; }
-function celArquivo(d, col = 'documentos') {
+function celArquivo(d, col = 'documentos', comTamanho = true) {
   const a = d.arquivo;
   if (!a || !a.id) return '<span class="sem">—</span>';
-  const tam = a.tamanho ? ` <span class="fraco">${a.tamanho > 1048576 ? nf1.format(a.tamanho / 1048576) + ' MB' : nf0.format(Math.max(1, a.tamanho / 1024)) + ' KB'}</span>` : '';
+  const tam = comTamanho && a.tamanho ? ` <span class="fraco">${a.tamanho > 1048576 ? nf1.format(a.tamanho / 1048576) + ' MB' : nf0.format(Math.max(1, a.tamanho / 1024)) + ' KB'}</span>` : '';
   if (a.onde === 'nuvem' && Armazem.modo !== 'nuvem') return `<span class="fraco">${rotuloArquivo(a)} guardado no claude.ai</span>`;
   if (a.onde === 'nuvem') return `<a class="lnk" href="/_blob/${esc(a.id)}" target="_blank" rel="noopener">Ver ${rotuloArquivo(a)}</a>${tam}`;
   return `<button class="lnk" type="button" data-acao="abrir-arquivo" data-alvo="${col}:${esc(d.id)}">Ver ${rotuloArquivo(a)}</button>${tam}`;
@@ -3214,7 +3222,7 @@ function base64ParaBlob(s, tipo) {
 }
 async function arquivosDaCopia() {
   const saida = {};
-  for (const d of [...D.documentos.values(), ...D.fretes.values()]) {
+  for (const d of [...D.documentos.values(), ...D.fretes.values(), ...D.compras.values()]) {
     const a = d.arquivo;
     if (!a || (a.onde !== 'local' && a.onde !== 'servidor') || saida[a.id]) continue;
     try { saida[a.id] = { tipo: a.tipo, nome: a.nome, dados: await blobParaBase64(await Arquivos.ler(a)) }; } catch (e) { /* arquivo sumiu: segue sem ele */ }
@@ -3242,7 +3250,7 @@ async function restaurarArquivo(doc, arquivos, novos) {
       return { doc, ok: false };
     }
     // na conta: se este documento já tem o mesmo arquivo de uma restauração anterior, aproveita
-    const atual = D.documentos.get(doc.id) || D.fretes.get(doc.id);
+    const atual = D.documentos.get(doc.id) || D.fretes.get(doc.id) || D.compras.get(doc.id);
     const ja = atual && atual.arquivo;
     if (ja && ja.onde === Armazem.modo && ja.nome === a.nome && ja.tamanho === a.tamanho) return { doc: Object.assign({}, doc, { arquivo: ja }), ok: true };
     if (!emb) return { doc: Object.assign({}, doc, { arquivo: null }), ok: false };
@@ -3564,7 +3572,7 @@ function planilhaTudo() {
     n(m.km), r(m.valor), n(m.proximaKm), dt(m.proximaData)]);
   const trocas = todos('trocas').sort(porData).map(x => [dt(x.data), f(placaC(x.caminhaoId)), t(apelidoC(x.caminhaoId)), t(partesTroca(x).join(' · '))]);
   const contaCompra = contasCompras();
-  const compras = todos('compras').sort(porData).map(c => { const k = contaCompra(c); return [dt(c.data), f(nomeForn(c.fornecedorId)), t(cnpjForn(c.fornecedorId)), t(c.nf), t(c.descricao), r(c.valor), r(k.descontado), r(k.saldo), t(sitCompra(k)), t(transporteCompra(k)), t(c.obs)]; });
+  const compras = todos('compras').sort(porData).map(c => { const k = contaCompra(c); return [dt(c.data), f(nomeForn(c.fornecedorId)), t(cnpjForn(c.fornecedorId)), t(c.nf), t(c.descricao), r(c.valor), r(k.descontado), r(k.saldo), t(sitCompra(k)), t(transporteCompra(k)), t(c.arquivo ? 'Sim' : 'Não'), t(c.obs)]; });
   const fretes = todos('fretes').sort(porData).map(x => [dt(x.data), f(placaC(x.caminhaoId)), t(nomeMot(x.motoristaId)), t(x.cidade), t(x.nf), t(x.cte), t(compraDe(x).nf), t(nomeForn(compraDe(x).fornecedorId)), t(x.horimetroInicial), t(x.horimetroFinal), t(freteHoras(x)),
     r(x.pedagio), r(x.valor), dt(x.prazo), t((SIT_FRETE[x.situacao] || SIT_FRETE.agendado)[0]), dt(x.saiuEm), dt(x.entregueEm), t(x.recebedor), t(x.arquivo ? 'Sim' : 'Não'), t(x.obs)]);
   const jornadas = todos('jornadas').sort(porData).map(j => [dt(j.data), f(placaC(j.caminhaoId)), t(nomeMot(j.motoristaId)), t(j.origem), t(j.destino), t(j.tipo), t(j.descricao), t(j.horimetroInicial), t(j.horimetroFinal), t(j.horas),
@@ -3586,8 +3594,8 @@ function planilhaTudo() {
       [12, 11, 13, 22, 40, 22, 11, 13, 12, 13], mans),
     aba('Trocas', 'Trocas de motorista e de semirreboque', ['Data', 'Placa', 'Apelido', 'O que mudou'], [12, 11, 16, 70], trocas),
     pneuAbaExcel(todos('pneus')),
-    aba('Compras', 'Compras', ['Data', 'Empresa', 'CNPJ', 'NF', 'Descrição', 'Valor da compra', 'Descontado em fretes', 'Saldo', 'Situação', 'Transporte', 'Observação'],
-      [12, 26, 20, 12, 40, 14, 14, 14, 16, 30, 40], compras),
+    aba('Compras', 'Compras', ['Data', 'Empresa', 'CNPJ', 'NF', 'Descrição', 'Valor da compra', 'Descontado em fretes', 'Saldo', 'Situação', 'Transporte', 'Arquivo da NF', 'Observação'],
+      [12, 26, 20, 12, 40, 14, 14, 14, 16, 30, 14, 40], compras),
     aba('Fretes Bertolini', 'Fretes Bertolini', ['Data do atendimento', 'Placa', 'Motorista', 'Cidade', 'NF', 'CT-e ou manifesto', 'NF da compra', 'Empresa da compra', 'Horímetro inicial', 'Horímetro final', 'Horas', 'Pedágio', 'Valor do frete', 'Entregar até', 'Situação', 'Saiu em', 'Entregue em', 'Quem recebeu', 'Comprovante', 'Observação'],
       [12, 11, 22, 20, 12, 18, 12, 26, 11, 11, 8, 12, 14, 12, 12, 12, 12, 20, 12, 40], fretes),
     aba('Controle Jornada Munck', 'Controle Jornada Munck', ['Data', 'Placa', 'Motorista', 'Origem', 'Destino', 'Tipo', 'Descrição', 'Horímetro inicial', 'Horímetro final', 'Horas trabalhadas', 'Valor por hora', 'Valor final'],
@@ -4381,6 +4389,7 @@ function limparForm(f, manter) {
   if (f.id === 'f-man') { $('#man-km').placeholder = ''; ajustarCamposManut(); mostrarPecas([]); }
   if (f.id === 'f-doc') { delete f.dataset.substitui; $('#doc-arquivo').value = ''; $('#doc-arquivo-limpar').hidden = true; mostrarArquivoAtual(null); ajustarDoc(); }
   if (f.id === 'f-frete') { $('#fre-arquivo').value = ''; mostrarArquivoAtual(null, f); ajustarFrete(); calcFrete(); }
+  if (f.id === 'f-compra') { $('#cmp-arquivo').value = ''; mostrarArquivoAtual(null, f); }
   if (f.id === 'f-jornada') calcJornada();
 }
 function msgForm(f, txt, tipo) { const m = $('.f-msg', f); m.textContent = txt; m.className = 'f-msg ' + (tipo || ''); }
@@ -4625,6 +4634,7 @@ function editar(col, id) {
   if (col === 'manutencoes') { ajustarCamposManut(); mostrarPecas(Array.isArray(reg.pecas) ? reg.pecas : []); }
   if (col === 'documentos') { ajustarDoc(); mostrarArquivoAtual(reg); }
   if (col === 'fretes') { mostrarArquivoAtual(reg, f); ajustarFrete(); calcFrete(); $('#fre-nf').dataset.auto = compraDe(reg).nf || ''; }
+  if (col === 'compras') mostrarArquivoAtual(reg, f);
   if (col === 'jornadas') calcJornada();
   f.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const primeiro = $('input, select', f);
@@ -4919,8 +4929,8 @@ function planilha(tipo) {
     return ['fretes-bertolini-' + h + '.csv', csv(linhas)];
   }
   if (tipo === 'compras') {
-    const linhas = [['Data', 'Empresa', 'CNPJ', 'NF', 'Descrição', 'Valor da compra (R$)', 'Descontado em fretes (R$)', 'Saldo (R$)', 'Situação', 'Transporte', 'Observação']];
-    (UI.listaCompras || []).slice().reverse().forEach(([c, k]) => linhas.push([fmtData(c.data), nomeForn(c.fornecedorId), cnpjForn(c.fornecedorId), c.nf, c.descricao, dec(c.valor, 2), dec(k.descontado, 2), dec(k.saldo, 2), sitCompra(k), transporteCompra(k), c.obs]));
+    const linhas = [['Data', 'Empresa', 'CNPJ', 'NF', 'Descrição', 'Valor da compra (R$)', 'Descontado em fretes (R$)', 'Saldo (R$)', 'Situação', 'Transporte', 'Arquivo da NF', 'Observação']];
+    (UI.listaCompras || []).slice().reverse().forEach(([c, k]) => linhas.push([fmtData(c.data), nomeForn(c.fornecedorId), cnpjForn(c.fornecedorId), c.nf, c.descricao, dec(c.valor, 2), dec(k.descontado, 2), dec(k.saldo, 2), sitCompra(k), transporteCompra(k), c.arquivo ? 'Sim' : 'Não', c.obs]));
     return ['compras-' + h + '.csv', csv(linhas)];
   }
   if (tipo === 'jornadas') {
@@ -4979,7 +4989,7 @@ async function aplicarCopia(obj, titulo) {
   const arquivos = obj.arquivos && typeof obj.arquivos === 'object' ? obj.arquivos : {};
   for (let i = 0; i < ops.length; i++) {
     const col = ops[i][1];
-    if (col !== 'documentos' && col !== 'fretes') continue;
+    if (col !== 'documentos' && col !== 'fretes' && col !== 'compras') continue;
     const atual = D[col].get(ops[i][2].id);
     let doc = ops[i][2];
     if (doc.arquivo) {

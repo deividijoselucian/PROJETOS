@@ -1,7 +1,7 @@
 'use strict';
 /* Testes de tela da aba Compras do DECONTO (Playwright): o cadastro das empresas, a compra com NF, o frete da
-   Bertolini ligado à compra com o valor dele descontado, o que está sem transporte, filtros, planilhas e o que
-   não pode ser apagado.
+   Bertolini ligado à compra com o valor dele descontado, o que está sem transporte, filtros, planilhas, o que
+   não pode ser apagado e o arquivo da NF (PDF ou foto) guardado na compra.
    Rodar: node --test painel/testes/compras-telas.test.js */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
@@ -21,6 +21,12 @@ const SENHA = 'senhaTeste1';
 fs.mkdirSync(PUBLICO, { recursive: true });
 fs.mkdirSync(DADOS, { recursive: true });
 fs.copyFileSync(path.join(RAIZ, 'sistema-carlise', 'frota.html'), path.join(PUBLICO, 'frota.html'));
+// a NF em arquivo: um PDF e uma foto (PNG de 1×1) bem pequenos, inventados
+const PDF_NF = Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [] /Count 0 >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n');
+const FOTO_NF = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+const ARQ_PDF = path.join(tmp, 'nf-5001.pdf'), ARQ_FOTO = path.join(tmp, 'nf-5001-foto.png');
+fs.writeFileSync(ARQ_PDF, PDF_NF);
+fs.writeFileSync(ARQ_FOTO, FOTO_NF);
 
 /* data de hoje + n dias, no fuso do computador (o mesmo da página) */
 function dia(n) { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -108,6 +114,17 @@ function abaDoXlsx(xlsx, nome) {
   return rows.slice(4).map(r => Object.fromEntries(Object.entries(rows[3]).map(([col, titulo]) => [titulo, r[col] === undefined ? '' : r[col]])));
 }
 const serial = d => Math.round((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 86400000); // a data como o Excel guarda
+const contar = pasta => { const d = path.join(DADOS, pasta, 'frota'); return fs.existsSync(d) ? fs.readdirSync(d).filter(n => !n.endsWith('.json')).length : 0; };
+const arquivosNoDisco = () => contar('arquivos'), naLixeira = () => contar('lixeira');
+/* espera o disco ficar com n arquivos: a página tira o arquivo velho depois de gravar a compra, sem esperar por ele */
+async function noDisco(n, msg) { for (let i = 0; i < 50 && arquivosNoDisco() !== n; i++) await new Promise(ok => setTimeout(ok, 100)); assert.strictEqual(arquivosNoDisco(), n, msg); }
+/* clica no link do arquivo e devolve os bytes que a página abre (o Chrome do teste não mostra PDF: guarda o endereço que ela abriria) */
+async function abrirPeloLink(p, seletor) {
+  await p.evaluate(() => { window.__aberto = null; window.open = u => { window.__aberto = String(u); return {}; }; });
+  await p.click(seletor);
+  await p.waitForFunction(() => !!window.__aberto, null, { timeout: 10000 });
+  return Buffer.from(await p.evaluate(async () => Array.from(new Uint8Array(await (await fetch(window.__aberto)).arrayBuffer()))));
+}
 const opcoesDe = (p, sel) => p.$$eval(sel + ' option', os => os.map(o => o.textContent.replace(/\s+/g, ' ').trim()));
 
 teste('a aba fica antes dos FRETES BERTOLINI; a empresa tem nome, CNPJ conferido e não repete; a compra pede empresa, NF e valor, e a NF não repete na mesma empresa', async () => {
@@ -118,6 +135,7 @@ teste('a aba fica antes dos FRETES BERTOLINI; a empresa tem nome, CNPJ conferido
   assert.ok(await p.$eval('.abas', n => n.scrollWidth <= n.clientWidth), 'as abas cabem na tela do computador');
   await p.click('.aba[data-aba="compras"]');
   assert.strictEqual(new URL(p.url()).hash, '#compras');
+  await p.waitForSelector('#t-compras tbody tr'); // a aba é desenhada logo depois do clique, não nele
   assert.match((await linhas(p, '#t-compras'))[0], /Nenhuma compra/);
   assert.deepStrictEqual([await kpi(p, 'compras'), await kpi(p, 'sem')], ['0', '0']);
   const erro = async (form, trecho) => { await p.click(`${form} button[type="submit"]`); assert.match(await p.textContent(`${form} .f-msg`), trecho); };
@@ -299,7 +317,7 @@ teste('filtros por empresa, situação e mês, linha de total, planilha .csv e E
   await limpar(ctx);
   await gravar(ctx, 'fornecedores', empresa('emp-1', 'Madeireira Exemplo', '12345678000195'));
   await gravar(ctx, 'fornecedores', empresa('emp-2', 'Aços Fictícios'));
-  await gravar(ctx, 'compras', compra('c-aberta', { nf: '3001', valor: 5000, obs: 'Retirar no pátio' }));
+  await gravar(ctx, 'compras', compra('c-aberta', { nf: '3001', valor: 5000, obs: 'Retirar no pátio', arquivo: { id: 'arq-' + '0'.repeat(32), nome: 'nf-3001.pdf', tipo: 'application/pdf', tamanho: 345678, onde: 'servidor' } }));
   await gravar(ctx, 'compras', compra('c-sem', { nf: '3002', valor: 1000, fornecedorId: 'emp-2' }));
   await gravar(ctx, 'compras', compra('c-quitada', { nf: '3003', valor: 2000 }));
   await gravar(ctx, 'compras', compra('c-passou', { nf: '3004', valor: 300, descricao: 'Parafusos e arruelas para a montagem da estrutura do galpão novo' }));
@@ -315,9 +333,15 @@ teste('filtros por empresa, situação e mês, linha de total, planilha .csv e E
   assert.deepStrictEqual(await nfs(), ['3001', '3002', '3003', '3004', '3005']);
   assert.match((await linhas(p, '#t-compras', 'tfoot'))[0], /Total ?R\$ 9\.000,00 ?R\$ 3\.900,00 ?R\$ 5\.100,00/);
   assert.deepStrictEqual([await kpi(p, 'compras'), await kpi(p, 'valor'), await kpi(p, 'descontado'), await kpi(p, 'saldo'), await kpi(p, 'sem')], ['4', 'R$ 9.000,00', 'R$ 3.900,00', 'R$ 5.100,00', '2']);
+  assert.match(await linha(p, '#t-compras', '3001'), /3001 ?Ver PDF/, 'o link da NF na linha');
+  assert.match(await linha(p, '#t-compras', '3002'), /3002 ?sem arquivo/);
   assert.ok(await p.$eval('#t-compras', t => t.scrollWidth <= t.parentElement.clientWidth), 'no computador a lista cabe sem cortar o Apagar');
   const apagarBtn = await p.locator('#t-compras [data-acao="apagar"]').first().boundingBox();
   assert.ok(apagarBtn.x + apagarBtn.width <= 1280, 'o Apagar aparece sem rolar de lado');
+  await p.click('#t-compras [data-acao="apagar"][data-alvo="compras:c-aberta"]');
+  await p.waitForSelector('#t-compras [data-acao="apagar-nao"]');
+  assert.ok(await p.$eval('#t-compras', t => t.scrollWidth <= t.parentElement.clientWidth), 'com o "Apagar? Sim, apagar" aberto a lista continua cabendo');
+  await p.click('#t-compras [data-acao="apagar-nao"]');
   await p.selectOption('#fcmp-mes', dia(0).slice(0, 7));
   assert.deepStrictEqual(await nfs(), ['3001', '3002', '3003', '3004']);
   await p.selectOption('#fcmp-mes', 'todos');
@@ -333,13 +357,13 @@ teste('filtros por empresa, situação e mês, linha de total, planilha .csv e E
   const baixar = async seletor => { const [b] = await Promise.all([p.waitForEvent('download'), p.click(seletor)]); return [b.suggestedFilename(), fs.readFileSync(await b.path(), 'utf8').replace(/^\uFEFF/, '').trim().split('\r\n')]; };
   let [nome, csv] = await baixar('[data-csv="compras"]');
   assert.match(nome, /^compras-\d{4}-\d{2}-\d{2}\.csv$/);
-  assert.deepStrictEqual(csv, ['Data;Empresa;CNPJ;NF;Descrição;Valor da compra (R$);Descontado em fretes (R$);Saldo (R$);Situação;Transporte;Observação',
-    `${br(dia(0))};Madeireira Exemplo;12.345.678/0001-95;3004;Parafusos e arruelas para a montagem da estrutura do galpão novo;300,00;400,00;-100,00;Passou do valor;${br(dia(-3))} Agendado;`]);
+  assert.deepStrictEqual(csv, ['Data;Empresa;CNPJ;NF;Descrição;Valor da compra (R$);Descontado em fretes (R$);Saldo (R$);Situação;Transporte;Arquivo da NF;Observação',
+    `${br(dia(0))};Madeireira Exemplo;12.345.678/0001-95;3004;Parafusos e arruelas para a montagem da estrutura do galpão novo;300,00;400,00;-100,00;Passou do valor;${br(dia(-3))} Agendado;Não;`]);
   await p.selectOption('#fcmp-sit', '');
   [nome, csv] = await baixar('[data-csv="compras"]');
   assert.strictEqual(csv.length, 6, 'o título e as 5 compras');
-  assert.ok(csv.includes(`${br(dia(0))};Madeireira Exemplo;12.345.678/0001-95;3001;Chapas de aço;5000,00;1500,00;3500,00;Em aberto;${br(dia(-3))} Em viagem;Retirar no pátio`), csv.join('\n'));
-  assert.ok(csv.includes(`${br(dia(-40))};Aços Fictícios;;3005;Chapas de aço;700,00;0,00;700,00;Sem transporte;;`), csv.join('\n'));
+  assert.ok(csv.includes(`${br(dia(0))};Madeireira Exemplo;12.345.678/0001-95;3001;Chapas de aço;5000,00;1500,00;3500,00;Em aberto;${br(dia(-3))} Em viagem;Sim;Retirar no pátio`), csv.join('\n'));
+  assert.ok(csv.includes(`${br(dia(-40))};Aços Fictícios;;3005;Chapas de aço;700,00;0,00;700,00;Sem transporte;;Não;`), csv.join('\n'));
   // Excel com tudo: a aba Compras, e a aba dos fretes com a NF e a empresa da compra
   const xlsx = await p.evaluate(async () => new TextDecoder().decode(new Uint8Array(await planilhaTudo().arrayBuffer())));
   const nomesAbas = [...xlsx.matchAll(/<sheet name="([^"]+)"/g)].map(m => m[1]);
@@ -347,7 +371,8 @@ teste('filtros por empresa, situação e mês, linha de total, planilha .csv e E
   const xc = abaDoXlsx(xlsx, 'Compras'), xf = abaDoXlsx(xlsx, 'Fretes Bertolini');
   assert.strictEqual(xc.length, 5, 'as 5 compras');
   assert.deepStrictEqual(xc.find(r => r.NF === '3001'), { Data: serial(dia(0)), Empresa: 'Madeireira Exemplo', CNPJ: '12.345.678/0001-95', NF: '3001', 'Descrição': 'Chapas de aço', 'Valor da compra': 5000,
-    'Descontado em fretes': 1500, Saldo: 3500, 'Situação': 'Em aberto', Transporte: br(dia(-3)) + ' Em viagem', 'Observação': 'Retirar no pátio' });
+    'Descontado em fretes': 1500, Saldo: 3500, 'Situação': 'Em aberto', Transporte: br(dia(-3)) + ' Em viagem', 'Arquivo da NF': 'Sim', 'Observação': 'Retirar no pátio' });
+  assert.deepStrictEqual(xc.map(r => [r.NF, r['Arquivo da NF']]).sort(), [['3001', 'Sim'], ['3002', 'Não'], ['3003', 'Não'], ['3004', 'Não'], ['3005', 'Não']]);
   assert.deepStrictEqual(xc.map(r => [r.NF, r.Saldo, r['Situação']]).sort(), [['3001', 3500, 'Em aberto'], ['3002', 1000, 'Sem transporte'], ['3003', 0, 'Quitada'], ['3004', -100, 'Passou do valor'], ['3005', 700, 'Sem transporte']]);
   assert.deepStrictEqual(xf.map(r => [r['NF da compra'], r['Empresa da compra']]).sort(), [['', ''], ['3001', 'Madeireira Exemplo'], ['3003', 'Madeireira Exemplo'], ['3004', 'Madeireira Exemplo']]);
   // a planilha dos fretes também
@@ -410,4 +435,169 @@ teste('empresa com compra e compra com frete não são apagadas; Lançar frete a
   await p.click('#t-fornecedores [data-acao="apagar-sim"]');
   await toast(p, 'Apagado');
   assert.deepStrictEqual((await dados(ctx)).fornecedores, []);
+});
+
+teste('a NF em PDF ou foto fica na compra e abre pelo link, na compra e nos fretes dela; a compra recusada não guarda arquivo; trocar, tirar e apagar a compra tiram o arquivo do disco', async () => {
+  const ctx = await logado();
+  await limpar(ctx);
+  await gravar(ctx, 'fornecedores', empresa('emp-1', 'Madeireira Exemplo', '12345678000195'));
+  await gravar(ctx, 'compras', compra('c-sem', { nf: '5000', data: dia(-1) }));
+  const p = await abrir(ctx, '/frota/#compras');
+  const outro = await abrir(await logado(), '/frota/#compras'); // outra pessoa, com a aba Compras aberta
+  const antes = arquivosNoDisco(), lixo = naLixeira();
+  const daApi = async (id, c = ctx) => { const r = await c.request.get(`${BASE}/frota/api/arquivos/${id}`); return [r.status(), r.headers()['content-type'], r.status() === 200 ? await r.body() : null]; };
+  const aCompra = async () => (await dados(ctx)).compras.find(x => x.nf === '5001');
+  const link = id => `[data-acao="abrir-arquivo"][data-alvo="compras:${id}"]`;
+  // o campo: os mesmos tipos do comprovante do frete (no celular abre a câmera ou os arquivos)
+  assert.strictEqual(semEspaco(await p.textContent('label[for="cmp-arquivo"]')), 'Arquivo da NF (PDF ou foto)');
+  assert.strictEqual(await p.getAttribute('#cmp-arquivo', 'accept'), await p.getAttribute('#fre-arquivo', 'accept'));
+  assert.ok(await p.isHidden('#f-compra .arq-atual'), 'a compra nova não tem arquivo guardado');
+  // a compra recusada (sem valor, depois com a NF repetida) não deixa o arquivo no disco
+  await p.selectOption('#cmp-forn', 'emp-1');
+  await p.fill('#cmp-nf', '5000');
+  await p.setInputFiles('#cmp-arquivo', ARQ_PDF);
+  await p.click('#f-compra button[type="submit"]');
+  assert.match(await p.textContent('#f-compra .f-msg'), /valor da compra/i);
+  await p.fill('#cmp-valor', '8.000');
+  await p.click('#f-compra button[type="submit"]');
+  assert.match(await p.textContent('#f-compra .f-msg'), /já tem uma compra com a NF 5000/);
+  await p.waitForTimeout(500);
+  assert.strictEqual(arquivosNoDisco(), antes, 'a compra recusada não guarda arquivo');
+  // com tudo certo, o PDF vai para o servidor junto com a compra
+  await p.fill('#cmp-nf', '5001');
+  await salvar(p, '#f-compra');
+  await toast(p, 'Compra salva');
+  let c = await aCompra();
+  assert.ok(c.arquivo, 'a compra tem o arquivo');
+  assert.match(c.arquivo.id, /^arq-[0-9a-f]{32}$/);
+  assert.deepStrictEqual([c.arquivo.onde, c.arquivo.nome, c.arquivo.tipo, c.arquivo.tamanho], ['servidor', 'nf-5001.pdf', 'application/pdf', PDF_NF.length]);
+  assert.strictEqual(arquivosNoDisco(), antes + 1);
+  const pdf = c.arquivo.id, editar = () => p.click(`#t-compras [data-acao="editar"][data-alvo="compras:${c.id}"]`);
+  const [status, tipo, bytes] = await daApi(pdf);
+  assert.deepStrictEqual([status, tipo], [200, 'application/pdf']);
+  assert.ok(bytes.equals(PDF_NF), 'o servidor devolve os mesmos bytes');
+  const fora = await navegador.newContext();
+  abertos.push(fora);
+  assert.strictEqual((await daApi(pdf, fora))[0], 401, 'sem entrar no painel o arquivo não sai');
+  assert.strictEqual(await p.inputValue('#cmp-arquivo'), '', 'o formulário fica sem arquivo para a próxima compra');
+  // na lista: o link junto da NF; a compra sem arquivo diz isso
+  assert.match(await linha(p, '#t-compras', '5001'), /5001 ?Ver PDF/);
+  assert.match(await linha(p, '#t-compras', '5000'), /5000 ?sem arquivo/);
+  assert.ok((await abrirPeloLink(p, '#t-compras ' + link(c.id))).equals(PDF_NF), 'o link abre o PDF que foi anexado');
+  assert.ok(await p.$eval('#t-compras', t => t.scrollWidth <= t.parentElement.clientWidth), 'com o link, a lista cabe no computador');
+  const apagarBtn = await p.locator('#t-compras [data-acao="apagar"]').first().boundingBox();
+  assert.ok(apagarBtn.x + apagarBtn.width <= 1280, 'o Apagar aparece sem rolar de lado');
+  // no outro navegador o link aparece sem recarregar
+  await outro.waitForSelector('#t-compras ' + link(c.id));
+  assert.ok((await abrirPeloLink(outro, '#t-compras ' + link(c.id))).equals(PDF_NF), 'o outro navegador abre a mesma NF');
+  // no frete da compra, na Gerência de entrega e na lista: o link da NF da compra; a compra sem arquivo não ganha nada
+  await gravar(ctx, 'fretes', frete('fr-nf', { compraId: c.id, nf: '5001' }));
+  await gravar(ctx, 'fretes', frete('fr-sem', { compraId: 'c-sem', nf: '5000', cidade: 'Joinville' }));
+  await outro.click('.aba[data-aba="fretes"]');
+  await outro.selectOption('#ffre-mes', 'todos');
+  await naLinha(outro, '#t-fretes', 'Joinville', 'Compra NF 5000');
+  for (const t of ['#t-entregas', '#t-fretes']) {
+    assert.match(await linha(outro, t, 'Curitiba'), /Compra NF 5001 · Madeireira Exemplo ?Ver PDF/, t);
+    assert.doesNotMatch(await linha(outro, t, 'Joinville'), /Ver PDF|sem arquivo/, t + ': a compra sem arquivo não ganha link');
+    assert.ok((await abrirPeloLink(outro, `${t} ${link(c.id)}`)).equals(PDF_NF), t + ': o link abre a NF da compra');
+  }
+  await apagar(ctx, 'fretes', 'fr-nf');
+  await apagar(ctx, 'fretes', 'fr-sem');
+  await outro.click('.aba[data-aba="compras"]');
+  // corrigir: o arquivo guardado aparece com Tirar o arquivo; escolher a foto troca o PDF, que sai do disco
+  await editar();
+  assert.match(semEspaco(await p.textContent('#f-compra .arq-atual')), /Arquivo guardado: nf-5001\.pdf ?Ver PDF.*Tirar o arquivo/);
+  await p.setInputFiles('#cmp-arquivo', ARQ_FOTO);
+  await salvar(p, '#f-compra');
+  await toast(p, 'Compra salva');
+  c = await aCompra();
+  assert.deepStrictEqual([c.arquivo.nome, c.arquivo.tipo, c.valor], ['nf-5001-foto.png', 'image/png', 8000]);
+  await noDisco(antes + 1, 'a foto entrou e o PDF saiu');
+  assert.strictEqual((await daApi(pdf))[0], 404, 'o PDF trocado não abre mais');
+  assert.strictEqual(naLixeira(), lixo + 1, 'o PDF trocado fica na lixeira do servidor');
+  await naLinha(outro, '#t-compras', '5001', 'Ver foto');
+  assert.ok((await abrirPeloLink(p, '#t-compras ' + link(c.id))).equals(FOTO_NF), 'o link abre a foto');
+  // corrigir outra coisa não mexe no arquivo
+  const foto = c.arquivo.id;
+  await editar();
+  await p.fill('#cmp-obs', 'Conferida');
+  await salvar(p, '#f-compra');
+  await toast(p, 'Compra salva');
+  c = await aCompra();
+  assert.deepStrictEqual([c.arquivo.id, c.obs], [foto, 'Conferida']);
+  // Tirar o arquivo
+  await editar();
+  await p.check('#f-compra-tirar');
+  await salvar(p, '#f-compra');
+  await toast(p, 'Compra salva');
+  c = await aCompra();
+  assert.ok(!c.arquivo, 'a compra ficou sem arquivo');
+  await noDisco(antes, 'o arquivo tirado saiu do disco');
+  assert.match(await linha(p, '#t-compras', '5001'), /5001 ?sem arquivo/);
+  await naLinha(outro, '#t-compras', '5001', 'sem arquivo');
+  // apagar a compra leva o arquivo dela
+  await editar();
+  assert.ok(await p.isHidden('#f-compra .arq-atual'), 'sem arquivo guardado não tem o que tirar');
+  await p.setInputFiles('#cmp-arquivo', ARQ_PDF);
+  await salvar(p, '#f-compra');
+  await toast(p, 'Compra salva');
+  await noDisco(antes + 1, 'a compra voltou a ter arquivo');
+  await semToast(p);
+  await p.click(`#t-compras [data-acao="apagar"][data-alvo="compras:${c.id}"]`);
+  await p.click('#t-compras [data-acao="apagar-sim"]');
+  await toast(p, 'Apagado');
+  await noDisco(antes, 'apagar a compra tira o arquivo dela do disco');
+  assert.strictEqual(naLixeira(), lixo + 3, 'os três arquivos que saíram ficam na lixeira do servidor');
+  await limpar(ctx);
+});
+
+teste('o backup do sistema e a cópia salva levam o arquivo da NF; carregar a cópia de volta não guarda o arquivo de novo, e traz o que sumiu; cabe no celular', async () => {
+  const ctx = await logado({ viewport: { width: 375, height: 800 } });
+  await limpar(ctx);
+  await gravar(ctx, 'fornecedores', empresa('emp-1', 'Madeireira Exemplo', '12345678000195'));
+  const p = await abrir(ctx, '/frota/#compras');
+  const largura = () => p.evaluate(() => document.documentElement.scrollWidth);
+  const carregar = async buffer => { await semToast(p); await p.setInputFiles('#arquivo-copia', { name: 'copia-teste.json', mimeType: 'application/json', buffer }); await toast(p, 'Cópia carregada'); await p.waitForTimeout(500); };
+  // pelo celular: a compra com a foto da NF
+  await p.selectOption('#cmp-forn', 'emp-1');
+  await p.fill('#cmp-nf', '6001');
+  await p.fill('#cmp-valor', '2.500');
+  await p.setInputFiles('#cmp-arquivo', ARQ_FOTO);
+  assert.ok(await largura() <= 375, 'sem rolagem de lado com o arquivo escolhido');
+  await salvar(p, '#f-compra');
+  await toast(p, 'Compra salva');
+  const [antes] = (await dados(ctx)).compras, tinha = arquivosNoDisco();
+  assert.ok(antes.arquivo && antes.arquivo.id, 'a compra tem o arquivo');
+  assert.match(await linha(p, '#t-compras', '6001'), /6001 ?Ver foto/);
+  assert.ok(await largura() <= 375, 'sem rolagem de lado na lista com o link');
+  await p.click('#t-compras [data-acao="editar"]');
+  assert.ok(await p.isVisible('#f-compra-tirar'), 'Tirar o arquivo aparece na correção');
+  assert.ok(await largura() <= 375, 'sem rolagem de lado na correção com o arquivo guardado');
+  await p.click('#f-compra [data-acao="cancelar-edicao"]');
+  await gravar(ctx, 'fretes', frete('fr-cop', { compraId: antes.id, nf: '6001' }));
+  await p.click('.aba[data-aba="fretes"]');
+  await p.waitForSelector(`#t-entregas [data-acao="abrir-arquivo"][data-alvo="compras:${antes.id}"]`);
+  assert.ok(await largura() <= 375, 'sem rolagem de lado nos fretes com o link da NF');
+  // o backup do sistema, feito pelo servidor, leva o arquivo da compra
+  const bk = await pedir(ctx, 'GET', '/frota/api/backup');
+  assert.strictEqual(bk.dados.compras[0].arquivo.id, antes.arquivo.id);
+  assert.ok(Buffer.from(bk.arquivos[antes.arquivo.id].dados, 'base64').equals(FOTO_NF), 'o backup do sistema leva a foto da NF');
+  // a cópia salva pela página também; carregada de volta, a compra continua com o mesmo arquivo
+  await p.click('.aba[data-aba="frota"]');
+  const [baixa] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), p.click('#sec-dados [data-acao="backup"]')]);
+  const buffer = fs.readFileSync(await baixa.path());
+  assert.ok(Buffer.from(JSON.parse(buffer).arquivos[antes.arquivo.id].dados, 'base64').equals(FOTO_NF), 'a cópia leva a foto da NF');
+  await carregar(buffer);
+  assert.strictEqual((await dados(ctx)).compras[0].arquivo.id, antes.arquivo.id, 'a compra continua com o mesmo arquivo');
+  assert.strictEqual(arquivosNoDisco(), tinha, 'nenhum arquivo novo no disco');
+  // a compra e o arquivo somem; a cópia traz os dois de volta
+  await apagar(ctx, 'fretes', 'fr-cop');
+  await apagar(ctx, 'compras', antes.id);
+  await pedir(ctx, 'DELETE', '/frota/api/arquivos/' + antes.arquivo.id);
+  await p.waitForFunction(() => !D.compras.size);
+  await carregar(buffer);
+  const [volta] = (await dados(ctx)).compras;
+  assert.ok(volta.arquivo && volta.arquivo.onde === 'servidor', 'a compra voltou com o arquivo no servidor');
+  assert.ok((await (await ctx.request.get(`${BASE}/frota/api/arquivos/${volta.arquivo.id}`)).body()).equals(FOTO_NF), 'a foto que voltou tem os mesmos bytes');
+  await limpar(ctx);
 });
